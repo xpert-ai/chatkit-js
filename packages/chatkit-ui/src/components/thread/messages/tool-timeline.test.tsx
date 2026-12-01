@@ -220,7 +220,7 @@ describe('tool timeline disclosure and evidence', () => {
         hasFollowingItem={false}
       />,
     );
-    const row = screen.getByRole('button', { name: /^Tool call Completed/ });
+    const row = screen.getByRole('button', { name: /^legacy Completed/ });
     expect(row).toBeEnabled();
     fireEvent.click(row);
     expect(

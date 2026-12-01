@@ -80,7 +80,8 @@ function ToolCallRowContent({
           t,
         )
       : (renderer?.getTitle?.(content, data, i18n.language) ??
-        getToolActivityLabel(content, i18n.language, status));
+        getToolActivityLabel(content, i18n.language) ??
+        t('message.toolGroup.callTitle'));
 
   const durationLabel = useToolStepDurationLabel(data, {
     status,

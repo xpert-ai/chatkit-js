@@ -43,6 +43,23 @@ app and follow existing patterns.
   validate relevant theme propagation with focused coverage when crossing a
   portal or iframe boundary. Keep unrelated layout and behavior unchanged.
 
+## Internationalization and display text
+
+- Put UI-owned text, including fallback labels, in the shared i18n resources
+  and add matching keys for all supported locales. UI components resolve those
+  keys through the existing translation hook.
+- Do not select UI copy with language checks such as
+  `language.startsWith('zh') ? '工具调用' : 'Tool call'`. Keep locale normalization,
+  fallback languages, interpolation, and pluralization in the i18n layer.
+- Keep pure selectors and business helpers independent of translation hooks,
+  global i18n instances, and hardcoded UI copy. Return the available display
+  value or `null`, or accept caller-provided localized labels. The caller owns
+  the translated fallback.
+- Use the shared localized-text resolver for multilingual content supplied by
+  the server or user. Selecting a locale from that content is distinct from
+  translating UI-owned labels; do not duplicate locale-selection rules in
+  feature code.
+
 ## Types and platform APIs
 
 - AVOID using arbitrary type checks `asRecord`, for example:

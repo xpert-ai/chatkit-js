@@ -1264,6 +1264,7 @@
                 "unknown": "Status unknown",
                 "canceled": "Canceled"
             },
+            "callTitle": "Tool call",
             "detailsTitle": "Tool call details",
             "inputUnavailable": "Input was not recorded for this call.",
             "outputUnavailable": "Output was not recorded for this call.",

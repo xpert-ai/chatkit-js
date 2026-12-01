@@ -343,9 +343,9 @@ describe('AssistantMessage tool components', () => {
     expect(
       screen.getByRole('button', { name: /Tool calls.*1 call/ }),
     ).toBeInTheDocument();
-    expect(screen.queryByText('host_page_snapshot')).not.toBeInTheDocument();
+    expect(screen.getByText('host_page_snapshot')).toBeVisible();
     expect(
-      screen.getByRole('button', { name: /^Tool call Completed/ }),
+      screen.getByRole('button', { name: /^host_page_snapshot Completed/ }),
     ).toBeVisible();
   });
 

@@ -110,7 +110,9 @@ export function ToolCallDetails({
       .filter((item) => item.detail)
       .map((item) => [item.phase, item.detail]),
   );
-  const title = getToolActivityLabel(content, i18n.language, status);
+  const title =
+    getToolActivityLabel(content, i18n.language) ??
+    t('message.toolGroup.callTitle');
 
   return (
     <div className="ml-5 mt-2 min-w-0 space-y-3 rounded-chat-panel border border-border/70 bg-muted/30 px-5 py-2.5 text-xs text-foreground in-data-[density=compact]:space-y-2 in-data-[density=compact]:px-4 in-data-[density=compact]:py-2 in-data-[density=spacious]:space-y-4 in-data-[density=spacious]:px-6 in-data-[density=spacious]:py-3">

@@ -244,7 +244,7 @@ function formatStepDuration(durationMs: number): string {
 }
 
 function ComponentBlock({ content }: { content: TMessageContentComponent }) {
-  const { i18n } = useChatkitTranslation();
+  const { i18n, t } = useChatkitTranslation();
   const [isExpanded, setIsExpanded] = React.useState(false);
   const contentRef = React.useRef<HTMLDivElement>(null);
   const shouldAutoScrollRef = React.useRef(true);
@@ -253,7 +253,9 @@ function ComponentBlock({ content }: { content: TMessageContentComponent }) {
 
   const data = getToolStepData(content);
   const category = data.category ?? 'Component';
-  const title = getToolActivityLabel(content, i18n.language);
+  const title =
+    getToolActivityLabel(content, i18n.language) ??
+    t('message.toolGroup.callTitle');
   const status = data.status ?? null;
   const message = data.message ?? null;
   const output = data.output ?? null;

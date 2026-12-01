@@ -266,7 +266,8 @@ function collectComponentContent(
   pushTag(
     draft,
     resolveLocalizedText(data.message, language) ??
-      getToolActivityLabel(content, language),
+      getToolActivityLabel(content, language) ??
+      labels.tool,
   );
   if (options.includeComponentText !== false) {
     pushText(draft, resolveLocalizedText(data.message, language));
