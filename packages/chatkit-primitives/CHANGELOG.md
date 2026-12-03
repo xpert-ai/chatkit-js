@@ -1,5 +1,11 @@
 # @xpert-ai/chatkit-primitives
 
+## 0.30.1
+
+### Patch Changes
+
+- d393a4e: Use the active theme's tooltip foreground color for context window model names and token usage instead of inheriting the surface body color. Preserve live theme updates and explicit caller color overrides.
+
 ## 0.30.0
 
 ### Patch Changes
