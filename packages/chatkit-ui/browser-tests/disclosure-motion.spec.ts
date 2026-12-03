@@ -133,6 +133,39 @@ for (const dark of [false, true]) {
     await expect
       .poll(async () => (await text.boundingBox())!.height)
       .toBeCloseTo(collapsedHeight, 0);
+
+    const files = page.getByRole('region', {
+      name: 'Delivered files',
+      exact: true,
+    });
+    const cards = files.getByRole('button', { name: 'Open attachment.pdf' });
+    await expect(cards).toHaveCount(3);
+    const moreFiles = files.getByRole('button', {
+      name: 'Show more (6 remaining)',
+    });
+    await expect(moreFiles).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+    await expect(moreFiles).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(moreFiles).toHaveCSS('height', dark ? '32px' : '40px');
+    await moreFiles.click();
+    await expect(cards).toHaveCount(9);
+    const extraFiles = files.locator('[data-slot="animated-disclosure"]');
+    await expect
+      .poll(() => extraFiles.evaluate((node) => node.getAnimations().length))
+      .toBe(0);
+    await files.scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: test.info().outputPath('delivered-files-expanded.png'),
+      fullPage: true,
+    });
+    await files.getByRole('button', { name: 'Show less' }).press('Enter');
+    await expect(cards).toHaveCount(3);
+    await expect(extraFiles).toBeEmpty();
+    await expect(moreFiles).toBeFocused();
+    await expect(moreFiles).toHaveCSS('height', dark ? '32px' : '40px');
+    await page.screenshot({
+      path: test.info().outputPath('delivered-files-collapsed.png'),
+      fullPage: true,
+    });
   });
 }
 

@@ -1401,6 +1401,8 @@
         "input_required": "Waiting for input"
     },
     "fileActivity": {
+        "showMoreOutputs": "Show more ({{count}} remaining)",
+        "showLessOutputs": "Show less",
         "textLineChanges": "Text line changes",
         "showAllFiles": "Show all {{count}} files",
         "showFiles": "Show files",

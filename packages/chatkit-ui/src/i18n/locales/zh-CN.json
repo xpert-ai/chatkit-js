@@ -1398,6 +1398,8 @@
         "input_required": "等待输入"
     },
     "fileActivity": {
+        "showMoreOutputs": "展示更多（还有 {{count}} 个文件）",
+        "showLessOutputs": "收起",
         "textLineChanges": "文本行变更",
         "showAllFiles": "展开全部 {{count}} 个文件",
         "showFiles": "展开文件",

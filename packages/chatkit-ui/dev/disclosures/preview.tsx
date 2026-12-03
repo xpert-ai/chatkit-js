@@ -8,6 +8,7 @@ import { AssistantContent } from '../../src/components/thread/messages/assistant
 import { HumanMessageText } from '../../src/components/thread/HumanMessageText';
 import { PendingActivityPanel } from '../../src/components/composer/pending-activity-panel';
 import { AnimatedDisclosure } from '../../src/components/ui/animated-disclosure';
+import { MessageFileActivity } from '../../src/components/task-summary/FileActivity';
 import { initI18n } from '../../src/i18n';
 import '../../src/index.css';
 
@@ -101,6 +102,30 @@ function Preview() {
                 <div key={i}>Message line {i + 1}</div>
               ))}
             </HumanMessageText>
+          </section>
+          <section aria-label="Delivered files">
+            <MessageFileActivity
+              message={{
+                id: 'delivered-files',
+                content: '',
+                taskSummary: {
+                  version: 1,
+                  outputs: Array.from({ length: 9 }, (_, index) => ({
+                    id: `delivery-${index}`,
+                    title: 'attachment.pdf',
+                    kind: 'document',
+                    mimeType: 'application/pdf',
+                    size: (index + 1) * 1024,
+                    origin: 'tool',
+                    resource: {
+                      type: 'artifact',
+                      artifactId: `file-${index}`,
+                      artifactVersionId: `version-${index}`,
+                    },
+                  })),
+                },
+              }}
+            />
           </section>
         </div>
       </main>
