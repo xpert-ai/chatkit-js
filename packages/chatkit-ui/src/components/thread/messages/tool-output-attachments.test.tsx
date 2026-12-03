@@ -199,6 +199,12 @@ describe('ToolOutputAttachments', () => {
     const openButton = await screen.findByRole('button', {
       name: /Open Flange loading sketch/i,
     });
+    expect(openButton).toHaveStyle({
+      width: '160px',
+      aspectRatio: String(1280 / 720),
+    });
+    expect(openButton).not.toHaveClass('shadow-sm');
+    expect(within(openButton).queryByText('Flange loading sketch')).toBeNull();
     expect(
       screen.getByAltText('Sketch showing flange loading dimensions'),
     ).toHaveAttribute(

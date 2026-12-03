@@ -12,7 +12,7 @@ import {
   ToolCallValueBlock,
 } from '../../tool-call-output';
 import { prepareToolOutputDisplay } from '../../tool-output-display';
-import { getToolStepData } from '../status/step-status';
+import { getToolStepData, isPausedToolStep } from '../status/step-status';
 import { getToolActivityLabel } from '../grouping/categories';
 import type { StepStatus } from '../types';
 import { ToolDetailDialog, type ToolDetailContents } from './ToolDetailDialog';
@@ -33,6 +33,7 @@ export function ToolCallDetails({
 }) {
   const { t, i18n } = useChatkitTranslation();
   const data = getToolStepData(content);
+  const isPaused = isPausedToolStep(data, isThreadPaused);
   const renderer = getComponentMessageRenderer(content, data);
   const customValue = renderer ? data.data : undefined;
   // Preserve existing result cards only when their complete payload fits the preview budget.
@@ -158,7 +159,7 @@ export function ToolCallDetails({
           view?.state === 'not-public'
             ? 'details.notPublic'
             : phase === 'output' && status === 'running'
-              ? isThreadPaused
+              ? isPaused
                 ? 'outputPaused'
                 : 'outputPending'
               : phase === 'input'

@@ -1,16 +1,9 @@
 import * as React from 'react';
 
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogBody,
-  DialogTrigger,
-} from '../../ui/dialog';
+import { Dialog, DialogTrigger } from '../../ui/dialog';
 import { useTheme } from '../../../providers/Theme';
-import { getSurfaceThemeStyle } from '../../../lib/theme-surfaces';
+import { getDensitySpacing } from '../../../lib/theme-surfaces';
+import { ImageLightbox } from '../../file-preview/ImageLightbox';
 import type {
   ToolOutputAttachmentPreviewRequest,
   ToolOutputImageAttachment,
@@ -123,6 +116,7 @@ function ToolOutputImageAttachmentCard({
 }) {
   const { t } = useChatkitTranslation();
   const theme = useTheme({ optional: true });
+  const [previewOpen, setPreviewOpen] = React.useState(false);
   const { state, fail, retry } = useToolOutputAttachmentPreview({
     attachment,
     toolCallId,
@@ -132,25 +126,21 @@ function ToolOutputImageAttachmentCard({
     index: index + 1,
   });
   const title = attachmentTitle(attachment, fallbackTitle);
-  const dimensions =
+  const { spacing } = getDensitySpacing(theme?.theme.density ?? 'normal');
+  const ratio =
     attachment.width && attachment.height
-      ? `${attachment.width} × ${attachment.height}`
-      : null;
-  const sourceLabel = t(
-    `message.toolGroup.attachments.sources.${attachment.source}`,
-  );
-  const description = [sourceLabel, dimensions].filter(Boolean).join(' · ');
+      ? attachment.width / attachment.height
+      : 16 / 9;
   const previewStyle: React.CSSProperties = {
-    aspectRatio:
-      attachment.width && attachment.height
-        ? `${attachment.width} / ${attachment.height}`
-        : '16 / 9',
+    width: Math.min(160, 112 * ratio) * spacing,
+    maxWidth: '100%',
+    aspectRatio: ratio,
   };
 
   if (state.status === 'loading') {
     return (
       <div
-        className="flex max-h-64 w-full max-w-96 min-w-0 items-center justify-center rounded-chat-panel border border-border bg-background"
+        className="flex shrink-0 items-center justify-center overflow-hidden rounded-chat-panel border border-border bg-muted/30"
         style={previewStyle}
         aria-label={t('message.toolGroup.attachments.loading', { title })}
       >
@@ -165,7 +155,7 @@ function ToolOutputImageAttachmentCard({
   if (state.status === 'error') {
     return (
       <div
-        className="flex max-h-64 w-full max-w-96 min-w-0 flex-col items-center justify-center gap-2 rounded-chat-panel border border-dashed border-border bg-background px-3 text-center"
+        className="flex shrink-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-chat-panel border border-dashed border-border bg-muted/30 px-2 text-center"
         style={previewStyle}
       >
         <ImageIcon
@@ -189,54 +179,33 @@ function ToolOutputImageAttachmentCard({
   }
 
   return (
-    <Dialog>
+    <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
       <DialogTrigger asChild>
         <button
           type="button"
-          className="group w-full max-w-96 min-w-0 overflow-hidden rounded-chat-panel border border-border bg-background text-left shadow-sm transition-colors hover:border-ring/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+          className="group block shrink-0 cursor-zoom-in overflow-hidden rounded-chat-panel border border-border bg-muted/30 transition-colors hover:border-ring/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+          style={previewStyle}
           aria-label={t('message.toolGroup.attachments.open', { title })}
+          title={title}
         >
-          <span
-            className="block max-h-64 w-full overflow-hidden bg-muted/30"
-            style={previewStyle}
-          >
-            <img
-              className="h-full w-full object-contain"
-              src={state.previewUrl}
-              alt={attachment.alt ?? title}
-              loading="lazy"
-              referrerPolicy="no-referrer"
-              onError={fail}
-            />
-          </span>
-          <span className="block border-t border-border px-3 py-[calc(0.375rem*var(--chat-density-scale,1))] text-xs font-medium leading-4 text-foreground">
-            <span className="line-clamp-1">{title}</span>
-          </span>
-        </button>
-      </DialogTrigger>
-      <DialogContent
-        layout="sectioned"
-        className="max-h-[92dvh] min-w-0"
-        style={{
-          ...(theme ? getSurfaceThemeStyle(theme.theme) : {}),
-          width: 'min(92vw, 75rem)',
-        }}
-        closeLabel={t('message.toolGroup.attachments.close')}
-      >
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
-        <DialogBody className="min-h-0 overflow-auto bg-muted/30">
           <img
-            className="mx-auto h-auto max-h-[75dvh] max-w-full object-contain"
+            className="block h-full w-full object-contain"
             src={state.previewUrl}
             alt={attachment.alt ?? title}
+            loading="lazy"
             referrerPolicy="no-referrer"
             onError={fail}
           />
-        </DialogBody>
-      </DialogContent>
+        </button>
+      </DialogTrigger>
+      {previewOpen && (
+        <ImageLightbox
+          src={state.previewUrl}
+          title={title}
+          alt={attachment.alt}
+          onError={fail}
+        />
+      )}
     </Dialog>
   );
 }
@@ -252,7 +221,7 @@ export function ToolOutputAttachments({
 }) {
   return (
     <div
-      className="flex w-full min-w-0 flex-wrap items-start gap-3"
+      className="flex min-w-0 flex-wrap items-start gap-[calc(0.5rem*var(--chat-density-scale,1))]"
       data-testid="tool-output-attachments"
     >
       {presentation.attachments.map((attachment, index) => (

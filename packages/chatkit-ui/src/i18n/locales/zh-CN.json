@@ -1197,6 +1197,8 @@
             "separator": "，",
             "attachments": {
                 "imageCount": "{{count}} 张图像",
+                "viewedImages": "已查看 {{count}} 张图像",
+                "downloadFailed": "图片下载失败，请重试。",
                 "callDetails": "参数与结果",
                 "imageTitle": "图片 {{index}}",
                 "loading": "正在加载{{title}}",

@@ -55,12 +55,16 @@ function isThreadKnownIdle(isThreadRunning: ToolStepRunState) {
   return isThreadRunning === false;
 }
 
-/** A paused run keeps its unfinished steps; only an idle run orphans them. */
+/** An explicit suspension keeps an unfinished step pending even after SSE ends. */
 export function isPausedToolStep(
   data: PartialStepData,
   isThreadPaused?: boolean,
 ) {
-  return data.status === 'running' && isThreadPaused === true;
+  return (
+    data.status === 'running' &&
+    !data.error &&
+    (isThreadPaused === true || data.executionInterrupted === true)
+  );
 }
 
 export function getEffectiveToolStepStatus(

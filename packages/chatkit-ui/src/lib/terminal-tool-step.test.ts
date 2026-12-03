@@ -74,4 +74,64 @@ describe('tool display after its own execution ends', () => {
       ),
     ).toHaveProperty('data.end_date', '2026-11-21T11:24:20.000Z');
   });
+
+  it.each([null, undefined, '', '   '])(
+    'keeps interrupted execution with no error (%j) pending without mutating stored data',
+    (error) => {
+      const projected = resolveTerminalToolStep(step, {
+        ...run,
+        status: 'interrupted',
+        error,
+      });
+      expect(projected).toMatchObject({
+        data: { status: 'running', executionInterrupted: true },
+      });
+      expect(projected).not.toHaveProperty('data.end_date');
+      expect(step).not.toHaveProperty('data.executionInterrupted');
+      expect(resolveTerminalToolStep(step, { ...run, status: 'running' })).toBe(
+        step,
+      );
+    },
+  );
+
+  it('uses each tool execution independently when an adjacent run is suspended', () => {
+    const tree = buildAssistantRenderTree({
+      id: 'reply',
+      type: 'assistant',
+      status: 'success',
+      executionId: 'root',
+      agentRuns: [
+        { ...run, status: 'interrupted' },
+        { ...run, id: 'failed-child', status: 'error' },
+      ],
+      content: [
+        step,
+        { ...step, id: 'failed-tool', executionId: 'failed-child' },
+      ],
+    });
+    const entries = tree.units.flatMap((unit) =>
+      unit.type === 'agent' ? unit.node.entries : [unit.entry],
+    );
+    expect(
+      entries.find(({ item }) => typeof item !== 'string' && item.id === 'tool')
+        ?.item,
+    ).toMatchObject({
+      data: { status: 'running', executionInterrupted: true },
+    });
+    expect(
+      entries.find(
+        ({ item }) => typeof item !== 'string' && item.id === 'failed-tool',
+      )?.item,
+    ).toMatchObject({ data: { status: 'fail' } });
+  });
+
+  it('does not let suspension or cancellation override an explicit tool error', () => {
+    const errored = { ...step, data: { ...step.data, error: 'Lease expired' } };
+    expect(
+      resolveTerminalToolStep(errored, { ...run, status: 'interrupted' }),
+    ).toMatchObject({ data: { status: 'fail', error: 'Lease expired' } });
+    expect(
+      resolveTerminalToolStep(errored, { ...run, status: 'canceled' }),
+    ).toMatchObject({ data: { status: 'fail', error: 'Lease expired' } });
+  });
 });

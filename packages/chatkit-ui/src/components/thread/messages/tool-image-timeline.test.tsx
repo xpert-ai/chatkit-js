@@ -10,6 +10,7 @@ import { ToolComponentGroup } from './tool-component-group';
 import { ParentMessengerContext } from '../../../providers/ParentMessenger';
 import { ThemeProvider } from '../../../providers/Theme';
 import { parseToolCallPresentation } from '../../../lib/tool-call-presentation';
+import { BubbleToolResults, hasBubbleToolResult } from './bubble-tool-results';
 
 const image: ToolOutputImageAttachment = {
   type: 'image',
@@ -54,7 +55,58 @@ function messenger(sendCommand: Parent['sendCommand']): Parent {
 }
 
 describe('image activity timeline', () => {
-  it('loads only after expanding the group, displays a thumbnail and keeps parameters secondary', async () => {
+  it('shows authorized screenshot messages in bubble mode without exposing legacy private images', async () => {
+    const send = vi
+      .fn()
+      .mockResolvedValue({ previewUrl: 'https://assets.example/chart.png' });
+    expect(hasBubbleToolResult(call)).toBe(true);
+    expect(
+      hasBubbleToolResult(
+        createToolComponent('private', { artifact: { attachments: [image] } }),
+      ),
+    ).toBe(false);
+    render(
+      <ParentMessengerContext.Provider value={messenger(send)}>
+        <BubbleToolResults
+          items={[call, structuredClone(call)]}
+          messageStatus="success"
+        />
+      </ParentMessengerContext.Provider>,
+    );
+    expect(await screen.findByRole('img')).toBeVisible();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a collapsed tool group closed while publishing the screenshot to the transcript', async () => {
+    const send = vi
+      .fn()
+      .mockResolvedValue({ previewUrl: 'https://assets.example/chart.png' });
+    const host = messenger(send);
+    const view = (status: 'running' | 'success') => (
+      <ParentMessengerContext.Provider value={host}>
+        <ToolComponentGroup
+          items={[
+            createToolComponent('capture', {
+              title: 'Capture desktop',
+              status,
+              presentation: { version: 1, images: [image] },
+            }),
+          ]}
+          hasFollowingItem={false}
+          isThreadRunning
+        />
+      </ParentMessengerContext.Provider>
+    );
+    const { rerender } = render(view('running'));
+    const group = screen.getByRole('button', { name: /Tool calls.*1 call/ });
+    fireEvent.click(group);
+    rerender(view('success'));
+    expect(group).toHaveAttribute('aria-expanded', 'false');
+    expect(await screen.findByRole('img')).toBeVisible();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a saved screenshot immediately in history and keeps parameters secondary', async () => {
     const send = vi
       .fn()
       .mockResolvedValue({ previewUrl: 'https://assets.example/chart.png' });
@@ -63,10 +115,9 @@ describe('image activity timeline', () => {
         <ToolComponentGroup items={[call, call]} hasFollowingItem />
       </ParentMessengerContext.Provider>,
     );
-    expect(send).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole('button', { name: /View images.*1 call.*1 image/ }),
-    );
+    expect(
+      screen.getByRole('button', { name: 'Viewed 1 image' }),
+    ).toHaveAttribute('aria-expanded', 'false');
     const thumbnail = await screen.findByRole('button', {
       name: 'Open chart.png',
     });
@@ -76,9 +127,9 @@ describe('image activity timeline', () => {
     );
     expect(send).toHaveBeenCalledTimes(1);
     expect(send.mock.calls[0][1].toolCallId).toBe('call-image');
-    expect(
-      screen.getByText('Parameters and result').closest('details'),
-    ).not.toHaveAttribute('open');
+    expect(thumbnail.closest('[data-tool-timeline]')).toBeNull();
+    expect(thumbnail.closest('[data-tool-image-message]')).not.toBeNull();
+    expect(screen.queryByText('Parameters and result')).not.toBeInTheDocument();
     fireEvent.click(thumbnail);
     const dialog = screen.getByRole('dialog', { name: 'chart.png' });
     expect(within(dialog).getByRole('img')).toBeVisible();
@@ -103,6 +154,13 @@ describe('image activity timeline', () => {
     );
     const { rerender } = render(view(call));
     await screen.findByRole('button', { name: 'Open chart.png' });
+    fireEvent.click(screen.getByRole('button', { name: 'Viewed 1 image' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /^View image Completed/ }),
+    );
+    expect(
+      screen.getByText('Parameters and result').closest('details'),
+    ).not.toHaveAttribute('open');
     fireEvent.click(
       screen.getByRole('button', { name: /^View image Completed/ }),
     );
@@ -110,7 +168,7 @@ describe('image activity timeline', () => {
     expect(
       screen.getByRole('button', { name: /^View image Completed/ }),
     ).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(screen.getByRole('img')).toBeVisible();
     expect(send).toHaveBeenCalledTimes(1);
   });
 
@@ -133,7 +191,7 @@ describe('image activity timeline', () => {
               },
             }),
           ]}
-          hasFollowingItem={false}
+          hasFollowingItem
           isThreadRunning
         />
       </ParentMessengerContext.Provider>
@@ -143,10 +201,8 @@ describe('image activity timeline', () => {
     rerender(view('success'));
     await screen.findByRole('button', { name: 'Open chart.png' });
     expect(send).toHaveBeenCalledTimes(1);
-    fireEvent.click(
-      screen.getByRole('button', { name: /View images.*1 call/ }),
-    );
-    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Viewed 1 image' }));
+    expect(screen.getByRole('img')).toBeVisible();
     expect(screen.queryByText('Parameters and result')).not.toBeInTheDocument();
   });
 
@@ -158,7 +214,7 @@ describe('image activity timeline', () => {
       />,
     );
     expect(
-      screen.getByRole('button', { name: /2 calls.*1 image/ }),
+      screen.getByRole('button', { name: 'Viewed 1 image' }),
     ).toBeVisible();
   });
 
@@ -219,7 +275,7 @@ describe('image activity timeline', () => {
         name: /View images.*2 calls.*1 image.*Partially failed/i,
       }),
     ).toBeVisible();
-    expect(screen.getAllByText('Parameters and result')).toHaveLength(1);
+    expect(screen.getAllByTestId('tool-output-attachments')).toHaveLength(1);
   });
 
   it('shows a recoverable rejection and applies live theme tokens to the image portal', async () => {

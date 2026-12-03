@@ -88,9 +88,7 @@ function ToolCallRowContent({
   });
   const images =
     status === 'success' && !hasError ? data.presentation?.images : undefined;
-  const [isExpanded, toggleExpanded] = useToolDisclosure(
-    hasError || Boolean(images?.length),
-  );
+  const [isExpanded, toggleExpanded] = useToolDisclosure(hasError);
   const stateLabel = t(
     `message.toolGroup.callStatus.${isPaused ? 'paused' : hasError ? 'fail' : (status ?? 'running')}`,
   );
@@ -179,7 +177,6 @@ function ToolCallRowContent({
             isGroupExpanded && (
               <ToolImageDetails
                 content={content}
-                images={images}
                 isThreadPaused={isThreadPaused}
                 status={status}
               />
