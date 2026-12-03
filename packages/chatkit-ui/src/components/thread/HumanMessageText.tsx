@@ -17,6 +17,7 @@ export function HumanMessageText({ children }: { children: ReactNode }) {
   const content = useRef<HTMLDivElement>(null);
   const [overflows, setOverflows] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [fullHeight, setFullHeight] = useState<number>();
 
   useLayoutEffect(() => {
     const element = content.current;
@@ -26,6 +27,7 @@ export function HumanMessageText({ children }: { children: ReactNode }) {
         getComputedStyle(element).lineHeight,
       );
       setOverflows(element.scrollHeight > lineHeight * PREVIEW_LINES + 1);
+      setFullHeight(element.scrollHeight || undefined);
     };
     measure();
     const observer =
@@ -41,8 +43,8 @@ export function HumanMessageText({ children }: { children: ReactNode }) {
       <div
         id={id}
         data-human-text-preview=""
-        className="overflow-hidden"
-        style={{ maxHeight: expanded ? undefined : `${PREVIEW_LINES}lh` }}
+        className="overflow-hidden transition-[max-height] duration-200 ease-out motion-reduce:transition-none"
+        style={{ maxHeight: expanded ? fullHeight : `${PREVIEW_LINES}lh` }}
       >
         <div ref={content} className="flow-root">
           {children}

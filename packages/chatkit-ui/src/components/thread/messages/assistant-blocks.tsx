@@ -39,6 +39,7 @@ import { WidgetMessage } from './widget';
 import { isMcpAppComponentData, McpAppMessage } from './mcp-app';
 import { HistoricalMcpAppResult } from './historical-mcp-app-result';
 import type { AssistantContentRenderOptions } from './assistant-content-types';
+import { AnimatedDisclosure } from '../../ui/animated-disclosure';
 
 function isTextContent(
   content: TMessageContentComplex,
@@ -111,7 +112,7 @@ export function ReasoningBlock({
   if (blocks.length === 0) return null;
 
   return (
-    <div className="space-y-2 px-1 py-1">
+    <div className="px-1 py-1">
       <button
         type="button"
         aria-expanded={expanded}
@@ -133,15 +134,15 @@ export function ReasoningBlock({
         <ChevronRight
           aria-hidden="true"
           className={cn(
-            'h-4 w-4 shrink-0 text-muted-foreground transition-transform',
+            'h-4 w-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none',
             expanded && 'rotate-90',
           )}
         />
       </button>
-      {expanded ? (
+      <AnimatedDisclosure open={expanded}>
         <div
           id={contentId}
-          className="space-y-2 border-l pl-3 text-sm text-muted-foreground"
+          className="mt-2 space-y-2 border-l pl-3 text-sm text-muted-foreground"
         >
           {blocks.map((item, index) => (
             <p
@@ -152,7 +153,7 @@ export function ReasoningBlock({
             </p>
           ))}
         </div>
-      ) : null}
+      </AnimatedDisclosure>
     </div>
   );
 }

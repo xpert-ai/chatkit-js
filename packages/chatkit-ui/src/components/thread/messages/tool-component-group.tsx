@@ -21,6 +21,7 @@ import { getToolGroupStatus } from './tool-group/status/group-status';
 import { useToolDisclosure } from './tool-group/status/useToolDisclosure';
 import { getToolStepData } from './tool-group/status/step-status';
 import { ToolImageMessages } from './tool-image-messages';
+import { AnimatedDisclosure } from '../../ui/animated-disclosure';
 
 export { getToolActivityLabel } from './tool-group/grouping/categories';
 export { buildToolComponentRenderUnits } from './tool-group/grouping/render-units';
@@ -151,24 +152,25 @@ export function ToolComponentGroup({
           />
         </button>
 
-        <ul
-          id={contentId}
-          hidden={!isExpanded}
-          className="ml-2 mt-2 space-y-2 border-l border-border/70 py-1 pl-4 in-data-[density=compact]:space-y-1 in-data-[density=compact]:pl-3 in-data-[density=spacious]:space-y-3"
-        >
-          {items.map((item, index) => (
-            <ToolCallRow
-              key={toolCallIdentity(item) || `tool-item-${index}`}
-              content={item}
-              isThreadRunning={isThreadRunning}
-              isThreadPaused={isThreadPaused}
-              organizationId={organizationId}
-              apiUrl={apiUrl}
-              onInteract={retainGroup}
-              isGroupExpanded={isExpanded}
-            />
-          ))}
-        </ul>
+        <AnimatedDisclosure open={isExpanded} keepMounted>
+          <ul
+            id={contentId}
+            className="ml-2 mt-2 space-y-2 border-l border-border/70 py-1 pl-4 in-data-[density=compact]:space-y-1 in-data-[density=compact]:pl-3 in-data-[density=spacious]:space-y-3"
+          >
+            {items.map((item, index) => (
+              <ToolCallRow
+                key={toolCallIdentity(item) || `tool-item-${index}`}
+                content={item}
+                isThreadRunning={isThreadRunning}
+                isThreadPaused={isThreadPaused}
+                organizationId={organizationId}
+                apiUrl={apiUrl}
+                onInteract={retainGroup}
+                isGroupExpanded={isExpanded}
+              />
+            ))}
+          </ul>
+        </AnimatedDisclosure>
       </div>
       <ToolImageMessages items={items} timeline />
     </>

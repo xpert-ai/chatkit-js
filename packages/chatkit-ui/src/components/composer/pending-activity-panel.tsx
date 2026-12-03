@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 
 import { cn } from '../../lib/utils';
+import { AnimatedDisclosure } from '../ui/animated-disclosure';
 
 /** Shared presentation for the activity panels above the composer. */
 export function PendingActivityPanel({
@@ -50,12 +51,15 @@ export function PendingActivityPanel({
         <span className="flex shrink-0 items-center gap-[calc(0.5rem*var(--chat-density-scale,1))] text-muted-foreground">
           {accessory}
           <ChevronDown
-            className={cn('transition-transform', !isCollapsed && 'rotate-180')}
+            className={cn(
+              'transition-transform motion-reduce:transition-none',
+              !isCollapsed && 'rotate-180',
+            )}
             aria-hidden="true"
           />
         </span>
       </button>
-      {!isCollapsed && children}
+      <AnimatedDisclosure open={!isCollapsed}>{children}</AnimatedDisclosure>
     </div>
   );
 }

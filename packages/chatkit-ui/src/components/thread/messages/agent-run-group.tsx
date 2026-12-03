@@ -35,6 +35,7 @@ import {
 } from '../../../lib/agent-run-render-tree';
 import { cn } from '../../../lib/utils';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip';
+import { AnimatedDisclosure } from '../../ui/animated-disclosure';
 
 function safeJson(value: unknown) {
   try {
@@ -460,7 +461,7 @@ export function AgentRunGroup({
     >
       <button
         type="button"
-        className="group/agent group-agent flex w-full items-start justify-between gap-2 rounded-md px-0 py-1.5 text-left"
+        className="group/agent group-agent flex w-full items-start justify-between gap-2 rounded-chat-item px-0 py-1.5 text-left"
         aria-expanded={isExpanded}
         aria-controls={detailsId}
         onClick={() => setIsExpanded((prev) => !prev)}
@@ -520,16 +521,16 @@ export function AgentRunGroup({
         <ChevronRight
           aria-hidden="true"
           className={cn(
-            'mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/55 opacity-0 transition-[color,transform] group-hover/agent:text-muted-foreground group-hover/agent:opacity-100',
+            'mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/55 opacity-0 transition-[color,transform] motion-reduce:transition-none group-hover/agent:text-muted-foreground group-hover/agent:opacity-100',
             isExpanded && 'rotate-90',
           )}
         />
       </button>
 
-      {isExpanded ? (
+      <AnimatedDisclosure open={isExpanded}>
         <div id={detailsId} className="mt-2 space-y-3">
           {hasVisibleAgentRunDetails(node.info) ? (
-            <div className="space-y-2 rounded-md bg-muted/30 px-2 py-2 text-xs text-muted-foreground">
+            <div className="space-y-2 rounded-chat-panel bg-muted/30 px-2 py-2 text-xs text-muted-foreground">
               {hasAgentRunError(node.info.error) ? (
                 <div>
                   <div className="mb-1 font-medium text-destructive">
@@ -544,7 +545,7 @@ export function AgentRunGroup({
           ) : null}
           {renderUnits(getAgentNodeUnits(node), depth + 1)}
         </div>
-      ) : null}
+      </AnimatedDisclosure>
     </div>
   );
 }
