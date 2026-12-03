@@ -29,6 +29,26 @@ const labels: MessageNavigationLabels = {
 };
 
 describe('message navigation extraction', () => {
+  it('uses the caller-provided label for an unnamed tool', () => {
+    const item = buildMessageNavigationItem(
+      {
+        id: 'reply',
+        type: 'assistant',
+        content: [
+          {
+            id: 'call',
+            type: 'component',
+            data: { category: 'Tool', status: 'success' },
+          },
+        ],
+      },
+      0,
+      { labels: { ...labels, tool: 'Outil' }, language: 'fr-FR' },
+    );
+    expect(item?.tags).toContain('Outil');
+    expect(item?.tags).not.toContain('Tool call');
+  });
+
   it('keeps external assistant navigation sourced to its visible card', () => {
     const item = buildMessageNavigationItem(
       {

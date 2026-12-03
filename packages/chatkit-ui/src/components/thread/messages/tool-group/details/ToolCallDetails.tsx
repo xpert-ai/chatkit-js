@@ -12,7 +12,7 @@ import {
   ToolCallValueBlock,
 } from '../../tool-call-output';
 import { prepareToolOutputDisplay } from '../../tool-output-display';
-import { getToolStepData } from '../status/step-status';
+import { getToolStepData, isPausedToolStep } from '../status/step-status';
 import { getToolActivityLabel } from '../grouping/categories';
 import type { StepStatus } from '../types';
 import { ToolDetailDialog, type ToolDetailContents } from './ToolDetailDialog';
@@ -33,6 +33,7 @@ export function ToolCallDetails({
 }) {
   const { t, i18n } = useChatkitTranslation();
   const data = getToolStepData(content);
+  const isPaused = isPausedToolStep(data, isThreadPaused);
   const renderer = getComponentMessageRenderer(content, data);
   const customValue = renderer ? data.data : undefined;
   // Preserve existing result cards only when their complete payload fits the preview budget.
@@ -110,7 +111,9 @@ export function ToolCallDetails({
       .filter((item) => item.detail)
       .map((item) => [item.phase, item.detail]),
   );
-  const title = getToolActivityLabel(content, i18n.language, status);
+  const title =
+    getToolActivityLabel(content, i18n.language) ??
+    t('message.toolGroup.callTitle');
 
   return (
     <div className="ml-5 mt-2 min-w-0 space-y-3 rounded-chat-panel border border-border/70 bg-muted/30 px-5 py-2.5 text-xs text-foreground in-data-[density=compact]:space-y-2 in-data-[density=compact]:px-4 in-data-[density=compact]:py-2 in-data-[density=spacious]:space-y-4 in-data-[density=spacious]:px-6 in-data-[density=spacious]:py-3">
@@ -158,7 +161,7 @@ export function ToolCallDetails({
           view?.state === 'not-public'
             ? 'details.notPublic'
             : phase === 'output' && status === 'running'
-              ? isThreadPaused
+              ? isPaused
                 ? 'outputPaused'
                 : 'outputPending'
               : phase === 'input'

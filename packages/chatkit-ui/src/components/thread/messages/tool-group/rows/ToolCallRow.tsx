@@ -20,6 +20,7 @@ import {
 import { useToolDisclosure } from '../status/useToolDisclosure';
 import { useToolStepDurationLabel } from '../status/useToolStepDuration';
 import type { ToolStepRunState } from '../types';
+import { AnimatedDisclosure } from '../../../../ui/animated-disclosure';
 
 const TOOL_CALL_ROW_TEXT_CLASS =
   'text-xs leading-5 in-data-[density=compact]:text-[11px] in-data-[density=compact]:leading-4 in-data-[density=spacious]:text-[13px] in-data-[density=spacious]:leading-5';
@@ -80,7 +81,8 @@ function ToolCallRowContent({
           t,
         )
       : (renderer?.getTitle?.(content, data, i18n.language) ??
-        getToolActivityLabel(content, i18n.language, status));
+        getToolActivityLabel(content, i18n.language) ??
+        t('message.toolGroup.callTitle'));
 
   const durationLabel = useToolStepDurationLabel(data, {
     status,
@@ -88,9 +90,7 @@ function ToolCallRowContent({
   });
   const images =
     status === 'success' && !hasError ? data.presentation?.images : undefined;
-  const [isExpanded, toggleExpanded] = useToolDisclosure(
-    hasError || Boolean(images?.length),
-  );
+  const [isExpanded, toggleExpanded] = useToolDisclosure(hasError);
   const stateLabel = t(
     `message.toolGroup.callStatus.${isPaused ? 'paused' : hasError ? 'fail' : (status ?? 'running')}`,
   );
@@ -167,31 +167,29 @@ function ToolCallRowContent({
           )}
         />
       </button>
-      <div
+      <AnimatedDisclosure
+        open={isExpanded}
         id={detailsId}
-        hidden={!isExpanded}
         role="region"
         aria-label={t('message.toolGroup.detailsTitle')}
         tabIndex={0}
       >
-        {isExpanded &&
-          (images?.length ? (
-            isGroupExpanded && (
-              <ToolImageDetails
-                content={content}
-                images={images}
-                isThreadPaused={isThreadPaused}
-                status={status}
-              />
-            )
-          ) : (
-            <ToolCallDetails
+        {images?.length ? (
+          isGroupExpanded && (
+            <ToolImageDetails
               content={content}
               isThreadPaused={isThreadPaused}
               status={status}
             />
-          ))}
-      </div>
+          )
+        ) : (
+          <ToolCallDetails
+            content={content}
+            isThreadPaused={isThreadPaused}
+            status={status}
+          />
+        )}
+      </AnimatedDisclosure>
     </li>
   );
 }

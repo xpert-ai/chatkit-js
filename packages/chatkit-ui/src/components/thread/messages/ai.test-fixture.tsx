@@ -212,7 +212,8 @@ vi.mock('../../../i18n/useChatkitTranslation', () => ({
           return `${count} tools`;
         default: {
           const path =
-            key === 'message.toolGroup.callCount'
+            key === 'message.toolGroup.callCount' ||
+            (!isZh && key === 'message.toolGroup.attachments.viewedImages')
               ? `${key}_${count === 1 ? 'one' : 'other'}`
               : key;
           let value: unknown = isZh ? zh : en;

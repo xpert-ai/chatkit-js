@@ -1028,6 +1028,10 @@
         "langGraphMessages": "LangGraph 消息..."
     },
     "message": {
+        "humanText": {
+            "showMore": "展示更多",
+            "showLess": "收起"
+        },
         "bubbles": {
             "completed": "已完成",
             "failed": "本次请求未能完成。",
@@ -1193,6 +1197,8 @@
             "separator": "，",
             "attachments": {
                 "imageCount": "{{count}} 张图像",
+                "viewedImages": "已查看 {{count}} 张图像",
+                "downloadFailed": "图片下载失败，请重试。",
                 "callDetails": "参数与结果",
                 "imageTitle": "图片 {{index}}",
                 "loading": "正在加载{{title}}",
@@ -1258,6 +1264,7 @@
                 "unknown": "状态未知",
                 "canceled": "已取消"
             },
+            "callTitle": "工具调用",
             "detailsTitle": "工具调用详情",
             "inputUnavailable": "此调用未记录输入。",
             "outputUnavailable": "此调用未记录输出。",
@@ -1392,6 +1399,8 @@
         "input_required": "等待输入"
     },
     "fileActivity": {
+        "showMoreOutputs": "展示更多（还有 {{count}} 个文件）",
+        "showLessOutputs": "收起",
         "textLineChanges": "文本行变更",
         "showAllFiles": "展开全部 {{count}} 个文件",
         "showFiles": "展开文件",

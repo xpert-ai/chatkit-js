@@ -258,7 +258,7 @@ describe('external Assistant tool event presentation', () => {
     if (pending.getAttribute('aria-expanded') !== 'true')
       fireEvent.click(pending);
     expect(
-      screen.getByRole('button', { name: /^Tool call Running/ }),
+      screen.getByRole('button', { name: /^opaque-expert-slug Running/ }),
     ).toBeVisible();
     rendered.rerender(view(message()));
     expect(
@@ -297,7 +297,9 @@ describe('external Assistant tool event presentation', () => {
     const group = screen.getByRole('button', { name: /2 calls/ });
     if (group.getAttribute('aria-expanded') !== 'true') fireEvent.click(group);
     expect(
-      screen.getAllByRole('button', { name: /^Tool call (Completed|Failed)/ }),
+      screen.getAllByRole('button', {
+        name: /^opaque-expert-slug (Completed|Failed)/,
+      }),
     ).toHaveLength(2);
   });
 });

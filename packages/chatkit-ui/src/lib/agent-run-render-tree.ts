@@ -449,6 +449,7 @@ export function buildAssistantRenderTree(
     const item = resolveTerminalToolStep(
       original.item,
       runs.find((run) => run.id === target?.executionId),
+      message.status,
     );
     const entry = item === original.item ? original : { ...original, item };
     const shouldGroup =

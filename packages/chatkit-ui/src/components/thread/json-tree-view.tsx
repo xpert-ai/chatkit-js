@@ -2,6 +2,7 @@ import * as React from 'react';
 import { ChevronRight } from 'lucide-react';
 
 import { cn } from '../../lib/utils';
+import { AnimatedDisclosure } from '../ui/animated-disclosure';
 
 export type JsonObject = { [key: string]: JsonValue };
 export type JsonValue =
@@ -191,7 +192,7 @@ function JsonTreeNode({
         <ChevronRight
           aria-hidden="true"
           className={cn(
-            'h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform',
+            'h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none',
             isExpanded && 'rotate-90',
           )}
         />
@@ -202,7 +203,7 @@ function JsonTreeNode({
         ) : null}
         <span className="shrink-0 text-muted-foreground">{summary}</span>
       </button>
-      {isExpanded ? (
+      <AnimatedDisclosure open={isExpanded}>
         <div className="ml-4 border-l border-border/70 pl-3">
           {entries.map(([entryLabel, entryValue]) => (
             <JsonTreeNode
@@ -213,7 +214,7 @@ function JsonTreeNode({
             />
           ))}
         </div>
-      ) : null}
+      </AnimatedDisclosure>
     </div>
   );
 }

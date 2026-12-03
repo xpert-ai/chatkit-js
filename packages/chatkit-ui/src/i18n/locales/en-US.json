@@ -1028,6 +1028,10 @@
         "langGraphMessages": "LangGraph Messages..."
     },
     "message": {
+        "humanText": {
+            "showMore": "Show more",
+            "showLess": "Show less"
+        },
         "bubbles": {
             "completed": "Completed",
             "failed": "This request could not be completed.",
@@ -1195,6 +1199,9 @@
                 "imageCount": "{{count}} images",
                 "imageCount_one": "{{count}} image",
                 "imageCount_other": "{{count}} images",
+                "viewedImages_one": "Viewed {{count}} image",
+                "viewedImages_other": "Viewed {{count}} images",
+                "downloadFailed": "Image download failed. Try again.",
                 "callDetails": "Parameters and result",
                 "imageTitle": "Image {{index}}",
                 "loading": "Loading {{title}}",
@@ -1260,6 +1267,7 @@
                 "unknown": "Status unknown",
                 "canceled": "Canceled"
             },
+            "callTitle": "Tool call",
             "detailsTitle": "Tool call details",
             "inputUnavailable": "Input was not recorded for this call.",
             "outputUnavailable": "Output was not recorded for this call.",
@@ -1394,6 +1402,8 @@
         "input_required": "Waiting for input"
     },
     "fileActivity": {
+        "showMoreOutputs": "Show more ({{count}} remaining)",
+        "showLessOutputs": "Show less",
         "textLineChanges": "Text line changes",
         "showAllFiles": "Show all {{count}} files",
         "showFiles": "Show files",
