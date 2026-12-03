@@ -1264,6 +1264,7 @@
                 "unknown": "状态未知",
                 "canceled": "已取消"
             },
+            "callTitle": "工具调用",
             "detailsTitle": "工具调用详情",
             "inputUnavailable": "此调用未记录输入。",
             "outputUnavailable": "此调用未记录输出。",
