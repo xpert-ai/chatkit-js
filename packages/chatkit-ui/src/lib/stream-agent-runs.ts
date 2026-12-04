@@ -1,6 +1,10 @@
 import type React from 'react';
 
-import { upsertAgentRun, type AgentRunInfo } from './agent-runs';
+import {
+  updateExistingAgentRunOnMessages,
+  upsertAgentRun,
+  type AgentRunInfo,
+} from './agent-runs';
 
 type AgentRunStreamMessage = {
   agentRuns?: AgentRunInfo[];
@@ -95,7 +99,7 @@ export function interruptActiveAgentRunOnMessages<
   return nextMessages;
 }
 
-export function upsertAgentRunOnLatestMessage<
+export function upsertAgentRunOnMessages<
   TMessage extends AgentRunStreamMessage,
   TState extends AgentRunStreamState<TMessage>,
 >(
@@ -106,6 +110,12 @@ export function upsertAgentRunOnLatestMessage<
 ) {
   setValues((prev) => {
     const messages = prev.messages ?? [];
+    // A concurrent child can finish after a newer message segment has started.
+    // Update its existing cards, not an unrelated latest reply.
+    const updatedMessages = updateExistingAgentRunOnMessages(messages, run);
+    if (updatedMessages !== messages) {
+      return { ...prev, messages: updatedMessages };
+    }
     const lastAssistantIndex = findLatestAssistantMessageIndex(messages);
 
     if (lastAssistantIndex < 0) {

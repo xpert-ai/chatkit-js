@@ -32,6 +32,7 @@ describe('reconcile one persisted execution', () => {
         },
       ],
     };
+    const before = structuredClone(state);
     const updated = reconcileAgentRun(state, {
       id: 'writer',
       status: 'interrupted',
@@ -52,10 +53,10 @@ describe('reconcile one persisted execution', () => {
       id: 'sibling',
       status: 'running',
     });
-    expect(state.messages[0].agentRuns?.[0].status).toBe('running');
+    expect(state).toEqual(before);
+    expect(updated).not.toBe(state);
     expect(
-      reconcileAgentRun(state, { id: 'unknown', status: 'interrupted' })
-        .messages,
-    ).toEqual(state.messages);
+      reconcileAgentRun(state, { id: 'unknown', status: 'interrupted' }),
+    ).toBe(state);
   });
 });

@@ -27,7 +27,7 @@ import {
   resolveRuntimeActivityTriggerFromMessageComponent,
   type RuntimeActivityTrigger,
 } from '../../../lib/runtime-activity';
-import { upsertAgentRunOnLatestMessage } from '../../../lib/stream-agent-runs';
+import { upsertAgentRunOnMessages } from '../../../lib/stream-agent-runs';
 import { applyFileActivityReceipt } from '../../../lib/stream-file-activity';
 import { applyResourceCard } from '../../../lib/stream-resource-card';
 import {
@@ -331,7 +331,7 @@ export function applyStreamEvent(
       case ChatMessageEventTypeEnum.ON_AGENT_END: {
         const agentRun = normalizeAgentRunInfo(eventPayloadData, eventType);
         if (agentRun && !isMiddlewareAgentRunInfo(agentRun)) {
-          upsertAgentRunOnLatestMessage(
+          upsertAgentRunOnMessages(
             setValues,
             agentRun,
             findLatestAssistantMessageIndex,
