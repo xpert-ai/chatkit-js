@@ -25,12 +25,15 @@ export function ResourceCardLayout({
       className="@container/resource-card min-w-0 rounded-chat-panel border border-border bg-card p-[var(--density-padding,1rem)] text-card-foreground"
       data-testid="resource-card"
     >
-      <div className="flex items-center gap-[var(--density-gap,0.5rem)]">
+      <div className="flex items-center gap-[calc(var(--density-gap,0.5rem)*1.5)]">
         {preview ??
           (compact ? (
             <ResourceCardThumbnail>{icon}</ResourceCardThumbnail>
           ) : (
-            <div className="shrink-0" aria-hidden="true">
+            <div
+              className="flex size-[max(1.5rem,calc(1.75rem*var(--density-spacing,1)))] shrink-0 items-center justify-center [&>*]:size-full! [&>*]:text-[length:max(1.5rem,calc(1.75rem*var(--density-spacing,1)))]!"
+              aria-hidden="true"
+            >
               {icon}
             </div>
           ))}
@@ -50,7 +53,7 @@ export function ResourceCardLayout({
               className={
                 compact
                   ? 'mt-1 truncate text-sm text-muted-foreground'
-                  : 'mt-1 whitespace-pre-line [overflow-wrap:anywhere] text-sm text-muted-foreground'
+                  : 'mt-1 line-clamp-2 whitespace-normal [overflow-wrap:anywhere] text-sm text-muted-foreground'
               }
             >
               {description}

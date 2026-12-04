@@ -2,6 +2,7 @@ import * as React from 'react';
 import { ChevronRight } from 'lucide-react';
 
 import { cn } from '../../lib/utils';
+import { AnimatedDisclosure } from '../ui/animated-disclosure';
 
 export type JsonObject = { [key: string]: JsonValue };
 export type JsonValue =
@@ -159,11 +160,11 @@ function JsonTreeNode({
           className={cn(
             'min-w-0 wrap-break-word',
             typeof value === 'string'
-              ? 'text-emerald-700'
+              ? 'text-emerald-700 dark:text-emerald-400'
               : typeof value === 'number'
-                ? 'text-blue-700'
+                ? 'text-blue-700 dark:text-blue-400'
                 : typeof value === 'boolean'
-                  ? 'text-purple-700'
+                  ? 'text-purple-700 dark:text-purple-400'
                   : 'text-muted-foreground',
           )}
         >
@@ -176,7 +177,9 @@ function JsonTreeNode({
   const entries = isArray
     ? value.map((item, index) => [String(index), item] as const)
     : Object.entries(value);
-  const summary = isArray ? `Array(${value.length})` : `Object(${entries.length})`;
+  const summary = isArray
+    ? `Array(${value.length})`
+    : `Object(${entries.length})`;
 
   return (
     <div className="min-w-0">
@@ -189,7 +192,7 @@ function JsonTreeNode({
         <ChevronRight
           aria-hidden="true"
           className={cn(
-            'h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform',
+            'h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none',
             isExpanded && 'rotate-90',
           )}
         />
@@ -200,7 +203,7 @@ function JsonTreeNode({
         ) : null}
         <span className="shrink-0 text-muted-foreground">{summary}</span>
       </button>
-      {isExpanded ? (
+      <AnimatedDisclosure open={isExpanded}>
         <div className="ml-4 border-l border-border/70 pl-3">
           {entries.map(([entryLabel, entryValue]) => (
             <JsonTreeNode
@@ -211,7 +214,7 @@ function JsonTreeNode({
             />
           ))}
         </div>
-      ) : null}
+      </AnimatedDisclosure>
     </div>
   );
 }

@@ -9,7 +9,6 @@ import {
   DialogTrigger,
 } from '../ui/dialog';
 import {
-  ChevronDown,
   ChevronRight,
   Clock3,
   Folder,
@@ -23,6 +22,7 @@ import {
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
+import { AnimatedDisclosure } from '../ui/animated-disclosure';
 import { Input } from '../ui/input';
 import { ScrollArea } from '../ui/scroll-area';
 import {
@@ -432,11 +432,14 @@ export function HistorySidebar({
                         }
                         className="mb-[calc(0.25rem*var(--chat-density-scale,1))] flex w-full items-center gap-[calc(0.5rem*var(--chat-density-scale,1))] rounded-chat-item px-[calc(0.5rem*var(--chat-density-scale,1))] py-[calc(0.5rem*var(--chat-density-scale,1))] text-left text-xs font-medium text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        {collapsed.has(key) ? (
-                          <ChevronRight size={14} />
-                        ) : (
-                          <ChevronDown size={14} />
-                        )}
+                        <ChevronRight
+                          size={14}
+                          aria-hidden="true"
+                          className={cn(
+                            'transition-transform motion-reduce:transition-none',
+                            !collapsed.has(key) && 'rotate-90',
+                          )}
+                        />
                         {key === 'pinned' ? (
                           <Pin size={14} className="shrink-0" />
                         ) : (
@@ -451,81 +454,85 @@ export function HistorySidebar({
                         <span>{group.threads.length}</span>
                       </Button>
                     )}
-                    <ul
-                      id={`${groupId}-${index}`}
-                      hidden={
-                        (view === 'project' || key === 'pinned') &&
-                        collapsed.has(key)
+                    <AnimatedDisclosure
+                      open={
+                        !(
+                          (view === 'project' || key === 'pinned') &&
+                          collapsed.has(key)
+                        )
                       }
+                      keepMounted
                     >
-                      {group.threads.map((thread) => {
-                        const updatedAt = thread.lastMessageAt;
-                        const validDate =
-                          updatedAt && !Number.isNaN(updatedAt.getTime());
-                        const active = currentThreadId === thread.id;
-                        return (
-                          <HistoryThreadItem
-                            actions={
-                              conversationActions ? (
-                                <ConversationMenu
-                                  context={conversationActions}
-                                  target={
-                                    thread.recordId ===
-                                      conversationActions.activeConversationId &&
-                                    conversationActions.activeThreadId
-                                      ? {
-                                          ...thread,
-                                          id: conversationActions.activeThreadId,
-                                        }
-                                      : thread
-                                  }
-                                  placement="history"
-                                />
-                              ) : undefined
-                            }
-                            key={thread.recordId}
-                            thread={thread}
-                            active={active}
-                            disabled={disabled || Boolean(deletingId)}
-                            deleting={deletingId === thread.recordId}
-                            project={
-                              view === 'recent' && thread.projectId
-                                ? {
-                                    id: thread.projectId,
-                                    name: projectLabel(thread),
-                                  }
-                                : undefined
-                            }
-                            projectSelected={
-                              projectFilter?.id === thread.projectId
-                            }
-                            onFilterProject={onProjectFilterChange}
-                            updatedLabel={
-                              validDate
-                                ? updatedAt.toDateString() ===
-                                  new Date().toDateString()
-                                  ? dateFormat.time.format(updatedAt)
-                                  : dateFormat.compact.format(updatedAt)
-                                : undefined
-                            }
-                            updatedTitle={
-                              validDate
-                                ? dateFormat.full.format(updatedAt)
-                                : undefined
-                            }
-                            onSelect={() => {
-                              onSelectThread?.(thread);
-                              setOpen(false);
-                            }}
-                            onDelete={
-                              showDelete && onDeleteThread
-                                ? () => void deleteThread(thread)
-                                : undefined
-                            }
-                          />
-                        );
-                      })}
-                    </ul>
+                      <ul id={`${groupId}-${index}`}>
+                        {group.threads.map((thread) => {
+                          const updatedAt = thread.lastMessageAt;
+                          const validDate =
+                            updatedAt && !Number.isNaN(updatedAt.getTime());
+                          const active = currentThreadId === thread.id;
+                          return (
+                            <HistoryThreadItem
+                              actions={
+                                conversationActions ? (
+                                  <ConversationMenu
+                                    context={conversationActions}
+                                    target={
+                                      thread.recordId ===
+                                        conversationActions.activeConversationId &&
+                                      conversationActions.activeThreadId
+                                        ? {
+                                            ...thread,
+                                            id: conversationActions.activeThreadId,
+                                          }
+                                        : thread
+                                    }
+                                    placement="history"
+                                  />
+                                ) : undefined
+                              }
+                              key={thread.recordId}
+                              thread={thread}
+                              active={active}
+                              disabled={disabled || Boolean(deletingId)}
+                              deleting={deletingId === thread.recordId}
+                              project={
+                                view === 'recent' && thread.projectId
+                                  ? {
+                                      id: thread.projectId,
+                                      name: projectLabel(thread),
+                                    }
+                                  : undefined
+                              }
+                              projectSelected={
+                                projectFilter?.id === thread.projectId
+                              }
+                              onFilterProject={onProjectFilterChange}
+                              updatedLabel={
+                                validDate
+                                  ? updatedAt.toDateString() ===
+                                    new Date().toDateString()
+                                    ? dateFormat.time.format(updatedAt)
+                                    : dateFormat.compact.format(updatedAt)
+                                  : undefined
+                              }
+                              updatedTitle={
+                                validDate
+                                  ? dateFormat.full.format(updatedAt)
+                                  : undefined
+                              }
+                              onSelect={() => {
+                                onSelectThread?.(thread);
+                                setOpen(false);
+                              }}
+                              onDelete={
+                                showDelete && onDeleteThread
+                                  ? () => void deleteThread(thread)
+                                  : undefined
+                              }
+                            />
+                          );
+                        })}
+                      </ul>
+                    </AnimatedDisclosure>
                   </section>
                 ))
             )}

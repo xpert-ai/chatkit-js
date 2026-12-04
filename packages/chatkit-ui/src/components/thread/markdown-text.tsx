@@ -377,7 +377,7 @@ function PlanCard({ children }: { children: string }) {
           >
             <ChevronDownIcon
               className={cn(
-                'size-4 transition-transform',
+                'size-4 transition-transform motion-reduce:transition-none',
                 isExpanded && 'rotate-180',
               )}
             />
@@ -389,7 +389,7 @@ function PlanCard({ children }: { children: string }) {
         data-slot="markdown-plan-card-content"
         data-state={isExpanded ? 'expanded' : 'collapsed'}
         className={cn(
-          'relative w-full px-4 py-3 transition-[max-height] duration-300 ease-in-out',
+          'relative w-full px-4 py-3 transition-[max-height] duration-300 ease-in-out motion-reduce:transition-none',
           isExpanded
             ? 'max-h-[80vh] overflow-auto'
             : 'max-h-[200px] overflow-hidden',

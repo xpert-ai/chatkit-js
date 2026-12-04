@@ -2,6 +2,7 @@ import * as React from 'react';
 import { ChevronRight, Loader2 } from 'lucide-react';
 import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
 import { cn } from '../../../lib/utils';
+import { AnimatedDisclosure } from '../../ui/animated-disclosure';
 
 export function AssistantProcess({
   enabled = true,
@@ -70,15 +71,15 @@ export function AssistantProcess({
             <ChevronRight
               aria-hidden="true"
               className={cn(
-                'h-4 w-4 shrink-0 transition-transform',
+                'h-4 w-4 shrink-0 transition-transform motion-reduce:transition-none',
                 expanded && 'rotate-90',
               )}
             />
           </button>
         </div>
-        <div id={contentId} hidden={!expanded} className="mt-3 space-y-3">
-          {process}
-        </div>
+        <AnimatedDisclosure open={expanded} keepMounted id={contentId}>
+          <div className="mt-3 space-y-3">{process}</div>
+        </AnimatedDisclosure>
       </div>
       {renderContent ? (
         <div

@@ -13,6 +13,8 @@ import { webSearchComponentRenderer } from './web-search-component-renderer';
 export type ComponentMessagePartialStepData = Partial<
   Omit<TMessageComponentStep, 'message' | 'title'>
 > & {
+  /** Render-only suspension; it does not establish a tool outcome. */
+  executionInterrupted?: boolean;
   category?: string;
   message?: LocalizedText;
   title?: LocalizedText;

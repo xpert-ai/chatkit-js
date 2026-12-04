@@ -1,5 +1,13 @@
 import * as React from 'react';
-import { Maximize, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react';
+import {
+  Maximize,
+  Minus,
+  Plus,
+  RotateCcw,
+  RotateCw,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import { getDensitySpacing } from '../../lib/theme-surfaces';
 import { useTheme } from '../../providers/Theme';
@@ -10,6 +18,7 @@ export function ImagePreview(props: {
   title: string;
   onError?: () => void;
   referrerPolicy?: React.ImgHTMLAttributes<HTMLImageElement>['referrerPolicy'];
+  layout?: 'panel' | 'lightbox';
 }) {
   return <ImagePreviewSession key={props.src} {...props} />;
 }
@@ -19,9 +28,11 @@ function ImagePreviewSession({
   title,
   onError,
   referrerPolicy,
+  layout = 'panel',
 }: React.ComponentProps<typeof ImagePreview>) {
   const { t } = useChatkitTranslation();
   const theme = useTheme({ optional: true });
+  const lightbox = layout === 'lightbox';
   const { spacing } = getDensitySpacing(theme?.theme.density ?? 'normal');
   const viewport = React.useRef<HTMLDivElement>(null);
   const imageBounds = React.useRef<HTMLDivElement>(null);
@@ -69,13 +80,13 @@ function ImagePreviewSession({
   const actions = [
     {
       key: 'zoomOut',
-      Icon: ZoomOut,
+      Icon: lightbox ? Minus : ZoomOut,
       disabled: scale <= 0.1,
       run: () => resize(scale - 0.25),
     },
     {
       key: 'zoomIn',
-      Icon: ZoomIn,
+      Icon: lightbox ? Plus : ZoomIn,
       disabled: scale >= 4,
       run: () => resize(scale + 0.25),
     },
@@ -98,38 +109,75 @@ function ImagePreviewSession({
       },
     },
   ];
+  const actionButton = ({
+    key,
+    Icon,
+    disabled,
+    run,
+  }: (typeof actions)[number]) => (
+    <button
+      key={key}
+      type="button"
+      className={
+        lightbox
+          ? `${buttonClass} pointer-coarse:min-h-11 pointer-coarse:min-w-11`
+          : buttonClass
+      }
+      style={{
+        width: (lightbox ? 36 : 32) * spacing,
+        height: (lightbox ? 36 : 32) * spacing,
+      }}
+      aria-label={t(`workbench.files.${key}`)}
+      title={t(`workbench.files.${key}`)}
+      disabled={disabled}
+      onClick={run}
+    >
+      <Icon size={16 * spacing} />
+    </button>
+  );
+  const scaleButton = (
+    <button
+      type="button"
+      className={`${buttonClass} px-2 text-xs tabular-nums`}
+      style={{ height: (lightbox ? 36 : 32) * spacing, minWidth: 48 * spacing }}
+      onClick={() => setZoom(lightbox ? null : 1)}
+      aria-label={t(`workbench.files.${lightbox ? 'fit' : 'actualSize'}`)}
+      title={t(`workbench.files.${lightbox ? 'fit' : 'actualSize'}`)}
+    >
+      {Math.round(scale * 100)}%
+    </button>
+  );
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background text-foreground">
+    <div
+      className={`relative flex h-full min-h-0 min-w-0 flex-1 flex-col ${lightbox ? '' : 'bg-background text-foreground'}`}
+      style={
+        lightbox
+          ? { paddingTop: 52 * spacing, paddingBottom: 64 * spacing }
+          : undefined
+      }
+    >
       <div
         role="toolbar"
         aria-label={t('workbench.files.imageControls')}
-        className="flex shrink-0 flex-wrap items-center justify-center border-b"
+        className={
+          lightbox
+            ? 'absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center justify-center rounded-chat-panel bg-popover text-popover-foreground shadow-lg ring-1 ring-border'
+            : 'flex shrink-0 flex-wrap items-center justify-center border-b'
+        }
         style={{ gap: 4 * spacing, padding: 6 * spacing }}
       >
-        {actions.map(({ key, Icon, disabled, run }) => (
-          <button
-            key={key}
-            type="button"
-            className={buttonClass}
-            style={{ width: 32 * spacing, height: 32 * spacing }}
-            aria-label={t(`workbench.files.${key}`)}
-            title={t(`workbench.files.${key}`)}
-            disabled={disabled}
-            onClick={run}
-          >
-            <Icon size={16 * spacing} />
-          </button>
-        ))}
-        <button
-          type="button"
-          className={`${buttonClass} px-2 text-xs tabular-nums`}
-          style={{ height: 32 * spacing }}
-          onClick={() => setZoom(1)}
-          aria-label={t('workbench.files.actualSize')}
-          title={t('workbench.files.actualSize')}
-        >
-          {Math.round(scale * 100)}%
-        </button>
+        {lightbox ? (
+          <>
+            {actionButton(actions[0])}
+            {scaleButton}
+            {actionButton(actions[1])}
+          </>
+        ) : (
+          <>
+            {actions.map(actionButton)}
+            {scaleButton}
+          </>
+        )}
       </div>
       <div
         ref={viewport}
@@ -150,7 +198,7 @@ function ImagePreviewSession({
         >
           <div
             ref={imageBounds}
-            className="relative shrink-0 overflow-hidden"
+            className={`relative shrink-0 overflow-hidden ${lightbox ? 'rounded-chat-panel' : ''}`}
             style={{
               width: naturalWidth * scale,
               height: naturalHeight * scale,

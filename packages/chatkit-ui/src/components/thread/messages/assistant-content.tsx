@@ -32,6 +32,7 @@ import { AssistantProcess } from './assistant-process';
 import { MessageBubble } from './message-bubble';
 import { BubbleToolResults, hasBubbleToolResult } from './bubble-tool-results';
 import type { AssistantContentRenderOptions } from './assistant-content-types';
+import { AnimatedDisclosure } from '../../ui/animated-disclosure';
 
 type MessageRenderUnit =
   | ToolComponentRenderUnit
@@ -187,9 +188,10 @@ function renderEntryBatch(
         ? `entry-${entry.source}-${typeof unit.item === 'string' ? sourceIndex : (unit.item.id ?? sourceIndex)}`
         : `${unit.type}-${entry.source}-${unit.items[0]?.id ?? sourceIndex}`;
     return (
-      <div
+      <AnimatedDisclosure
         key={key}
-        hidden={options?.hiddenOrders?.has(entry.order)}
+        open={!options?.hiddenOrders?.has(entry.order)}
+        keepMounted
         className="empty:hidden"
       >
         {renderContentUnit(
@@ -199,7 +201,7 @@ function renderEntryBatch(
           index < renderUnits.length - 1 || hasFollowingItem,
           options,
         )}
-      </div>
+      </AnimatedDisclosure>
     );
   });
 }
@@ -244,42 +246,48 @@ function renderAssistantRenderUnits(
       options?.onOpenExternalAssistant
     ) {
       rendered.push(
-        <MessageBubble
+        <AnimatedDisclosure
           key={unit.node.id}
-          mode={options.mode}
-          hidden={options.hiddenOrders?.has(unit.order)}
+          open={!options.hiddenOrders?.has(unit.order)}
+          keepMounted
         >
-          <ExternalAssistantRunRow
-            info={unit.node.info}
-            onOpen={options.onOpenExternalAssistant}
-          />
-        </MessageBubble>,
+          <MessageBubble mode={options.mode}>
+            <ExternalAssistantRunRow
+              info={unit.node.info}
+              onOpen={options.onOpenExternalAssistant}
+            />
+          </MessageBubble>
+        </AnimatedDisclosure>,
       );
       return;
     }
     rendered.push(
-      <MessageBubble
+      <AnimatedDisclosure
         key={unit.node.id}
-        mode={options?.mode}
-        hidden={options?.hiddenOrders?.has(unit.order)}
-        data-quote-source={unit.node.info.xpertName ?? unit.node.info.title}
+        open={!options?.hiddenOrders?.has(unit.order)}
+        keepMounted
       >
-        <AgentRunGroup
+        <MessageBubble
           mode={options?.mode}
-          node={unit.node}
-          hasFollowingItem={hasFollowingItem}
-          depth={depth}
-          renderUnits={(childUnits, nextDepth) =>
-            renderAssistantRenderUnits(
-              childUnits,
-              message,
-              lookupMessages,
-              options,
-              nextDepth,
-            )
-          }
-        />
-      </MessageBubble>,
+          data-quote-source={unit.node.info.xpertName ?? unit.node.info.title}
+        >
+          <AgentRunGroup
+            mode={options?.mode}
+            node={unit.node}
+            hasFollowingItem={hasFollowingItem}
+            depth={depth}
+            renderUnits={(childUnits, nextDepth) =>
+              renderAssistantRenderUnits(
+                childUnits,
+                message,
+                lookupMessages,
+                options,
+                nextDepth,
+              )
+            }
+          />
+        </MessageBubble>
+      </AnimatedDisclosure>,
     );
   });
 

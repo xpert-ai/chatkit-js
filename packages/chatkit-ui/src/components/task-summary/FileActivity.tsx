@@ -3,8 +3,8 @@ import { FileChangeCard } from './FileChangeCard';
 import { useTheme } from '../../providers/Theme';
 import { getSurfaceThemeStyle } from '../../lib/theme-surfaces';
 import * as React from 'react';
-import { FileDiff, ExternalLink } from 'lucide-react';
-import { FileTypeIcon } from './FileTypeIcon';
+import { FileDiff } from 'lucide-react';
+import { FileDeliveryList } from './FileDeliveryList';
 import {
   type ChatkitMessage,
   type ChatFileChange,
@@ -117,33 +117,12 @@ export function MessageFileActivity({
           {t('fileActivity.incomplete')}
         </p>
       )}
-      {outputs.map((item) => {
-        return (
-          <button
-            type="button"
-            key={item.id}
-            onClick={() =>
-              item.resource && open(item.resource, message.id, item.title)
-            }
-            data-slot="file-delivery-card"
-            className="chatkit-delivery-card flex w-full items-center border border-border bg-card text-left transition-colors hover:bg-muted"
-            aria-label={`${t('fileActivity.open')} ${item.title}`}
-          >
-            <FileTypeIcon output={item} variant="card" />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium">{item.title}</span>
-              <span className="block text-xs text-muted-foreground">
-                {t(`fileActivity.kinds.${item.kind}`)} ·{' '}
-                {t('fileActivity.savedVersion')}
-                {item.size != null
-                  ? ` · ${(item.size / 1024).toFixed(1)} KB`
-                  : ''}
-              </span>
-            </span>
-            <ExternalLink className="size-4 shrink-0" />
-          </button>
-        );
-      })}
+      <FileDeliveryList
+        key={message.id}
+        outputs={outputs}
+        messageId={message.id}
+        onOpenResource={open}
+      />
       {summary.fileChanges.length > 0 && (
         <FileChangeCard
           changes={summary.fileChanges}
