@@ -90,7 +90,12 @@ export function PrimitiveThemeProvider({
     }
     setResolved(next);
   }, [rootRef, revision, theme]);
-  const style: SurfaceStyle = { ...resolved, ...getSurfaceThemeStyle(theme) };
+  // Inherit the surface text color without overriding each primitive's foreground.
+  const { color, ...inheritedStyle } = resolved;
+  const style: SurfaceStyle = {
+    ...inheritedStyle,
+    ...getSurfaceThemeStyle(theme),
+  };
   const isDarkMode = theme.colorScheme === 'dark';
   const value: PrimitiveThemeContext = {
     style,
@@ -107,7 +112,7 @@ export function PrimitiveThemeProvider({
             ref={setPortalContainer}
             data-chatkit-portal-root=""
             className={isDarkMode ? 'dark' : undefined}
-            style={style}
+            style={{ ...style, color }}
           />,
           portalParent,
         )}
