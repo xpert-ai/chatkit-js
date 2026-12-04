@@ -1,5 +1,13 @@
 # @xpert-ai/chatkit-ui
 
+## 0.30.2
+
+### Patch Changes
+
+- 4c57988: Persist bounded remote View presentation preferences per authenticated user and runtime scope, and reject stale or foreign state messages.
+- Updated dependencies [5e724cd]
+  - @xpert-ai/chatkit-primitives@0.30.2
+
 ## 0.30.1
 
 ### Patch Changes
