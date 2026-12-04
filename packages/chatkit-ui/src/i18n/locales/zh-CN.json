@@ -1394,7 +1394,7 @@
         "completed": "已完成",
         "stopped": "已停止",
         "pausingDescription": "正在等待当前步骤完成并保存进度；仍可停止运行",
-        "settling": "正在收尾",
+        "settling": "等待执行结束",
         "confirming": "正在确认状态",
         "input_required": "等待输入"
     },

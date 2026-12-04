@@ -1397,7 +1397,7 @@
         "completed": "Completed",
         "stopped": "Stopped",
         "pausingDescription": "Waiting for the current step; you can still stop",
-        "settling": "Finishing up",
+        "settling": "Waiting for execution to finish",
         "confirming": "Confirming status",
         "input_required": "Waiting for input"
     },

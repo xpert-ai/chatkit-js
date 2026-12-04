@@ -20,6 +20,7 @@ import { isWorkbenchDebugEnabled, workbenchDebug } from '../debug';
 import { matchesHostEventSubscription } from '../host-events';
 import { FileAccessUrls } from './file-access-urls';
 import { readRemoteFile } from './file-access-queue';
+import { remoteViewState } from './view-state';
 import {
   REMOTE_COMPONENT_CHANNEL,
   REMOTE_COMPONENT_PROTOCOL_VERSION,
@@ -54,6 +55,7 @@ type RemoteViewFrameProps = {
   instanceKey?: string;
   visible?: boolean;
   initialQuery?: XpertViewQuery;
+  preferenceScope?: string;
   manifest: XpertExtensionViewManifest;
   hostId: string;
   runtimeScope?: XpertViewRuntimeScopeInput;
@@ -81,6 +83,7 @@ export function RemoteViewFrame({
   visible = true,
   manifest: incomingManifest,
   initialQuery,
+  preferenceScope,
   hostId,
   runtimeScope,
   contextReady = true,
@@ -124,12 +127,15 @@ export function RemoteViewFrame({
   const visibleRef = React.useRef(visible);
   visibleRef.current = visible;
   const scopeKey = JSON.stringify([
+    preferenceScope ?? null,
     runtimeScope?.projectId ?? null,
     runtimeScope?.conversationId ?? null,
   ]);
   const contextRef = React.useRef({
     key: scopeKey,
-    client: viewHosts, hostId, viewKey: listedManifest.key,
+    client: viewHosts,
+    hostId,
+    viewKey: listedManifest.key,
     ready: contextReady,
     revision: 0,
     runtimeScope,
@@ -143,21 +149,40 @@ export function RemoteViewFrame({
   ) {
     contextRef.current = {
       key: scopeKey,
-      client: viewHosts, hostId, viewKey: listedManifest.key,
+      client: viewHosts,
+      hostId,
+      viewKey: listedManifest.key,
       ready: contextReady,
       revision: contextRef.current.revision + 1,
       runtimeScope,
     };
   }
   const revision = contextRef.current.revision;
+  const stateIdentity = preferenceScope
+    ? JSON.stringify([preferenceScope, hostId, listedManifest.key, scopeKey])
+    : undefined;
   const localDraft = React.useMemo(
-    () => createLocalDraftBridge((resourceId, signal) =>
-      viewHosts.getLocalDraftBinding('agent', hostId, manifest.key, resourceId, { runtimeScope, signal }), {
-      // ChatKit owns browser budgets and offline editing policy; frames cannot override them.
-      storage: { maxDraftBytes: 20 * 1024 * 1024, maxTotalBytes: 50 * 1024 * 1024, maxDrafts: 20 },
-      allowCachedWrites: true,
-      maxCachedBindings: 16,
-    }),
+    () =>
+      createLocalDraftBridge(
+        (resourceId, signal) =>
+          viewHosts.getLocalDraftBinding(
+            'agent',
+            hostId,
+            manifest.key,
+            resourceId,
+            { runtimeScope, signal },
+          ),
+        {
+          // ChatKit owns browser budgets and offline editing policy; frames cannot override them.
+          storage: {
+            maxDraftBytes: 20 * 1024 * 1024,
+            maxTotalBytes: 50 * 1024 * 1024,
+            maxDrafts: 20,
+          },
+          allowCachedWrites: true,
+          maxCachedBindings: 16,
+        },
+      ),
     [viewHosts, hostId, manifest.key, instanceId, revision],
   );
   const [validatedRevision, setValidatedRevision] = React.useState(-1);
@@ -346,6 +371,7 @@ export function RemoteViewFrame({
       },
       scopeRevision: contextRef.current.revision,
       initialQuery: { ...createInitialQuery(manifest), ...initialQuery },
+      viewState: remoteViewState(stateIdentity),
       locale,
       theme: remoteTheme,
       debug: {
@@ -369,6 +395,7 @@ export function RemoteViewFrame({
     instanceId,
     blocked,
     configurationKey,
+    stateIdentity,
   ]);
 
   React.useEffect(() => {
@@ -431,14 +458,18 @@ export function RemoteViewFrame({
       const controller = new AbortController();
       requestControllersRef.current.add(controller);
       let timedOut = false;
-      const timeout = window.setTimeout(() => {
-        timedOut = true;
-        controller.abort();
-      }, responseType === 'actionResult'
-        ? REMOTE_ACTION_TIMEOUT_MS
-        : responseType === 'fileAccessResult' && message.purpose === 'download'
-          ? REMOTE_DOWNLOAD_TIMEOUT_MS
-          : REMOTE_REQUEST_TIMEOUT_MS);
+      const timeout = window.setTimeout(
+        () => {
+          timedOut = true;
+          controller.abort();
+        },
+        responseType === 'actionResult'
+          ? REMOTE_ACTION_TIMEOUT_MS
+          : responseType === 'fileAccessResult' &&
+              message.purpose === 'download'
+            ? REMOTE_DOWNLOAD_TIMEOUT_MS
+            : REMOTE_REQUEST_TIMEOUT_MS,
+      );
       try {
         const result = await operation(controller.signal);
         if (
@@ -526,6 +557,10 @@ export function RemoteViewFrame({
         return;
       }
       switch (message.type) {
+        case 'saveViewState':
+          if (message.scopeRevision === revision)
+            remoteViewState(stateIdentity, message.state);
+          return;
         case 'resize':
           return;
         case 'notify': {
@@ -675,7 +710,8 @@ export function RemoteViewFrame({
               );
             }
             if (commandKey === 'workbench.content.draft') {
-              if (message.scopeRevision !== revision) throw new Error('Stale editor context.');
+              if (message.scopeRevision !== revision)
+                throw new Error('Stale editor context.');
               return localDraft(message.payload, signal);
             }
             if (commandKey === 'workbench.content.status') {
@@ -715,6 +751,7 @@ export function RemoteViewFrame({
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
   }, [
+    stateIdentity,
     ensureFileAccessSession,
     localDraft,
     blocked,

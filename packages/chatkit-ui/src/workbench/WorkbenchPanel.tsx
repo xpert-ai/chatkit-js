@@ -681,6 +681,15 @@ export function WorkbenchPanel({
               className="h-full min-h-0"
             >
               <RemoteViewFrame
+                preferenceScope={
+                  options?.workbench?.preferencesKey
+                    ? JSON.stringify([
+                        stream.apiUrl,
+                        stream.organizationId,
+                        options.workbench.preferencesKey,
+                      ])
+                    : undefined
+                }
                 renderProjectRecovery={
                   view.clientCommands?.some(
                     (command) => command.key === 'workbench.navigation.open',

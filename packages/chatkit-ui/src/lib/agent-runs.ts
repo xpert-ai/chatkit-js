@@ -301,6 +301,27 @@ export function upsertAgentRun(
   return runs;
 }
 
+/** Update existing cards across message segments; keep the original array when no card matches. */
+export function updateExistingAgentRunOnMessages<
+  TMessage extends { agentRuns?: AgentRunInfo[] },
+>(messages: TMessage[], incoming: AgentRunInfo): TMessage[] {
+  let matched = false;
+  const nextMessages = messages.map((message) => {
+    if (!message.agentRuns?.some((run) => run.id === incoming.id)) {
+      return message;
+    }
+
+    matched = true;
+    return {
+      ...message,
+      agentRuns: message.agentRuns.map((run) =>
+        run.id === incoming.id ? mergeAgentRunInfo(run, incoming) : run,
+      ),
+    };
+  });
+  return matched ? nextMessages : messages;
+}
+
 export function createAgentEventContent(
   data: unknown,
 ): AgentEventContent | null {

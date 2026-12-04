@@ -1,4 +1,7 @@
-import { mergeAgentRunInfo, type AgentRunInfo } from '../../../lib/agent-runs';
+import {
+  updateExistingAgentRunOnMessages,
+  type AgentRunInfo,
+} from '../../../lib/agent-runs';
 import type { StateType } from '../types';
 
 /** Update every segment of the existing execution; never replace streaming content or the parent run. */
@@ -6,17 +9,6 @@ export function reconcileAgentRun(
   state: StateType,
   run: AgentRunInfo,
 ): StateType {
-  return {
-    ...state,
-    messages: state.messages.map((message) =>
-      message.agentRuns?.some((item) => item.id === run.id)
-        ? {
-            ...message,
-            agentRuns: message.agentRuns.map((item) =>
-              item.id === run.id ? mergeAgentRunInfo(item, run) : item,
-            ),
-          }
-        : message,
-    ),
-  };
+  const messages = updateExistingAgentRunOnMessages(state.messages, run);
+  return messages === state.messages ? state : { ...state, messages };
 }
