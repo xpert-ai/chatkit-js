@@ -29,6 +29,7 @@ export interface RemoteComponentMessage {
   purpose?: unknown;
   commandKey?: unknown;
   payload?: unknown;
+  state?: unknown;
   height?: unknown;
   viewportBound?: unknown;
   ready?: unknown;
@@ -78,6 +79,7 @@ export function parseRemoteComponentMessage(
     purpose: Reflect.get(value, 'purpose'),
     commandKey: Reflect.get(value, 'commandKey'),
     payload: Reflect.get(value, 'payload'),
+    state: Reflect.get(value, 'state'),
     height: Reflect.get(value, 'height'),
     viewportBound: Reflect.get(value, 'viewportBound'),
     ready: Reflect.get(value, 'ready'),
