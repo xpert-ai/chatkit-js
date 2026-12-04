@@ -1,5 +1,89 @@
 # @xpert-ai/chatkit-ui
 
+## 0.30.0
+
+### Minor Changes
+
+- 5528297: Add explicitly declared image-viewing activities and immutable participant-visible image previews to tool timelines. Load thumbnails on expansion, keep parameters secondary, and use themed image dialogs with distinct call and image counts.
+- bf26cfc: Add validated activity declarations, bounded input/output previews and immutable tool-detail references. Render deterministic activity groups, descriptive call summaries and lazy, themed full-content dialogs through the Xpert SDK while preserving legacy calls and result cards.
+
+  Release with the SDK tool-detail API and matching Xpert server support. Undeclared historical calls retain a generic activity label.
+
+- aa597db: Add task/output and more-action menus to side chats, along with shared Workbench tab context menus for closing the current, other, right-hand or all tabs while respecting editor close guards. Use a distinct side-chat icon and stable numbered default titles based on the main conversation.
+
+  Support archiving, restoring and permanently deleting side chats from their menus. Archived chats remain accessible in the task summary, and deletion requires confirmation with retryable errors. These operations require matching platform support for side-chat archive metadata and deletion of editing branches.
+
+  Show only the side chat's own messages while retaining inherited conversation context for the assistant. Remove the empty side-chat placeholder and correct rename-dialog spacing, alignment and focus-ring clipping across themes and viewport sizes.
+
+### Patch Changes
+
+- 7cd155f: Unify command group and row icons with a static terminal shape and a state-driven
+  code-thinking sprite animation. Respect disclosure, reduced motion, page
+  visibility, and terminal states, with a static fallback if the sprite fails to load.
+- 45aae74: Hide validated legacy skill-only metadata cards while retaining skill provenance and normal read activity. Leave existing component categories and native result rendering unchanged.
+- ec9cf64: Keep the Assistant avatar and open Workbench view in place when a hosted chat renews its session credentials.
+- bf26cfc: Improve the tool timeline with nested inline details, explicit execution states, compact input previews, and accessible disclosure controls. Preserve manual expansion choices during streaming and distinguish pending, empty, and unrecorded output.
+- 42554d9: Refine the Workbench new-tab page with a narrower centered content column, density-aware search and shortcut sizing, softer search borders and diffuse shadows shared across idle and focus states. Show recent websites and search queries directly when focusing an empty search, without a separate page-options menu or duplicate website list. Typing searches all available tools, files and tabs. Compact the launcher menu with proportional icons, shared hover colors and stacked customization controls, while preserving tool pinning and ordering. Hide empty recent-file sections.
+- bf26cfc: Allow isolated SVG tool icons explicitly declaring currentColor to inherit the row's theme and status colors while preserving multicolor icons.
+- bf26cfc: Update the Xpert SDK dependency to 0.31.0, including scoped, paginated tool-detail reads.
+- Updated dependencies [aa597db]
+- Updated dependencies [45aae74]
+- Updated dependencies [5528297]
+- Updated dependencies [bf26cfc]
+  - @xpert-ai/chatkit-primitives@0.30.0
+  - @xpert-ai/chatkit-types@0.30.0
+  - @xpert-ai/chatkit-web-shared@0.30.0
+  - @xpert-ai/a2ui-react@0.18.1
+
+## 0.29.0
+
+### Minor Changes
+
+- 8ac3393: Open writable XLSX, XLS, CSV and TSV workspace files in the installed spreadsheet plugin for Project and standalone Assistant scopes. Remove the built-in writable spreadsheet editor and Univer dependencies while retaining read-only previews. Require @xpert-ai/xpert-sdk ^0.30.0 for standalone Assistant ContentClient.resolveFile and the corresponding host/plugin release.
+
+### Patch Changes
+
+- 665be10: Prevent duplicate execution of steer follow-ups after stream disconnects or lost acknowledgements. Reconcile persisted receipts across reconnects and paginated history, preserve explicit server queue fallbacks, and ignore stale responses after switching conversations or threads.
+
+## 0.28.0
+
+### Minor Changes
+
+- 014c1fc: Support multiple independent side chats per conversation, with a persistent chat list, restoration, renaming and quote routing. Upgrade the Workbench start page with customizable pinned actions and unified keyboard-accessible search across actions, chats, open tabs and recent history. Add optional per-user preference scope and explicit web-search URL configuration.
+
+  Thread renaming requires the matching platform title-only thread update endpoint.
+
+### Patch Changes
+
+- fc9f338: Connect shared and floating conversation menus to SDK-backed pin/archive preferences. Add pinned ordering and recoverable archived history with project filtering, pagination, and compatibility with older hosts.
+- fc9f338: Upgrade the Workbench floating conversation with a persistent title bar, an upward-opening conversation action menu, right-aligned status and minimize controls, and full composer tools and attachments in compact mode. Preserve drafts, focus, and conversation action scope across presentation changes.
+- ab7e47b: Use the assistant's default model when a member cannot access the model picker.
+- e1c1ff6: Allow the server to name new side chats without treating their temporary labels as manual renames. Refresh titles when a side reply completes and share the result between summary rows and Workbench tabs. Keep temporary labels while awaiting a title and preserve compatibility with older servers.
+- aaca869: Unify the Workbench side-chat list, creation, status and rename controls in the task summary panel and remove the separate header button. Opening or creating a chat closes the summary popover and activates its Workbench tab; docked summaries remain available. Keep the New View entry and default to the unified summary for side-chat-enabled hosts unless explicitly disabled.
+
+  Use compact summary rows with a persistent chat icon, trailing status indicator and collapse/reopen action. Highlight the whole row, keep rename in the context menu and F2 shortcut, and use the same adjacent-tab selection when collapsing from the summary or the tab strip. Collapsing retains the thread and draft; it does not archive the conversation.
+
+- e26f89e: Open workspace files and URLs from task summary outputs through the Workbench's existing file editor and browser navigation. Preserve versioned artifact handling and host fallback when the Workbench cannot handle a resource; report invalid paths and URLs instead of silently ignoring clicks.
+- 775238b: Preserve the client message ID when submitting messages from Workbench views so optimistic review requests reconcile with persisted messages instead of appearing twice.
+- Updated dependencies [014c1fc]
+- Updated dependencies [aaca869]
+  - @xpert-ai/chatkit-types@0.28.0
+  - @xpert-ai/chatkit-web-shared@0.28.0
+
+## 0.27.2
+
+### Patch Changes
+
+- 2eee514: Improve attachment upload errors, restore chat controls during stream recovery, stop elapsed timers for completed tool steps, and allow longer Workbench actions and downloads.
+
+## 0.27.1
+
+### Patch Changes
+
+- 3d9a081: Honor runtime-only presentation for background chat events and agent executions in the conversation transcript.
+- Updated dependencies [3d9a081]
+  - @xpert-ai/chatkit-types@0.24.1
+
 ## 0.27.0
 
 ### Minor Changes

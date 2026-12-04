@@ -1,5 +1,35 @@
 # @xpert-ai/chatkit-types
 
+## 0.30.0
+
+### Minor Changes
+
+- 45aae74: Hide validated legacy skill-only metadata cards while retaining skill provenance and normal read activity. Leave existing component categories and native result rendering unchanged.
+- 5528297: Add explicitly declared image-viewing activities and immutable participant-visible image previews to tool timelines. Load thumbnails on expansion, keep parameters secondary, and use themed image dialogs with distinct call and image counts.
+- bf26cfc: Add validated activity declarations, bounded input/output previews and immutable tool-detail references. Render deterministic activity groups, descriptive call summaries and lazy, themed full-content dialogs through the Xpert SDK while preserving legacy calls and result cards.
+
+  Release with the SDK tool-detail API and matching Xpert server support. Undeclared historical calls retain a generic activity label.
+
+## 0.28.0
+
+### Minor Changes
+
+- 014c1fc: Support multiple independent side chats per conversation, with a persistent chat list, restoration, renaming and quote routing. Upgrade the Workbench start page with customizable pinned actions and unified keyboard-accessible search across actions, chats, open tabs and recent history. Add optional per-user preference scope and explicit web-search URL configuration.
+
+  Thread renaming requires the matching platform title-only thread update endpoint.
+
+### Patch Changes
+
+- aaca869: Unify the Workbench side-chat list, creation, status and rename controls in the task summary panel and remove the separate header button. Opening or creating a chat closes the summary popover and activates its Workbench tab; docked summaries remain available. Keep the New View entry and default to the unified summary for side-chat-enabled hosts unless explicitly disabled.
+
+  Use compact summary rows with a persistent chat icon, trailing status indicator and collapse/reopen action. Highlight the whole row, keep rename in the context menu and F2 shortcut, and use the same adjacent-tab selection when collapsing from the summary or the tab strip. Collapsing retains the thread and draft; it does not archive the conversation.
+
+## 0.24.1
+
+### Patch Changes
+
+- 3d9a081: Honor runtime-only presentation for background chat events and agent executions in the conversation transcript.
+
 ## 0.24.0
 
 ### Minor Changes
