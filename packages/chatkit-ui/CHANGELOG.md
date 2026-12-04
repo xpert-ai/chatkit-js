@@ -1,5 +1,24 @@
 # @xpert-ai/chatkit-ui
 
+## 0.30.1
+
+### Patch Changes
+
+- 1234390: Show the first three delivered files in each assistant message, with a Show more
+  link for the remaining files and an animated collapse action. Preserve the full
+  task summary, file order, and saved-version opening behavior.
+  The disclosure link follows theme density and retains the shared minimum touch target.
+- 7cdb7b1: Limit long user message text to a twelve-line preview with accessible Show more and Show less controls. Recheck overflow when text or layout changes, preserving the complete message content and theme styling.
+- 76aeb74: Display tool images as compact thumbnails without caption cards. Open them in a full-screen lightbox with zoom, pan, download, Escape/close and focus restoration. Keep ordinary file previews unchanged and retain host-authorized image resolution.
+- 76aeb74: Keep unfinished tools neutral while their execution is interrupted for human input. Do not infer failure or completion time from suspension. Preserve real tool receipts on resume and distinguish confirmed cancellation from failure.
+- cefb394: Animate tool groups, tool details, message processes, reasoning, long messages,
+  JSON trees, activity lists, and history groups when expanding or collapsing.
+  Preserve disclosure state and keyboard access, support rapid reversal, and
+  respect reduced-motion preferences.
+- d393a4e: Use the active theme's tooltip foreground color for context window model names and token usage instead of inheriting the surface body color. Preserve live theme updates and explicit caller color overrides.
+- Updated dependencies [d393a4e]
+  - @xpert-ai/chatkit-primitives@0.30.1
+
 ## 0.30.0
 
 ### Minor Changes
