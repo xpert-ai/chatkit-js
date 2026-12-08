@@ -1,5 +1,11 @@
 # @xpert-ai/chatkit-primitives
 
+## 0.30.2
+
+### Patch Changes
+
+- 5e724cd: Keep the surface text color inherited through the portal container so floating components retain their own foreground colors across theme changes.
+
 ## 0.30.1
 
 ### Patch Changes
