@@ -5,6 +5,7 @@ import type {
 } from '@xpert-ai/xpert-sdk';
 import {
   getAvailableRuntimeCapabilitiesSelection,
+  getRuntimeSkillSource,
   hasRuntimeCapabilitySelectionSet,
   type RuntimeCapabilitiesSelection,
   type RuntimeCapabilitiesSelectionSet,
@@ -112,8 +113,23 @@ function getAvailableSelectionSet(
   selection: RuntimeCapabilitiesSelectionSet,
   capabilities: RuntimeCapabilitiesResponse,
 ): RuntimeCapabilitiesSelectionAvailability {
+  // Older conversations persisted Workspace package IDs. Resolve an alias only
+  // through an unambiguous source in the authorized catalog and the same Workspace.
+  const availableSkillIds = new Set(
+    capabilities.skills.map((skill) => skill.id),
+  );
+  const selectedSkillIds = selection.skills.ids.map((id) => {
+    if (availableSkillIds.has(id)) return id;
+    const matches = capabilities.skills.filter(
+      (skill) =>
+        Boolean(selection.skills.workspaceId) &&
+        skill.workspaceId === selection.skills.workspaceId &&
+        getRuntimeSkillSource(skill)?.skillId === id,
+    );
+    return matches.length === 1 ? matches[0].id : id;
+  });
   const skillIds = splitByAvailability(
-    selection.skills.ids,
+    uniqueStrings(selectedSkillIds),
     capabilities.skills.map((skill) => skill.id),
   );
   const pluginNodeKeys = splitByAvailability(
