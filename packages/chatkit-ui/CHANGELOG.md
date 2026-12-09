@@ -1,5 +1,12 @@
 # @xpert-ai/chatkit-ui
 
+## 0.30.3
+
+### Patch Changes
+
+- 17fa374: Keep Workbench client-command requests active while users complete host dialogs, so saving after the normal request deadline still returns a result. Continue cancelling pending commands when the view context changes or the view unmounts.
+- 8ca5745: Restore legacy conversation skill selections through the authorized catalog's explicit source and Workspace identity. Preserve exact IDs and empty selections; do not infer ambiguous or inaccessible skills.
+
 ## 0.30.2
 
 ### Patch Changes
