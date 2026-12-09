@@ -31,8 +31,10 @@ const manifest: XpertExtensionViewManifest = {
   ],
 };
 
-async function setup(localDrafts = false) {
-  const selectedManifest = localDrafts ? { ...manifest, clientCommands: [{ key: 'workbench.content.draft' }] } : manifest;
+async function setup(localDrafts = false, onClientCommand = vi.fn()) {
+  const selectedManifest = localDrafts
+    ? { ...manifest, clientCommands: [{ key: 'workbench.content.draft' }] }
+    : { ...manifest, clientCommands: [{ key: 'test.dialog' }] };
   const viewHosts = {
     getLocalDraftBinding: vi.fn(),
     getManifest: vi.fn().mockResolvedValue(selectedManifest),
@@ -59,7 +61,7 @@ async function setup(localDrafts = false) {
         hostEvent={null}
         viewHosts={viewHosts}
         onNotify={onNotify}
-        onClientCommand={vi.fn()}
+        onClientCommand={onClientCommand}
       />
     </ThemeProvider>,
   );
@@ -90,6 +92,73 @@ async function setup(localDrafts = false) {
 }
 
 describe('RemoteViewFrame request errors', () => {
+  it('returns a user-driven command result after the normal request deadline', async () => {
+    let finish: (value: unknown) => void = () => {};
+    const onCommand = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const f = await setup(false, onCommand);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      f.send({
+        type: 'invokeClientCommand',
+        requestId: 'dialog',
+        commandKey: 'test.dialog',
+        payload: {},
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(300_000);
+      });
+      await act(async () => {
+        finish({ success: true, status: 'saved' });
+      });
+      expect(f.post).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'clientCommandResult',
+          requestId: 'dialog',
+          result: { success: true, status: 'saved' },
+        }),
+        '*',
+      );
+      expect(
+        f.post.mock.calls.some(([message]) => message.type === 'error'),
+      ).toBe(false);
+    } finally {
+      f.unmount();
+      vi.useRealTimers();
+    }
+  });
+  it('discards a pending dialog result after its view unmounts', async () => {
+    let finish: (value: unknown) => void = () => {};
+    const f = await setup(
+      false,
+      vi.fn(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      ),
+    );
+    f.send({
+      type: 'invokeClientCommand',
+      requestId: 'closed-dialog',
+      commandKey: 'test.dialog',
+      payload: {},
+    });
+    f.unmount();
+    await act(async () => {
+      finish({ success: true });
+    });
+    expect(
+      f.post.mock.calls.some(
+        ([message]) => message.type === 'clientCommandResult',
+      ),
+    ).toBe(false);
+  });
+
   it('allows a document action to finish after 30 seconds while retaining a bounded timeout', async () => {
     const f = await setup();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

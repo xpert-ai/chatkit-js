@@ -458,18 +458,23 @@ export function RemoteViewFrame({
       const controller = new AbortController();
       requestControllersRef.current.add(controller);
       let timedOut = false;
-      const timeout = window.setTimeout(
-        () => {
-          timedOut = true;
-          controller.abort();
-        },
-        responseType === 'actionResult'
-          ? REMOTE_ACTION_TIMEOUT_MS
-          : responseType === 'fileAccessResult' &&
-              message.purpose === 'download'
-            ? REMOTE_DOWNLOAD_TIMEOUT_MS
-            : REMOTE_REQUEST_TIMEOUT_MS,
-      );
+      // Host commands may wait for a user-owned dialog. Context changes and unmount
+      // still cancel the request; network timeouts must not discard a later Save.
+      const timeout =
+        responseType === 'clientCommandResult'
+          ? undefined
+          : window.setTimeout(
+              () => {
+                timedOut = true;
+                controller.abort();
+              },
+              responseType === 'actionResult'
+                ? REMOTE_ACTION_TIMEOUT_MS
+                : responseType === 'fileAccessResult' &&
+                    message.purpose === 'download'
+                  ? REMOTE_DOWNLOAD_TIMEOUT_MS
+                  : REMOTE_REQUEST_TIMEOUT_MS,
+            );
       try {
         const result = await operation(controller.signal);
         if (
