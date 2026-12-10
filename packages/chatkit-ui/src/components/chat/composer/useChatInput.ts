@@ -34,6 +34,7 @@ type ChatInputOptions = Pick<
   ReturnType<typeof useChatDraft>,
   | 'composerPartsRef'
   | 'commitComposerParts'
+  | 'cancelComposerFocus'
   | 'setThreadMention'
   | 'isComposerComposingRef'
   | 'composerInputRef'
@@ -73,6 +74,7 @@ type ChatInputOptions = Pick<
 export function useChatInput({
   composerPartsRef,
   commitComposerParts,
+  cancelComposerFocus,
   setThreadMention,
   setRuntimeCapabilityPalette,
   updateRuntimeCapabilityPalette,
@@ -109,10 +111,8 @@ export function useChatInput({
       const selectionOffset =
         getComposerSelectionOffsets(input)?.end ??
         getComposerEditingLength(nextParts);
-      commitComposerParts(nextParts, {
-        caretOffset: selectionOffset,
-        resetDom: false,
-      });
+      // The browser owns the selection for native edits, including IME commits.
+      commitComposerParts(nextParts, { resetDom: false });
       const nextMention = getThreadMention(
         getComposerEditingText(nextParts),
         selectionOffset,
@@ -133,26 +133,35 @@ export function useChatInput({
 
   const handleComposerInput = React.useCallback(
     (event: React.FormEvent<HTMLDivElement>) => {
-      if (isComposerComposingRef.current) return;
+      cancelComposerFocus();
+      if (
+        isComposerComposingRef.current ||
+        (event.nativeEvent instanceof InputEvent &&
+          event.nativeEvent.isComposing)
+      )
+        return;
 
       syncComposerInputFromElement(event.currentTarget);
     },
-    [syncComposerInputFromElement],
+    [cancelComposerFocus, syncComposerInputFromElement],
   );
 
   const handleComposerCompositionStart = React.useCallback(() => {
     isComposerComposingRef.current = true;
-  }, []);
+    cancelComposerFocus();
+  }, [cancelComposerFocus]);
 
   const handleComposerCompositionEnd = React.useCallback(
     (event: React.CompositionEvent<HTMLDivElement>) => {
+      cancelComposerFocus();
       isComposerComposingRef.current = false;
       syncComposerInputFromElement(event.currentTarget);
     },
-    [syncComposerInputFromElement],
+    [cancelComposerFocus, syncComposerInputFromElement],
   );
 
   const handleComposerSelect = React.useCallback(() => {
+    if (isComposerComposingRef.current) return;
     const selectionOffset = composerInputRef.current
       ? getComposerSelectionOffset(composerInputRef.current)
       : undefined;
@@ -176,7 +185,12 @@ export function useChatInput({
     // Embedded token buttons keep their native keyboard activation.
     if (event.target instanceof Element && event.target.closest('button'))
       return;
-    if (event.nativeEvent.isComposing || isComposerComposingRef.current) return;
+    if (
+      event.nativeEvent.isComposing ||
+      isComposerComposingRef.current ||
+      event.keyCode === 229
+    )
+      return;
     if (threadMention) {
       if (event.key === 'Escape') {
         event.preventDefault();

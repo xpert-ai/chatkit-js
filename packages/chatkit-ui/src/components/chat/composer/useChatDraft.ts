@@ -70,6 +70,16 @@ export function useChatDraft({
 
   const composerPartsRef = React.useRef<ComposerPart[]>([]);
   const pendingComposerCaretOffsetRef = React.useRef<number | null>(null);
+  const composerFocusFrameRef = React.useRef<number | null>(null);
+  const cancelComposerFocus = React.useCallback(() => {
+    if (composerFocusFrameRef.current !== null) {
+      cancelAnimationFrame(composerFocusFrameRef.current);
+      composerFocusFrameRef.current = null;
+    }
+    pendingComposerCaretOffsetRef.current = null;
+  }, []);
+  React.useEffect(() => cancelComposerFocus, [cancelComposerFocus]);
+
   const draft = React.useMemo(
     () => getComposerPlainText(composerParts),
     [composerParts],
@@ -107,6 +117,7 @@ export function useChatDraft({
 
   const restoreParts = React.useCallback(
     (parts: ComposerPart[], references: ChatKitReference[]) => {
+      cancelComposerFocus();
       draftReferencesRef.current = references;
       updateDraftReferences(references);
       composerPartsRef.current = parts;
@@ -117,7 +128,7 @@ export function useChatDraft({
       setThreadMention(null);
       setSelectedTool(null);
     },
-    [],
+    [cancelComposerFocus],
   );
   const { save, saveReferences, beginSubmission, recovered, contextId } =
     useDraftPersistence(draftContext, restoreParts);
@@ -145,6 +156,7 @@ export function useChatDraft({
         persist?: boolean;
       },
     ) => {
+      cancelComposerFocus();
       setRestoration(null);
       const normalized = normalizeComposerParts(nextParts);
       const previous = composerPartsRef.current;
@@ -180,7 +192,7 @@ export function useChatDraft({
         setComposerDomVersion((version) => version + 1);
       }
     },
-    [setRunRuntimeCapabilities, save],
+    [cancelComposerFocus, setRunRuntimeCapabilities, save],
   );
 
   const setComposerText = React.useCallback(
@@ -194,31 +206,37 @@ export function useChatDraft({
     [commitComposerParts],
   );
 
-  const focusComposerAt = React.useCallback((position?: number) => {
-    const nextPosition =
-      position ?? getComposerEditingLength(composerPartsRef.current);
-    pendingComposerCaretOffsetRef.current = nextPosition;
-    requestAnimationFrame(() => {
-      const input = composerInputRef.current;
-      if (!input) {
-        return;
-      }
-      pendingComposerCaretOffsetRef.current = null;
-      setComposerSelectionOffset(input, nextPosition);
-    });
-  }, []);
+  const focusComposerAt = React.useCallback(
+    (position?: number) => {
+      cancelComposerFocus();
+      if (isComposerComposingRef.current) return;
+      const nextPosition =
+        position ?? getComposerEditingLength(composerPartsRef.current);
+      pendingComposerCaretOffsetRef.current = nextPosition;
+      // A click on an empty surface must not move the caret back to zero if
+      // typing or IME composition begins before this frame runs.
+      composerFocusFrameRef.current = requestAnimationFrame(() => {
+        composerFocusFrameRef.current = null;
+        pendingComposerCaretOffsetRef.current = null;
+        const input = composerInputRef.current;
+        if (!input || isComposerComposingRef.current) return;
+        setComposerSelectionOffset(input, nextPosition);
+      });
+    },
+    [cancelComposerFocus],
+  );
 
   React.useLayoutEffect(() => {
     composerPartsRef.current = composerParts;
     const caretOffset = pendingComposerCaretOffsetRef.current;
     if (typeof caretOffset === 'number') {
-      pendingComposerCaretOffsetRef.current = null;
+      cancelComposerFocus();
       const input = composerInputRef.current;
-      if (input) {
+      if (input && !isComposerComposingRef.current) {
         setComposerSelectionOffset(input, caretOffset);
       }
     }
-  }, [composerDomVersion, composerParts]);
+  }, [cancelComposerFocus, composerDomVersion, composerParts]);
 
   const selectThreadMention = React.useCallback(
     (reference: ChatKitThreadReference) => {
@@ -279,6 +297,7 @@ export function useChatDraft({
     setSelectedTool,
     composerInputRef,
     focusComposerAt,
+    cancelComposerFocus,
     setComposerText,
     trimmedDraft,
     isComposerComposingRef,

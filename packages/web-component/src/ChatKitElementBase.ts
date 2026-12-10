@@ -1005,7 +1005,8 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
   @requireCommandCapability
   async focusComposer() {
     await this.#loaded;
-    this.#frame?.focus();
+    // Focusing the iframe itself blurs its active editor and commits IME
+    // preedit text. Let the editor focus itself through the frame command.
     await this.#messenger?.commands.focusComposer();
   }
 
