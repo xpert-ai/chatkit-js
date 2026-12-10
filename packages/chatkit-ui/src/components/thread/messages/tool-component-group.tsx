@@ -167,12 +167,15 @@ export function ToolComponentGroup({
                 apiUrl={apiUrl}
                 onInteract={retainGroup}
                 isGroupExpanded={isExpanded}
+                showInlineImages={!compactImageGroup}
               />
             ))}
           </ul>
         </AnimatedDisclosure>
       </div>
-      <ToolImageMessages items={items} timeline />
+      {compactImageGroup && (
+        <ToolImageMessages items={items} variant="timeline" />
+      )}
     </>
   );
 }
