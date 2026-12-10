@@ -8,6 +8,7 @@ import {
   getSandboxShellActivityLabel,
   isSandboxShellStep,
 } from '../../sandbox-shell-tool-call';
+import { ToolImageMessages } from '../../tool-image-messages';
 import { ToolCallDetails } from '../details/ToolCallDetails';
 import { ToolImageDetails } from '../details/ToolImageDetails';
 import { getToolActivityLabel } from '../grouping/categories';
@@ -33,6 +34,7 @@ type ToolCallRowProps = {
   apiUrl?: string;
   onInteract?: () => void;
   isGroupExpanded?: boolean;
+  showInlineImages?: boolean;
 };
 
 function areToolCallRowPropsEqual(
@@ -47,7 +49,8 @@ function areToolCallRowPropsEqual(
     previous.organizationId === next.organizationId &&
     previous.apiUrl === next.apiUrl &&
     previous.onInteract === next.onInteract &&
-    previous.isGroupExpanded === next.isGroupExpanded
+    previous.isGroupExpanded === next.isGroupExpanded &&
+    previous.showInlineImages === next.showInlineImages
   );
 }
 
@@ -59,6 +62,7 @@ function ToolCallRowContent({
   apiUrl,
   onInteract,
   isGroupExpanded = true,
+  showInlineImages = false,
 }: ToolCallRowProps) {
   const { i18n, t } = useChatkitTranslation();
   const data = getToolStepData(content);
@@ -90,6 +94,19 @@ function ToolCallRowContent({
   });
   const images =
     status === 'success' && !hasError ? data.presentation?.images : undefined;
+  const hasInlineImages = Boolean(showInlineImages && images?.length);
+  const [inlineImagesLoaded, setInlineImagesLoaded] = React.useState(
+    () => hasInlineImages && isGroupExpanded,
+  );
+  React.useEffect(() => {
+    if (!showInlineImages) {
+      setInlineImagesLoaded(false);
+    } else if (hasInlineImages && isGroupExpanded) {
+      setInlineImagesLoaded(true);
+    }
+  }, [showInlineImages, hasInlineImages, isGroupExpanded]);
+  const shouldRenderInlineImages =
+    hasInlineImages && (isGroupExpanded || inlineImagesLoaded);
   const [isExpanded, toggleExpanded] = useToolDisclosure(hasError);
   const stateLabel = t(
     `message.toolGroup.callStatus.${isPaused ? 'paused' : hasError ? 'fail' : (status ?? 'running')}`,
@@ -167,6 +184,13 @@ function ToolCallRowContent({
           )}
         />
       </button>
+      {shouldRenderInlineImages ? (
+        <ToolImageMessages
+          items={[content]}
+          variant="inline"
+          onInteract={onInteract}
+        />
+      ) : null}
       <AnimatedDisclosure
         open={isExpanded}
         id={detailsId}
@@ -174,7 +198,7 @@ function ToolCallRowContent({
         aria-label={t('message.toolGroup.detailsTitle')}
         tabIndex={0}
       >
-        {images?.length ? (
+        {!showInlineImages && images?.length ? (
           isGroupExpanded && (
             <ToolImageDetails
               content={content}
