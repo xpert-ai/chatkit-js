@@ -1,3 +1,8 @@
+import type {
+  ChatTaskSummaryTodos,
+  TChatTaskSummaryContribution,
+} from '@xpert-ai/chatkit-types';
+
 export type TodoItemStatus = 'pending' | 'in_progress' | 'completed';
 
 export type WriteTodosParam = {
@@ -29,8 +34,14 @@ export type TodoListSnapshot = {
   receivedAt: number;
 };
 
-export type WriteTodosMessageComponentData = {
-  input: WriteTodosParams;
+export type WriteTodosTaskSummaryContribution = Pick<
+  TChatTaskSummaryContribution,
+  'version'
+> & {
+  todos: ChatTaskSummaryTodos;
+};
+
+type WriteTodosMessageComponentBaseData = {
   category: 'Tool';
   toolset: string;
   tool: 'write_todos';
@@ -38,6 +49,32 @@ export type WriteTodosMessageComponentData = {
   created_date: string;
   status: TodoToolMessageStatus;
 };
+
+type WriteTodosTaskSummaryMeta = {
+  'xpertai/taskSummary'?: TChatTaskSummaryContribution;
+};
+
+export type WriteTodosMessageComponentData =
+  WriteTodosMessageComponentBaseData &
+    (
+      | {
+          input: WriteTodosParams;
+          taskSummary?: TChatTaskSummaryContribution;
+          _meta?: WriteTodosTaskSummaryMeta;
+        }
+      | {
+          input?: unknown;
+          taskSummary: WriteTodosTaskSummaryContribution;
+          _meta?: WriteTodosTaskSummaryMeta;
+        }
+      | {
+          input?: unknown;
+          taskSummary?: TChatTaskSummaryContribution;
+          _meta: {
+            'xpertai/taskSummary': WriteTodosTaskSummaryContribution;
+          };
+        }
+    );
 
 export type WriteTodosMessageComponent = {
   id: string;
@@ -68,8 +105,30 @@ type WriteTodosParamsRecord = {
   todos?: unknown;
 };
 
+type TaskSummaryTodoItemRecord = {
+  id?: unknown;
+  content?: unknown;
+  status?: unknown;
+};
+
+type TaskSummaryTodosRecord = {
+  componentId?: unknown;
+  items?: unknown;
+};
+
+type TaskSummaryContributionRecord = {
+  version?: unknown;
+  todos?: unknown;
+};
+
+type TaskSummaryMetaRecord = {
+  'xpertai/taskSummary'?: unknown;
+};
+
 type WriteTodosMessageComponentDataRecord = {
   input?: unknown;
+  taskSummary?: unknown;
+  _meta?: unknown;
   category?: unknown;
   toolset?: unknown;
   tool?: unknown;
@@ -93,13 +152,13 @@ type WriteTodosMessageComponentUpdateDataRecord = {
 
 function isTodoItemStatus(value: unknown): value is TodoItemStatus {
   return (
-    value === 'pending' ||
-    value === 'in_progress' ||
-    value === 'completed'
+    value === 'pending' || value === 'in_progress' || value === 'completed'
   );
 }
 
-function isTodoToolMessageStatus(value: unknown): value is TodoToolMessageStatus {
+function isTodoToolMessageStatus(
+  value: unknown,
+): value is TodoToolMessageStatus {
   return value === 'running' || value === 'success' || value === 'fail';
 }
 
@@ -109,9 +168,7 @@ function isWriteTodosParam(value: unknown): value is WriteTodosParam {
   }
 
   const record = value as WriteTodosParamRecord;
-  return (
-    typeof record.content === 'string' && isTodoItemStatus(record.status)
-  );
+  return typeof record.content === 'string' && isTodoItemStatus(record.status);
 }
 
 export function isWriteTodosParams(value: unknown): value is WriteTodosParams {
@@ -123,6 +180,82 @@ export function isWriteTodosParams(value: unknown): value is WriteTodosParams {
   return Array.isArray(record.todos) && record.todos.every(isWriteTodosParam);
 }
 
+function readNonEmptyString(value: unknown): string | null {
+  return typeof value === 'string' && value.trim().length > 0
+    ? value.trim()
+    : null;
+}
+
+function parseTaskSummaryTodoItem(value: unknown): TodoItem | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return null;
+  }
+
+  const record = value as TaskSummaryTodoItemRecord;
+  const id = readNonEmptyString(record.id);
+  const content = readNonEmptyString(record.content);
+  if (!id || !content || !isTodoItemStatus(record.status)) {
+    return null;
+  }
+
+  return {
+    id,
+    content,
+    status: record.status,
+  };
+}
+
+function extractContributionTodoItems(value: unknown): TodoItem[] | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return null;
+  }
+
+  const contribution = value as TaskSummaryContributionRecord;
+  if (
+    contribution.version !== 1 ||
+    !contribution.todos ||
+    typeof contribution.todos !== 'object' ||
+    Array.isArray(contribution.todos)
+  ) {
+    return null;
+  }
+
+  const todos = contribution.todos as TaskSummaryTodosRecord;
+  if (!readNonEmptyString(todos.componentId) || !Array.isArray(todos.items)) {
+    return null;
+  }
+
+  const items: TodoItem[] = [];
+  for (const entry of todos.items) {
+    const parsed = parseTaskSummaryTodoItem(entry);
+    if (!parsed) {
+      return null;
+    }
+    items.push(parsed);
+  }
+  return items;
+}
+
+function extractTaskSummaryTodoItems(
+  record: WriteTodosMessageComponentDataRecord,
+): TodoItem[] | null {
+  const direct = extractContributionTodoItems(record.taskSummary);
+  if (direct !== null) {
+    return direct;
+  }
+
+  if (
+    !record._meta ||
+    typeof record._meta !== 'object' ||
+    Array.isArray(record._meta)
+  ) {
+    return null;
+  }
+
+  const meta = record._meta as TaskSummaryMetaRecord;
+  return extractContributionTodoItems(meta['xpertai/taskSummary']);
+}
+
 export function isWriteTodosMessageComponentData(
   value: unknown,
 ): value is WriteTodosMessageComponentData {
@@ -132,7 +265,8 @@ export function isWriteTodosMessageComponentData(
 
   const record = value as WriteTodosMessageComponentDataRecord;
   return (
-    isWriteTodosParams(record.input) &&
+    (extractTaskSummaryTodoItems(record) !== null ||
+      isWriteTodosParams(record.input)) &&
     record.category === 'Tool' &&
     typeof record.toolset === 'string' &&
     record.tool === 'write_todos' &&
@@ -193,6 +327,17 @@ export function isWriteTodosMessageComponentUpdate(
 export function createTodoListSnapshot(
   component: WriteTodosMessageComponent,
 ): TodoListSnapshot {
+  const canonicalItems = extractTaskSummaryTodoItems(component.data);
+  const items =
+    canonicalItems ??
+    (isWriteTodosParams(component.data.input)
+      ? component.data.input.todos.map((todo, index) => ({
+          id: `todo-${index + 1}`,
+          content: todo.content,
+          status: todo.status,
+        }))
+      : []);
+
   return {
     componentId: component.id,
     title: component.data.title,
@@ -201,11 +346,7 @@ export function createTodoListSnapshot(
     toolset: component.data.toolset,
     status: component.data.status,
     createdDate: component.data.created_date,
-    items: component.data.input.todos.map((todo, index) => ({
-      id: `todo-${index + 1}`,
-      content: todo.content,
-      status: todo.status,
-    })),
+    items,
     receivedAt: Date.now(),
   };
 }

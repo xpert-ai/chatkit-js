@@ -266,7 +266,7 @@ function normalizeTodos(value: unknown): ChatTaskSummaryTodos | null {
       ? [{ id, content, status }]
       : [];
   });
-  return items.length
+  return items.length > 0 || candidate.items.length === 0
     ? {
         componentId,
         title: stringValue(candidate.title),

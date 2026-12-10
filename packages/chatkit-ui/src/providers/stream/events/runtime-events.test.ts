@@ -614,4 +614,131 @@ describe('applyStreamEvent', () => {
     );
     expect(setValues).not.toHaveBeenCalled();
   });
+
+  it('routes preview-truncated write_todos stream components using canonical taskSummary.todos', () => {
+    const onTodosChange = vi.fn();
+    const setValues = vi.fn();
+    const state = createLangGraphEventState();
+    let currentTodos: Parameters<typeof applyStreamEvent>[11] extends
+      | (() => infer T)
+      | undefined
+      ? T
+      : never = null;
+    onTodosChange.mockImplementation((snapshot) => {
+      currentTodos = snapshot;
+    });
+
+    const items = Array.from({ length: 6 }, (_, index) => ({
+      id: `todo-${index + 1}`,
+      content: `Step ${index + 1}`,
+      status: index === 0 ? 'in_progress' : 'pending',
+    }));
+
+    applyStreamEvent(
+      {
+        event: 'message',
+        data: JSON.stringify({
+          type: ChatMessageTypeEnum.MESSAGE,
+          data: {
+            id: 'call_82a61d9f9bcf4f7ba5a3a29e',
+            type: 'component',
+            data: {
+              category: 'Tool',
+              toolPresentation: 'redacted',
+              toolset: 'todoListMiddleware',
+              tool: 'write_todos',
+              title: 'write_todos',
+              created_date: '2026-12-10T01:14:58.020Z',
+              status: 'running',
+              input: { todos: [{}, {}, {}, {}, {}] },
+              presentation: {
+                version: 1,
+                input: {
+                  mode: 'preview',
+                  state: 'available',
+                  format: 'json',
+                  itemCount: 1,
+                  truncated: true,
+                },
+              },
+              taskSummary: {
+                version: 1,
+                todos: {
+                  componentId: 'call_82a61d9f9bcf4f7ba5a3a29e',
+                  title: 'write_todos',
+                  items,
+                  updatedAt: '2026-12-10T01:14:58.020Z',
+                },
+              },
+            },
+          },
+        }),
+      },
+      setValues,
+      vi.fn(),
+      vi.fn(),
+      [],
+      state,
+      { threadId: 'thread-1' },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => currentTodos,
+      onTodosChange,
+    );
+
+    expect(currentTodos).toEqual(
+      expect.objectContaining({
+        componentId: 'call_82a61d9f9bcf4f7ba5a3a29e',
+        status: 'running',
+        items,
+      }),
+    );
+
+    applyStreamEvent(
+      {
+        event: 'message',
+        data: JSON.stringify({
+          type: ChatMessageTypeEnum.MESSAGE,
+          data: {
+            id: 'call_82a61d9f9bcf4f7ba5a3a29e',
+            type: 'component',
+            data: {
+              category: 'Tool',
+              toolPresentation: 'redacted',
+              toolset: 'todoListMiddleware',
+              tool: 'write_todos',
+              title: 'write_todos',
+              status: 'success',
+              end_date: '2026-12-10T01:14:58.091Z',
+              output: 'Updated todo list',
+            },
+          },
+        }),
+      },
+      setValues,
+      vi.fn(),
+      vi.fn(),
+      [],
+      state,
+      { threadId: 'thread-1' },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => currentTodos,
+      onTodosChange,
+    );
+
+    expect(currentTodos).toEqual(
+      expect.objectContaining({
+        componentId: 'call_82a61d9f9bcf4f7ba5a3a29e',
+        status: 'success',
+        endDate: '2026-12-10T01:14:58.091Z',
+        items,
+      }),
+    );
+    expect(setValues).not.toHaveBeenCalled();
+  });
 });
