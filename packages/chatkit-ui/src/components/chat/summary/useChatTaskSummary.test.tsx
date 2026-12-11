@@ -201,7 +201,7 @@ describe('Task summary docking guards and floating presentation', () => {
     expect(result.current.taskSummaryOpen).toBe(false);
   });
 
-  it('disables docking in floating expanded mode even when both anchors have wide right gutter', () => {
+  it('disables availability and docking in floating compact and expanded modes even when both anchors have wide right gutter', () => {
     const anchors = createAnchors(
       () => domRect({ width: 1600, height: 900 }),
       () => domRect({ width: 1200, height: 60 }),
@@ -212,7 +212,20 @@ describe('Task summary docking guards and floating presentation', () => {
       options: { taskSummary: { enabled: true } } as Options['options'],
     };
 
-    const { result } = renderHook(() => useChatTaskSummary(input), {
+    const compact = renderHook(() => useChatTaskSummary(input), {
+      wrapper: ({ children }) => (
+        <WorkbenchChatProvider scope="conversation" floating>
+          {children}
+        </WorkbenchChatProvider>
+      ),
+    });
+
+    expect(compact.result.current.taskSummaryAvailable).toBe(false);
+    expect(compact.result.current.dockedHeaderHeight).toBeNull();
+    expect(compact.result.current.taskSummaryDocked).toBe(false);
+    expect(compact.result.current.taskSummaryOpen).toBe(false);
+
+    const expanded = renderHook(() => useChatTaskSummary(input), {
       wrapper: ({ children }) => (
         <WorkbenchChatProvider scope="conversation" floating>
           <ModeSetter mode="expanded" />
@@ -221,9 +234,10 @@ describe('Task summary docking guards and floating presentation', () => {
       ),
     });
 
-    expect(result.current.dockedHeaderHeight).toBeNull();
-    expect(result.current.taskSummaryDocked).toBe(false);
-    expect(result.current.taskSummaryOpen).toBe(false);
+    expect(expanded.result.current.taskSummaryAvailable).toBe(false);
+    expect(expanded.result.current.dockedHeaderHeight).toBeNull();
+    expect(expanded.result.current.taskSummaryDocked).toBe(false);
+    expect(expanded.result.current.taskSummaryOpen).toBe(false);
   });
 
   it('disables docking when switching from wide normal view into floating expanded and restores docking when switching back', () => {
@@ -252,6 +266,7 @@ describe('Task summary docking guards and floating presentation', () => {
       wrapper,
     });
 
+    expect(result.current.taskSummaryAvailable).toBe(true);
     expect(result.current.dockedHeaderHeight).toBe(60);
     expect(result.current.taskSummaryDocked).toBe(true);
     expect(result.current.taskSummaryOpen).toBe(true);
@@ -260,13 +275,23 @@ describe('Task summary docking guards and floating presentation', () => {
     floating = true;
     mode = 'expanded';
     rerender();
+    expect(result.current.taskSummaryAvailable).toBe(false);
     expect(result.current.dockedHeaderHeight).toBeNull();
     expect(result.current.taskSummaryDocked).toBe(false);
     expect(result.current.taskSummaryOpen).toBe(false);
 
-    // Return to wide non-floating presentation -> restores docking and auto-open
+    // Switch to floating compact presentation -> remains unavailable and closed
+    mode = 'compact';
+    rerender();
+    expect(result.current.taskSummaryAvailable).toBe(false);
+    expect(result.current.dockedHeaderHeight).toBeNull();
+    expect(result.current.taskSummaryDocked).toBe(false);
+    expect(result.current.taskSummaryOpen).toBe(false);
+
+    // Return to wide non-floating presentation -> restores availability, docking, and auto-open
     floating = false;
     rerender();
+    expect(result.current.taskSummaryAvailable).toBe(true);
     expect(result.current.dockedHeaderHeight).toBe(60);
     expect(result.current.taskSummaryDocked).toBe(true);
     expect(result.current.taskSummaryOpen).toBe(true);
@@ -279,22 +304,25 @@ describe('Task summary docking guards and floating presentation', () => {
 
     floating = true;
     rerender();
+    expect(result.current.taskSummaryAvailable).toBe(false);
     expect(result.current.taskSummaryDocked).toBe(false);
     expect(result.current.taskSummaryOpen).toBe(false);
 
     floating = false;
     rerender();
+    expect(result.current.taskSummaryAvailable).toBe(true);
     expect(result.current.dockedHeaderHeight).toBe(60);
     expect(result.current.taskSummaryDocked).toBe(true);
     expect(result.current.taskSummaryOpen).toBe(false);
 
-    // Narrow non-floating (< 22rem right gutter) stays undocked
+    // Narrow non-floating (< 22rem right gutter) stays available as popover but undocked
     viewportWidth = 1500;
     chatColumnWidth = 1200;
     floating = true;
     rerender();
     floating = false;
     rerender();
+    expect(result.current.taskSummaryAvailable).toBe(true);
     expect(result.current.dockedHeaderHeight).toBeNull();
     expect(result.current.taskSummaryDocked).toBe(false);
     expect(result.current.taskSummaryOpen).toBe(false);
@@ -321,6 +349,7 @@ describe('Task summary docking guards and floating presentation', () => {
       ),
     });
 
+    expect(result.current.taskSummaryAvailable).toBe(true);
     expect(result.current.dockedHeaderHeight).toBe(60);
     expect(result.current.taskSummaryDocked).toBe(true);
     expect(result.current.taskSummaryOpen).toBe(true);
@@ -350,6 +379,7 @@ describe('Task summary docking guards and floating presentation', () => {
       wrapper,
     });
 
+    expect(result.current.taskSummaryAvailable).toBe(true);
     expect(result.current.dockedHeaderHeight).toBeNull();
     expect(result.current.taskSummaryDocked).toBe(true);
     expect(result.current.taskSummaryOpen).toBe(false);
@@ -361,12 +391,14 @@ describe('Task summary docking guards and floating presentation', () => {
 
     floating = true;
     rerender();
+    expect(result.current.taskSummaryAvailable).toBe(false);
     expect(result.current.dockedHeaderHeight).toBeNull();
     expect(result.current.taskSummaryDocked).toBe(false);
     expect(result.current.taskSummaryOpen).toBe(false);
 
     floating = false;
     rerender();
+    expect(result.current.taskSummaryAvailable).toBe(true);
     expect(result.current.dockedHeaderHeight).toBeNull();
     expect(result.current.taskSummaryDocked).toBe(true);
     expect(result.current.taskSummaryOpen).toBe(false);

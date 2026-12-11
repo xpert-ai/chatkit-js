@@ -318,6 +318,7 @@ export function useChatTaskSummary({
   ]);
 
   const taskSummaryAvailable = Boolean(
+    !floatingPresentation &&
     taskSummaryEnabled &&
     (characterPresentation || (stream.threadId && taskSummaryConversationId)),
   );
