@@ -1,4 +1,7 @@
-import type { TMessageContentComponent } from '@xpert-ai/chatkit-types';
+import type {
+  ChatkitMessage,
+  TMessageContentComponent,
+} from '@xpert-ai/chatkit-types';
 import { ChevronRight } from 'lucide-react';
 import * as React from 'react';
 import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
@@ -22,6 +25,7 @@ import { useToolDisclosure } from './tool-group/status/useToolDisclosure';
 import { getToolStepData } from './tool-group/status/step-status';
 import { ToolImageMessages } from './tool-image-messages';
 import { AnimatedDisclosure } from '../../ui/animated-disclosure';
+import { getToolFileChanges } from './tool-group/rows/tool-file-activity';
 
 export { getToolActivityLabel } from './tool-group/grouping/categories';
 export { buildToolComponentRenderUnits } from './tool-group/grouping/render-units';
@@ -43,6 +47,7 @@ export function ToolComponentGroup({
   isThreadPaused,
   organizationId,
   apiUrl,
+  fileActivity,
 }: {
   items: TMessageContentComponent[];
   hasFollowingItem: boolean;
@@ -50,9 +55,14 @@ export function ToolComponentGroup({
   isThreadPaused?: boolean;
   organizationId?: string;
   apiUrl?: string;
+  fileActivity?: ChatkitMessage['content'];
 }) {
   const { t } = useChatkitTranslation();
   const items = React.useMemo(() => distinctToolCalls(updates), [updates]);
+  const fileChanges = React.useMemo(
+    () => items.map((item) => getToolFileChanges(item, fileActivity)),
+    [items, fileActivity],
+  );
   const contentId = React.useId();
   const { status, paused, failedCount } = getToolGroupStatus(
     items,
@@ -167,6 +177,7 @@ export function ToolComponentGroup({
                 apiUrl={apiUrl}
                 onInteract={retainGroup}
                 isGroupExpanded={isExpanded}
+                fileChanges={fileChanges[index]}
               />
             ))}
           </ul>

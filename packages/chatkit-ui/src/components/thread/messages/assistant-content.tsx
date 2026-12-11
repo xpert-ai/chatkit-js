@@ -145,6 +145,7 @@ function renderContentUnit(
       ) : (
         <ToolComponentGroup
           items={unit.items}
+          fileActivity={message.content}
           hasFollowingItem={hasFollowingItem}
           isThreadRunning={options?.isThreadRunning}
           isThreadPaused={options?.isThreadPaused}
