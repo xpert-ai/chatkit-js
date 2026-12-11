@@ -19,7 +19,7 @@ import {
   Pin,
   RefreshCw,
   Search,
-} from 'lucide-react';
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
 import { AnimatedDisclosure } from '../ui/animated-disclosure';

@@ -10,7 +10,10 @@ import {
   type RequestUserInputAnswer,
   type TMessageContentComponent,
 } from '@xpert-ai/chatkit-types';
-import { CheckCircle2, CircleX } from 'lucide-react';
+import {
+  CheckCircle2,
+  CircleX,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 
 import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
 import { cn } from '../../../lib/utils';

@@ -1,5 +1,10 @@
 import type { ReactNode } from 'react';
-import { Maximize2, Minimize2, PanelRight, Plus } from 'lucide-react';
+import {
+  Maximize2,
+  Minimize2,
+  PanelRight,
+  Plus,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import {
   Tooltip,
   TooltipContent,

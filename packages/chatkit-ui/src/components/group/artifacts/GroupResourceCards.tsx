@@ -1,6 +1,10 @@
 import { useRef, useState } from 'react';
 import type { ChatGroupResourceLink, IconDefinition } from '@xpert-ai/xpert-sdk';
-import { Box, Loader2, Share2 } from 'lucide-react';
+import {
+  Box,
+  Loader2,
+  Share2,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
 import { Button } from '../../ui/button';
 import { IconDefinitionRenderer } from '../../ui/icon-definition';

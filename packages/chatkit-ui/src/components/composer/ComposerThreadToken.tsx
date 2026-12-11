@@ -1,4 +1,7 @@
-import { MessageCircle, X } from 'lucide-react';
+import {
+  MessageCircle,
+  X,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { ComposerThreadPart } from '../../lib/composer-parts';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 

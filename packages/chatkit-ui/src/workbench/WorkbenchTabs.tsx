@@ -1,6 +1,9 @@
 import * as React from 'react';
 import { WorkbenchTabKeyContext } from './WorkbenchTabMenu';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useChatkitTranslation } from '../i18n/useChatkitTranslation';
 import { ToolbarButton } from '../components/ui/toolbar-button';
 

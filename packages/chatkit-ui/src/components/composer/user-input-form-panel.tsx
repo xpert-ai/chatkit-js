@@ -20,7 +20,7 @@ import {
   SelectContent,
   SelectItem,
 } from '../ui/select';
-import { XIcon } from 'lucide-react';
+import { XIcon } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { UserInputDateField } from './user-input-date-field';
 
 export function UserInputFormPanel({

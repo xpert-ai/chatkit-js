@@ -14,7 +14,7 @@ import {
   PlayCircle,
   RotateCcw,
   Target,
-} from 'lucide-react';
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { ChatTaskSummaryResourceReference } from '@xpert-ai/chatkit-types';
 import type {
   MergedTaskSummary,

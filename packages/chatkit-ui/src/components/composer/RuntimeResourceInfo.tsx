@@ -5,7 +5,7 @@ import { cn, getPanelRoundedClass } from '../../lib/utils';
 import { useTheme } from '../../providers/Theme';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import { IconDefinitionRenderer } from '../ui/icon-definition';
-import { PanelsTopLeft } from 'lucide-react';
+import { PanelsTopLeft } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useResourceInfo } from './useResourceInfo';
 import { resourceDescription } from './resource-description';
 import { ResourceComponentInfo } from './ResourceComponentInfo';

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 
 import { cn } from '../../lib/utils';
 import { AnimatedDisclosure } from '../ui/animated-disclosure';

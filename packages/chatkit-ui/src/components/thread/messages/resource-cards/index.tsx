@@ -1,6 +1,11 @@
 import type { MessagePresentationMode } from '../../../../lib/message-presentation';
 import * as React from 'react';
-import { Box, Download, ExternalLink, Loader2 } from 'lucide-react';
+import {
+  Box,
+  Download,
+  ExternalLink,
+  Loader2,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import {
   parseResourceCardContent,
   upsertResourceCardContent,

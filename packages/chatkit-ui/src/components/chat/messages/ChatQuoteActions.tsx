@@ -1,4 +1,8 @@
-import { Loader2, MessageSquarePlus, Quote } from 'lucide-react';
+import {
+  Loader2,
+  MessageSquarePlus,
+  Quote,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { Button } from '../../ui/button';
 import type { useChatEnvironment } from '../session/useChatEnvironment';
 import type { useChatQuotes } from './useChatQuotes';

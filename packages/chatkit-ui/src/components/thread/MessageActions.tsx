@@ -6,7 +6,7 @@ import {
   RefreshCw,
   GitBranch,
   Loader2,
-} from 'lucide-react';
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { ChatMessageBranching } from '@xpert-ai/xpert-sdk';
 import type { ChatkitMessage, ChatSkillUsage } from '@xpert-ai/chatkit-types';
 import { MessageSkills } from './MessageSkills';

@@ -15,7 +15,7 @@ import {
   RefreshCw,
   Trash2,
   Upload,
-} from 'lucide-react';
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import {

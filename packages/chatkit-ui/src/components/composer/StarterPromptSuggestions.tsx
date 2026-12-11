@@ -1,5 +1,5 @@
 import type { StartScreenPrompt } from '@xpert-ai/chatkit-types';
-import { MessagesSquare } from 'lucide-react';
+import { MessagesSquare } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { Button } from '../ui/button';
 
 export function StarterPromptSuggestions({

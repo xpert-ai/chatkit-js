@@ -82,9 +82,9 @@ describe('group navigation resource cards', () => {
       />,
     );
     expect(screen.getByText('📊')).toBeTruthy();
-    expect(container.querySelector('.lucide-share-2')).toBeNull();
+    expect(container.querySelector('[data-icon-name="Share2"]')).toBeNull();
     rerender(<GroupResourceCards links={[link]} />);
-    expect(container.querySelector('.lucide-share-2')).toBeTruthy();
+    expect(container.querySelector('[data-icon-name="Share2"]')).toBeTruthy();
     rerender(
       <GroupResourceCards
         links={[
@@ -92,7 +92,7 @@ describe('group navigation resource cards', () => {
         ]}
       />,
     );
-    expect(container.querySelector('.lucide-share-2')).toBeTruthy();
+    expect(container.querySelector('[data-icon-name="Share2"]')).toBeTruthy();
   });
   it('replaces the generated title bubble with one body card and leaves history inert', async () => {
     const onOpen = vi.fn();

@@ -1,4 +1,4 @@
-import { ArrowDownRight } from 'lucide-react';
+import { ArrowDownRight } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { RuntimeResourceCommand } from '@xpert-ai/xpert-sdk';
 import { Button } from '../ui/button';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';

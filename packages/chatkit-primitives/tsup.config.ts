@@ -1,6 +1,7 @@
 import { defineConfig } from 'tsup';
 export default defineConfig({
   entry: {
+    icons: 'src/components/ui/icons.tsx',
     utils: 'src/lib/utils.ts',
     fieldset: 'src/components/ui/fieldset.tsx',
     'radio-group': 'src/components/ui/radio-group.tsx',

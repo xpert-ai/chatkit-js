@@ -1,6 +1,6 @@
 import { useRef, type ReactNode } from 'react';
 import { WorkbenchTabContextMenu } from './WorkbenchTabMenu';
-import { X } from 'lucide-react';
+import { X } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { cn } from '../lib/utils';
 import { useChatkitTranslation } from '../i18n/useChatkitTranslation';
 

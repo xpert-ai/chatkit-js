@@ -1,6 +1,10 @@
 import * as React from 'react';
 import type { ChatKitAssistantComputers } from '@xpert-ai/chatkit-types';
-import { ChevronRight, Laptop, Monitor } from 'lucide-react';
+import {
+  ChevronRight,
+  Laptop,
+  Monitor,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
 import { useStreamContext } from '../../../providers/Stream';
 import { useWorkbench } from '../../../workbench/context';

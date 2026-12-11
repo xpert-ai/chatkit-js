@@ -1,6 +1,6 @@
 import * as React from 'react';
 import type { XpertWorkspaceFile } from '@xpert-ai/xpert-sdk';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import {
   Popover,
   PopoverContent,

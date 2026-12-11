@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import type { UrlWorkbenchPreview } from '../preview/types';
 import { ImagePreview } from '../../components/file-preview/ImagePreview';

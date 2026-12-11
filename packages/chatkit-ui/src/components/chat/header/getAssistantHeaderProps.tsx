@@ -4,7 +4,11 @@ import {
   type ConversationActionContext,
 } from '../../conversation/conversation-actions';
 import type { ChatKitOptions } from '@xpert-ai/chatkit-types';
-import { History, Settings, Square } from 'lucide-react';
+import {
+  History,
+  Settings,
+  Square,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type * as React from 'react';
 import { ChatHeaderActions } from './ChatHeaderActions';
 import { ConversationTitle } from '../../history/ConversationTitle';

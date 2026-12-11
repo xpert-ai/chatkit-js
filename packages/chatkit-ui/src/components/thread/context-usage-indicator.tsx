@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { CircleHelp } from 'lucide-react';
+import { CircleHelp } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 
 import { useAssistantInfo } from '../../hooks/useAssistantInfo';
 import { cn } from '../../lib/utils';

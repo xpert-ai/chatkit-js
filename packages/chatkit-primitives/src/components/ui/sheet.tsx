@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { X } from 'lucide-react';
+import { X } from './icons';
 import { Dialog as SheetPrimitive } from 'radix-ui';
 import { cn } from '../../lib/utils';
 import { useTheme, usePrimitiveLabels } from '../../theme';

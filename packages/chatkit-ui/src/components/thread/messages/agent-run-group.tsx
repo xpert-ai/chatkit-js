@@ -14,8 +14,8 @@ import {
   MessageSquareText,
   Wrench,
   XCircle,
-  type LucideIcon,
-} from 'lucide-react';
+  type RoundedIcon,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 
 import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
 import {
@@ -253,7 +253,7 @@ function AgentRunHeaderMetric({
   value,
   children,
 }: {
-  icon: LucideIcon;
+  icon: RoundedIcon;
   label: string;
   value?: React.ReactNode;
   children: React.ReactNode;
@@ -444,7 +444,7 @@ export function AgentRunGroup({
     (
       item,
     ): item is {
-      icon: LucideIcon;
+      icon: RoundedIcon;
       label: string;
       count: number;
     } => Boolean(item),

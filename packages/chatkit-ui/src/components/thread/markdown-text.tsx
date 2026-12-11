@@ -17,7 +17,13 @@ import {
   useId,
   useState,
 } from 'react';
-import { CheckIcon, ChevronDownIcon, CopyIcon, DownloadIcon, ListChecksIcon } from 'lucide-react';
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  CopyIcon,
+  DownloadIcon,
+  ListChecksIcon,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { SyntaxHighlighter } from './syntax-highlighter';
 import { MermaidBlock } from './mermaid-block';
 

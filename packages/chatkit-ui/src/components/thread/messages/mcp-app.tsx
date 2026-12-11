@@ -12,7 +12,7 @@ import {
   PictureInPicture2,
   RefreshCw,
   ShieldAlert,
-} from 'lucide-react';
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import * as React from 'react';
 import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
 import { cn } from '../../../lib/utils';

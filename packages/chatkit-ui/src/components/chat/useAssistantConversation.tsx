@@ -13,7 +13,7 @@ import {
   useRealtimeVoice,
 } from './voice/useRealtimeVoice';
 import { AssistantComputers } from './header/AssistantComputers';
-import { ArrowDown } from 'lucide-react';
+import { ArrowDown } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import * as React from 'react';
 import type { RuntimeResourceCommand } from '@xpert-ai/xpert-sdk';
 import { getComposerThreadReferences } from '../../lib/composer-parts';

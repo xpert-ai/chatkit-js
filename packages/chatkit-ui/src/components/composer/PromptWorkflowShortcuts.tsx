@@ -1,4 +1,7 @@
-import { ArrowDownRight, ArrowLeft } from 'lucide-react';
+import {
+  ArrowDownRight,
+  ArrowLeft,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { Button } from '../ui/button';
 import { resolveLocalizedText } from '../../i18n/localized-text';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';

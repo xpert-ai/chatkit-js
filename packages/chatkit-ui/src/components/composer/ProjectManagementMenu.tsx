@@ -1,5 +1,8 @@
 import { useState, type ComponentProps, type Ref } from 'react';
-import { ChevronDown, Folder } from 'lucide-react';
+import {
+  ChevronDown,
+  Folder,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 

@@ -11,7 +11,7 @@ import type {
   FileChangeResource,
   FileChangeSetResource,
 } from '@xpert-ai/chatkit-types';
-import { Loader2 } from 'lucide-react';
+import { Loader2 } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import {
   WorkbenchViewMenu,
   WorkbenchViewsIcon,

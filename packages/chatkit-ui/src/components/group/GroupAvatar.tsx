@@ -1,6 +1,6 @@
 import { GroupMemberAvatar } from './GroupMemberAvatar';
 import type { ChatGroupParticipant } from '@xpert-ai/xpert-sdk';
-import { Users } from 'lucide-react';
+import { Users } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { ChatkitAvatar, normalizeChatkitAvatar } from '../ui/chatkit-avatar';
 import { cn } from '../../lib/utils';
 

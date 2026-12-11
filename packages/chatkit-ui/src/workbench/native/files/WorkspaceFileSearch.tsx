@@ -1,6 +1,9 @@
 import * as React from 'react';
 import type { XpertWorkspaceFile } from '@xpert-ai/xpert-sdk';
-import { Loader2, Search } from 'lucide-react';
+import {
+  Loader2,
+  Search,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { Input } from '../../../components/ui/input';
 import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
 import { useTheme } from '../../../providers/Theme';

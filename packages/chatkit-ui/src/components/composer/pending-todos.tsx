@@ -1,5 +1,10 @@
 import * as React from 'react';
-import { CheckCircle2, Circle, CircleDashed, ListTodo } from 'lucide-react';
+import {
+  CheckCircle2,
+  Circle,
+  CircleDashed,
+  ListTodo,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 
 import {
   countCompletedTodos,

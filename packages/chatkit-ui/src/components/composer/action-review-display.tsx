@@ -1,6 +1,9 @@
 import * as React from 'react';
 import type { HITLReviewDisplay } from '@xpert-ai/chatkit-types';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronRight,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import { resolveLocalizedText } from '../../i18n/localized-text';
 import { JsonTreeView, toJsonValue } from '../thread/json-tree-view';

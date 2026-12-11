@@ -7,7 +7,7 @@ import {
   ChevronRight,
   CornerDownLeft,
   Info,
-} from 'lucide-react';
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type {
   RequestUserInputAnswer,
   RequestUserInputQuestion,

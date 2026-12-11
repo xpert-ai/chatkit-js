@@ -13,7 +13,10 @@ import type { Client } from '@xpert-ai/xpert-sdk';
 import { useAssistantInfo } from '../../hooks/useAssistantInfo';
 import { readAssistantMessagePresentation } from '../../lib/assistant-message-presentation';
 import { resolveMessagePresentation } from '../../lib/message-presentation';
-import { ArrowLeft, Bot } from 'lucide-react';
+import {
+  ArrowLeft,
+  Bot,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { ChatKitOptions, ChatkitMessage } from '@xpert-ai/chatkit-types';
 import { MessageList } from '../../components/thread/MessageList';
 import {

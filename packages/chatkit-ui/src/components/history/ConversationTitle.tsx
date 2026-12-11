@@ -1,5 +1,10 @@
 import * as React from 'react';
-import { Check, Loader2, Pencil, X } from 'lucide-react';
+import {
+  Check,
+  Loader2,
+  Pencil,
+  X,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import { Input } from '../ui/input';
 import { cn } from '../../lib/utils';

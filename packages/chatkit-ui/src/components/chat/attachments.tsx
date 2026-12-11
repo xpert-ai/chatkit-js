@@ -1,5 +1,10 @@
 import * as React from 'react';
-import { FileText, Loader2, RefreshCw, X } from 'lucide-react';
+import {
+  FileText,
+  Loader2,
+  RefreshCw,
+  X,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 
 import { cn, createMessageId } from '../../lib/utils';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';

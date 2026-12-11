@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { RotateCw } from 'lucide-react';
+import { RotateCw } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import { previewButtonClass } from './HtmlPreviewPanels';
 

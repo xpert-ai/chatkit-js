@@ -1,6 +1,13 @@
 import { RuntimeResourceInfo } from './RuntimeResourceInfo';
 import { DropdownMenu as Menu } from 'radix-ui';
-import { Bot, Check, Info, Layers, Plus, Puzzle } from 'lucide-react';
+import {
+  Bot,
+  Check,
+  Info,
+  Layers,
+  Plus,
+  Puzzle,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { ResourceDisplayItem } from './resource-display';
 import { cn, getMenuItemRoundedClass } from '../../lib/utils';
 import { useTheme } from '../../providers/Theme';

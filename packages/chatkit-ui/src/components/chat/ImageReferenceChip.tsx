@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import type { ChatKitImageReference } from '@xpert-ai/chatkit-types';
-import { ImageIcon, X } from 'lucide-react';
+import { ImageIcon, X } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import { getReferenceLabel, getReferenceTitle } from '../../lib/references';
 import {

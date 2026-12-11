@@ -28,7 +28,7 @@ describe('resource icons', () => {
       </ThemeProvider>,
     );
     expect(screen.getByText('\u{1f680}')).toBeInTheDocument();
-    expect(container.querySelector('.lucide-bot')).toBeNull();
+    expect(container.querySelector('[data-icon-name="Bot"]')).toBeNull();
   });
 
   it('renders the middleware SVG configuration without an avatar frame', () => {
@@ -51,7 +51,7 @@ describe('resource icons', () => {
       container.querySelector('[data-slot="runtime-resource-icon"] svg path'),
     ).toBeInTheDocument();
     expect(container.querySelector('.ring-1')).toBeNull();
-    expect(container.querySelector('.lucide-layers')).toBeNull();
+    expect(container.querySelector('[data-icon-name="Layers"]')).toBeNull();
   });
 
   it('keeps local middleware images and uses kind defaults when there is no configuration', () => {
@@ -75,12 +75,12 @@ describe('resource icons', () => {
         <ResourceIcon item={expert} />
       </ThemeProvider>,
     );
-    expect(container.querySelector('.lucide-bot')).toBeInTheDocument();
+    expect(container.querySelector('[data-icon-name="Bot"]')).toBeInTheDocument();
     rerender(
       <ThemeProvider>
         <ResourceIcon item={{ ...expert, kind: 'middleware' }} />
       </ThemeProvider>,
     );
-    expect(container.querySelector('.lucide-layers')).toBeInTheDocument();
+    expect(container.querySelector('[data-icon-name="Layers"]')).toBeInTheDocument();
   });
 });

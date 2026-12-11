@@ -2,7 +2,7 @@ import type {
   ChatkitMessage,
   TMessageContentComponent,
 } from '@xpert-ai/chatkit-types';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import * as React from 'react';
 import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
 import { cn } from '../../../lib/utils';

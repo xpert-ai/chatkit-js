@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2 } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { ChatKitQuoteReference } from '@xpert-ai/chatkit-types';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import { prepareHtmlPreview } from './html-artifact-preview';

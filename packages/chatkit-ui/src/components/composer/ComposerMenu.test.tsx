@@ -102,18 +102,18 @@ describe('ComposerMenu', () => {
     render(<ComposerMenu />);
 
     const trigger = screen.getByRole('button', { name: 'Open menu' });
-    expect(trigger.querySelector('.lucide-plus')).toBeInTheDocument();
+    expect(trigger.querySelector('[data-icon-name="Plus"]')).toBeInTheDocument();
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
     trigger.focus();
     fireEvent.keyDown(trigger, { key: 'Enter', code: 'Enter' });
 
     const closeTrigger = screen.getByRole('button', { name: 'Close menu' });
-    expect(closeTrigger.querySelector('.lucide-plus')).toHaveClass(
+    expect(closeTrigger.querySelector('[data-icon-name="Plus"]')).toHaveClass(
       'rotate-45',
       'duration-300',
     );
-    expect(closeTrigger.querySelector('.lucide-x')).not.toBeInTheDocument();
+    expect(closeTrigger.querySelector('[data-icon-name="X"]')).not.toBeInTheDocument();
     expect(closeTrigger).toHaveClass('rounded-chat-item', 'aria-expanded:bg-foreground/10');
     expect(closeTrigger).toHaveAttribute('aria-expanded', 'true');
 
@@ -282,7 +282,7 @@ describe('ComposerMenu', () => {
     expect(menuContent).toHaveClass('w-[33rem]', 'overflow-visible');
     expect(
       document.querySelector(
-        '[data-slot="composer-secondary-panel"] .lucide-arrow-left',
+        '[data-slot="composer-secondary-panel"] [data-icon-name="ArrowLeft"]',
       ),
     ).not.toBeInTheDocument();
 
@@ -297,7 +297,7 @@ describe('ComposerMenu', () => {
     expect(menuContent).toHaveClass('w-[16.5rem]', 'overflow-hidden');
     expect(
       document.querySelector(
-        '[data-slot="composer-secondary-panel"] .lucide-arrow-left',
+        '[data-slot="composer-secondary-panel"] [data-icon-name="ArrowLeft"]',
       ),
     ).toBeInTheDocument();
   });
@@ -423,7 +423,7 @@ describe('ComposerMenu', () => {
     expect(
       screen
         .getByRole('menuitem', { name: 'Skills' })
-        .querySelector('.lucide-arrow-left'),
+        .querySelector('[data-icon-name="ArrowLeft"]'),
     ).toBeInTheDocument();
     expect(
       document.querySelector('[data-slot="composer-primary-panel"]'),
@@ -740,7 +740,7 @@ describe('ComposerMenu', () => {
 
     for (const name of ['Turn off plan mode', 'Hide goal']) {
       const indicator = screen.getByRole('button', { name });
-      const closeIcon = indicator.querySelector('.lucide-x');
+      const closeIcon = indicator.querySelector('[data-icon-name="X"]');
 
       expect(indicator).not.toHaveClass('gap-1.5');
       expect(closeIcon).toHaveClass(

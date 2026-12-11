@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Virtualizer } from '@pierre/diffs/react';
-import { Loader2 } from 'lucide-react';
+import { Loader2 } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { countFileChangeLines } from '@xpert-ai/chatkit-types';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import type { FileChangeReviewOptions, FileReviewEntry } from './types';

@@ -1,5 +1,9 @@
 import * as React from 'react';
-import { AlertCircle, Loader2, MessageSquare } from 'lucide-react';
+import {
+  AlertCircle,
+  Loader2,
+  MessageSquare,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import { useTheme } from '../../providers/Theme';
 import { getSurfaceThemeStyle } from '../../lib/theme-surfaces';

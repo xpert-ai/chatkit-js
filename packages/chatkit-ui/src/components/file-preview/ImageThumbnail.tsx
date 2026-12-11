@@ -1,6 +1,9 @@
 import { useFilePreviewContent } from './useFilePreviewContent';
 import * as React from 'react';
-import { ImageIcon, Loader2 } from 'lucide-react';
+import {
+  ImageIcon,
+  Loader2,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 
 export type ImageLoader = (signal: AbortSignal) => Promise<Blob>;

@@ -1,5 +1,9 @@
 import * as React from 'react';
-import { Bot, ChevronRight, Clock3 } from 'lucide-react';
+import {
+  Bot,
+  ChevronRight,
+  Clock3,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { AgentRunInfo } from '../../../lib/agent-runs';
 import {
   getAgentRunDuration,

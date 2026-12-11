@@ -1,5 +1,10 @@
 import type { McpAppHistory as McpAppHistoryData } from '@xpert-ai/xpert-sdk';
-import { AlertCircle, History, Loader2, RotateCcw } from 'lucide-react';
+import {
+  AlertCircle,
+  History,
+  Loader2,
+  RotateCcw,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import * as React from 'react';
 import { useChatkitTranslation } from '../../../../../i18n/useChatkitTranslation';
 import { cn } from '../../../../../lib/utils';

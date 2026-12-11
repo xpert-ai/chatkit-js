@@ -7,7 +7,7 @@ import {
   RotateCw,
   ZoomIn,
   ZoomOut,
-} from 'lucide-react';
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import { getDensitySpacing } from '../../lib/theme-surfaces';
 import { useTheme } from '../../providers/Theme';

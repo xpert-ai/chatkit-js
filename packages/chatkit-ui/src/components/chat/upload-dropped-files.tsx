@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { UploadCloud } from 'lucide-react';
+import { UploadCloud } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 
 import { cn } from '../../lib/utils';
 

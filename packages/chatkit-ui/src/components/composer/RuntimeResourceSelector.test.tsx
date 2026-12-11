@@ -555,7 +555,7 @@ describe('hierarchical resource picker', () => {
     const item = await screen.findByRole('menuitemcheckbox', {
       name: 'Retry middleware',
     });
-    expect(item.querySelector('.lucide-plus')).toBeNull();
+    expect(item.querySelector('[data-icon-name="Plus"]')).toBeNull();
     expect(
       screen.queryByRole('menuitem', { name: 'composer.resources.browse' }),
     ).not.toBeInTheDocument();

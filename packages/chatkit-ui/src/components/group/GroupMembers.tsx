@@ -1,7 +1,11 @@
 import { GroupMemberAvatar } from './GroupMemberAvatar';
 import { useGroupCandidates } from './useGroupCandidates';
 import { useId, useState, type FormEvent } from 'react';
-import { Check, ChevronsUpDown, Loader2 } from 'lucide-react';
+import {
+  Check,
+  ChevronsUpDown,
+  Loader2,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import type {
   Client,

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Plus } from 'lucide-react';
+import { Plus } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { ThemeProvider } from '../../src/providers/Theme';
 import { PendingFollowUps } from '../../src/components/composer/pending-follow-ups';
 import { ChatComposerForm } from '../../src/components/chat/composer/ChatComposerForm';

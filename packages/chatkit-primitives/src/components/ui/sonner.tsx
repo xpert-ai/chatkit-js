@@ -1,14 +1,36 @@
 import type { CSSProperties } from 'react';
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
 import { useTheme } from '../../theme';
+import {
+  CheckCircle2,
+  CircleX,
+  Info,
+  LoaderCircle,
+  TriangleAlert,
+  X,
+} from './icons';
 
 /** shadcn/Sonner surface, using the same theme tokens as the surrounding ChatKit. */
-export function Toaster({ style, toastOptions, ...props }: ToasterProps) {
+export function Toaster({
+  style,
+  toastOptions,
+  icons,
+  ...props
+}: ToasterProps) {
   const context = useTheme({ optional: true });
   return (
     <Sonner
       theme={context?.isDarkMode ? 'dark' : 'light'}
       className="toaster group"
+      icons={{
+        success: <CheckCircle2 className="size-4" />,
+        info: <Info className="size-4" />,
+        warning: <TriangleAlert className="size-4" />,
+        error: <CircleX className="size-4" />,
+        loading: <LoaderCircle className="size-4 animate-spin" />,
+        close: <X className="size-4" />,
+        ...icons,
+      }}
       style={
         {
           ...context?.style,

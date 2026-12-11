@@ -1,5 +1,9 @@
 import { DropdownMenu as Menu } from 'radix-ui';
-import { Cable, Check, Plus } from 'lucide-react';
+import {
+  Cable,
+  Check,
+  Plus,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { ConnectorRuntimeOption } from '@xpert-ai/xpert-sdk';
 import { IconDefinitionRenderer } from '../ui/icon-definition';
 import { useTheme } from '../../providers/Theme';

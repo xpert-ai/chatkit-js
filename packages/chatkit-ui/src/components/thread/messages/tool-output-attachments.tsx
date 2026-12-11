@@ -9,7 +9,11 @@ import type {
   ToolOutputImageAttachment,
   ToolOutputPresentation,
 } from '@xpert-ai/chatkit-types';
-import { ImageIcon, Loader2, RefreshCw } from 'lucide-react';
+import {
+  ImageIcon,
+  Loader2,
+  RefreshCw,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { isEqual } from 'lodash-es';
 
 import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';

@@ -5,7 +5,11 @@ import type {
   WorkspaceFileScope,
   XpertWorkspaceFile,
 } from '@xpert-ai/xpert-sdk';
-import { Download, Loader2, Save } from 'lucide-react';
+import {
+  Download,
+  Loader2,
+  Save,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { Button } from '../../../components/ui/button';
 import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
 import type { FileEditorHandle } from '../useNativeWorkbench';

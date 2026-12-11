@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { ArrowLeftRight } from 'lucide-react';
+import { ArrowLeftRight } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import {
   Tooltip,
   TooltipContent,

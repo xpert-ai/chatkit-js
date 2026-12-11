@@ -1,5 +1,8 @@
 import * as React from 'react';
-import { Loader2, MessageCircle } from 'lucide-react';
+import {
+  Loader2,
+  MessageCircle,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { ChatKitThreadReference } from '@xpert-ai/chatkit-types';
 import type { ChatConversation, Client } from '@xpert-ai/xpert-sdk';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';

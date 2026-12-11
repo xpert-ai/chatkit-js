@@ -1,5 +1,11 @@
 import type { ChatKitReference } from '@xpert-ai/chatkit-types';
-import { FileText, ImageIcon, MessageCircle, Quote, X } from 'lucide-react';
+import {
+  FileText,
+  ImageIcon,
+  MessageCircle,
+  Quote,
+  X,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { cn } from '../../lib/utils';
 import { ImageReferenceChip } from './ImageReferenceChip';
 import {

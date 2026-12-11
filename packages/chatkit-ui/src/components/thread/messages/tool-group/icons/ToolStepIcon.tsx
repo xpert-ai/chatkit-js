@@ -11,8 +11,8 @@ import {
   Search,
   SquareTerminal,
   Wrench,
-  type LucideIcon,
-} from 'lucide-react';
+  type RoundedIcon,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import * as React from 'react';
 import { cn } from '../../../../../lib/utils';
 import { normalizeChatkitAvatar } from '../../../../ui/chatkit-avatar';
@@ -174,7 +174,7 @@ function ToolAvatarIcon({
   );
 }
 
-function getKnownToolsetIcon(toolset: unknown): LucideIcon | null {
+function getKnownToolsetIcon(toolset: unknown): RoundedIcon | null {
   const normalized = normalizeToolToken(toolset);
   if (!normalized) return null;
 
@@ -199,7 +199,7 @@ function getKnownToolsetIcon(toolset: unknown): LucideIcon | null {
   }
 }
 
-function getStepTypeIcon(type: unknown): LucideIcon | null {
+function getStepTypeIcon(type: unknown): RoundedIcon | null {
   const normalized = normalizeToolToken(type);
   if (!normalized) return null;
 

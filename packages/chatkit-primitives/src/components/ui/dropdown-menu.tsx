@@ -3,7 +3,7 @@ import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui';
 
 import { cn } from '../../lib/utils';
 import { useTheme } from '../../theme';
-import { CheckIcon, ChevronRightIcon } from 'lucide-react';
+import { CheckIcon, ChevronRightIcon } from './icons';
 
 /** Shared pointer, keyboard and submenu highlight, also used by Workbench context menus. */
 export const menuItemHighlightClassName =

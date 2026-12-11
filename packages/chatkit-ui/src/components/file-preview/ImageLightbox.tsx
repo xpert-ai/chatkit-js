@@ -1,6 +1,10 @@
 import * as React from 'react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
-import { Download, Loader2, X } from 'lucide-react';
+import {
+  Download,
+  Loader2,
+  X,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useTheme as usePrimitiveTheme } from '@xpert-ai/chatkit-primitives';
 import { useTheme } from '../../providers/Theme';
 import {

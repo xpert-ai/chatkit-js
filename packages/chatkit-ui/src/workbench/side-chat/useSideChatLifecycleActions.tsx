@@ -1,5 +1,9 @@
 import * as React from 'react';
-import { Archive, ArchiveRestore, Trash2 } from 'lucide-react';
+import {
+  Archive,
+  ArchiveRestore,
+  Trash2,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { TabMenuAction } from '../WorkbenchTabMenu';
 import type { useWorkbenchSideChat } from '../shell/side-chat/useWorkbenchSideChat';
 import type { SideChatSession } from './types';

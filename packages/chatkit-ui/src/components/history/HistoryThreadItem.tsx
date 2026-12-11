@@ -1,4 +1,8 @@
-import { Loader2, Trash2, Pin } from 'lucide-react';
+import {
+  Loader2,
+  Trash2,
+  Pin,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { ThreadHistoryProject, ThreadItem } from '../../hooks/useThreads';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import { cn } from '../../lib/utils';

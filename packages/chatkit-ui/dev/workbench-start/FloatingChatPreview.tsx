@@ -1,7 +1,11 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { Client } from '@xpert-ai/xpert-sdk';
-import { FileImage, Plus, X } from 'lucide-react';
+import {
+  FileImage,
+  Plus,
+  X,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { FloatingChat } from '../../src/workbench/floating-chat/FloatingChat';
 import {
   WorkbenchChatProvider,

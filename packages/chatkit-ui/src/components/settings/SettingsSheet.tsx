@@ -1,6 +1,9 @@
 import { usePetAssetsBaseUrl } from '../pet/PetAssets';
 import * as React from 'react';
-import { PawPrint, Settings } from 'lucide-react';
+import {
+  PawPrint,
+  Settings,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import { Button } from '../ui/button';
