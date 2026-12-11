@@ -5,7 +5,8 @@ import {
   waitFor,
   act,
 } from '@testing-library/react';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import type { ChatKitOptions } from '@xpert-ai/chatkit-types';
 import {
   Chat,
   setupChatTest,
@@ -34,9 +35,11 @@ function Controls() {
 function Tree({
   floating = true,
   side = false,
+  options,
 }: {
   floating?: boolean;
   side?: boolean;
+  options?: ChatKitOptions;
 }) {
   return (
     <WorkbenchChatProvider scope="conversation" floating={floating}>
@@ -47,6 +50,7 @@ function Tree({
         options={{
           ...baseChatOptions,
           header: { character: { enabled: false } },
+          ...options,
         }}
       />
     </WorkbenchChatProvider>
@@ -123,5 +127,126 @@ describe('Chat floating presentation', () => {
     await act(async () => undefined);
     fireEvent.click(screen.getByText('Expand fixture'));
     expect(viewport.scrollTop).toBe(250);
+  });
+
+  it('closes docked task summary without leaving a stray popover when entering floating expanded mode, and restores it on return', async () => {
+    const geometry = {
+      viewportWidth: 1600,
+      chatColumnWidth: 1200,
+      headerHeight: 60,
+    };
+    const defaultRect = HTMLElement.prototype.getBoundingClientRect;
+    const rectSpy = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.hasAttribute('data-chatkit-root')) {
+          return {
+            x: 0,
+            y: 0,
+            left: 0,
+            top: 0,
+            width: geometry.viewportWidth,
+            height: 900,
+            right: geometry.viewportWidth,
+            bottom: 900,
+            toJSON: () => ({}),
+          };
+        }
+        if (this.dataset.slot === 'chatkit-chat-column-anchor') {
+          const hidden = Boolean(this.closest('[hidden]'));
+          const width = hidden ? 0 : geometry.chatColumnWidth;
+          const height = hidden ? 0 : geometry.headerHeight;
+          return {
+            x: 0,
+            y: 0,
+            left: 0,
+            top: 0,
+            width,
+            height,
+            right: width,
+            bottom: height,
+            toJSON: () => ({}),
+          };
+        }
+        return defaultRect.call(this);
+      });
+
+    const conversations = mocks.stream.client.conversations as Record<
+      string,
+      unknown
+    >;
+    const previousGet = conversations.get;
+    const previousGetTaskSummary = conversations.getTaskSummary;
+    conversations.get = vi.fn().mockResolvedValue(null);
+    conversations.getTaskSummary = vi.fn((conversationId: string) =>
+      Promise.resolve({
+        version: 1 as const,
+        conversationId,
+        threadId: 'thread-1',
+        task: {},
+        outputs: { items: [], total: 0 },
+        sources: { items: [], total: 0 },
+        agents: { items: [], total: 0 },
+        pending: { items: [], total: 0 },
+        updatedAt: '2026-12-11T00:00:00.000Z',
+      }),
+    );
+
+    try {
+      mocks.stream.threadId = 'thread-1';
+      mocks.stream.conversationId = 'conversation-1';
+      const taskSummaryOptions: ChatKitOptions = {
+        ...baseChatOptions,
+        header: { character: { enabled: false } },
+        taskSummary: { enabled: true },
+      };
+
+      const result = render(
+        <Tree floating={false} options={taskSummaryOptions} />,
+      );
+
+      await waitFor(() => {
+        expect(
+          result.container.querySelector('[data-task-summary-layout="docked"]'),
+        ).toBeInTheDocument();
+        expect(
+          result.container.querySelector('[data-slot="task-summary-panel"]'),
+        ).toBeInTheDocument();
+      });
+
+      // Switch into floating expanded presentation (simulating Workbench floating panel)
+      fireEvent.click(screen.getByText('Expand fixture'));
+      result.rerender(<Tree floating={true} options={taskSummaryOptions} />);
+
+      await waitFor(() => {
+        expect(
+          result.container.querySelector(
+            '[data-task-summary-layout="popover"]',
+          ),
+        ).toBeInTheDocument();
+      });
+      expect(
+        result.container.querySelector('[data-slot="task-summary-panel"]'),
+      ).not.toBeInTheDocument();
+      expect(
+        document.querySelector('[data-slot="task-summary-popover"]'),
+      ).not.toBeInTheDocument();
+
+      // Switch back to wide normal presentation -> docked panel is restored
+      result.rerender(<Tree floating={false} options={taskSummaryOptions} />);
+
+      await waitFor(() => {
+        expect(
+          result.container.querySelector('[data-task-summary-layout="docked"]'),
+        ).toBeInTheDocument();
+        expect(
+          result.container.querySelector('[data-slot="task-summary-panel"]'),
+        ).toBeInTheDocument();
+      });
+    } finally {
+      rectSpy.mockRestore();
+      conversations.get = previousGet;
+      conversations.getTaskSummary = previousGetTaskSummary;
+    }
   });
 });
