@@ -30,6 +30,18 @@
     min-height: calc(5rem * var(--chat-density-scale, 1));
     padding: calc(0.625rem * var(--chat-density-scale, 1));
   }
+  .ck-input-group {
+    min-height: max(2rem, calc(1.25rem + 1rem * var(--chat-density-scale, 1)));
+  }
+  .ck-keycap {
+    min-width: max(1.25rem, calc(1.25rem * var(--chat-density-scale, 1)));
+    height: max(1.25rem, calc(1.25rem * var(--chat-density-scale, 1)));
+    padding-inline: calc(0.375rem * var(--chat-density-scale, 1));
+    border-radius: min(
+      var(--chat-item-radius, var(--radius, 0.375rem)),
+      0.25rem
+    );
+  }
   .ck-field {
     display: grid;
     min-width: 0;
@@ -59,6 +71,7 @@
   }
   @media (pointer: coarse) {
     .ck-control,
+    .ck-input-group,
     .ck-button,
     .ck-checkbox-field {
       min-height: max(44px, 2.75rem);

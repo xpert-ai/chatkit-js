@@ -789,6 +789,11 @@
             "remove": "移除文件引用"
         },
         "requestUserInput": {
+            "question": "问题",
+            "close": "关闭问题",
+            "skip": "跳过",
+            "answerPlaceholder": "或自行撰写回复",
+            "send": "发送",
             "title": "需要你的输入",
             "recommended": "推荐",
             "other": "其他",

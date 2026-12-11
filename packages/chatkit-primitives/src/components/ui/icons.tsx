@@ -101,6 +101,7 @@ import Maximize02IconData from '@hugeicons/core-free-icons/Maximize02Icon';
 import MenuIconData from '@hugeicons/core-free-icons/MenuIcon';
 import Message01IconData from '@hugeicons/core-free-icons/Message01Icon';
 import MessageCirclePlusIconData from '@hugeicons/core-free-icons/MessageCirclePlusIcon';
+import MessageCircleQuestionMarkIconData from '@hugeicons/core-free-icons/MessageCircleQuestionMarkIcon';
 import MessageSquarePlusIconData from '@hugeicons/core-free-icons/MessageSquarePlusIcon';
 import MessageSquareReplyIconData from '@hugeicons/core-free-icons/MessageSquareReplyIcon';
 import MessageSquareTextIconData from '@hugeicons/core-free-icons/MessageSquareTextIcon';
@@ -596,6 +597,10 @@ export const MessageCircle = /* @__PURE__ */ createRoundedIcon(
 export const MessageCirclePlus = /* @__PURE__ */ createRoundedIcon(
   'MessageCirclePlus',
   MessageCirclePlusIconData,
+);
+export const MessageCircleQuestion = /* @__PURE__ */ createRoundedIcon(
+  'MessageCircleQuestion',
+  MessageCircleQuestionMarkIconData,
 );
 export const MessageSquare = /* @__PURE__ */ createRoundedIcon(
   'MessageSquare',

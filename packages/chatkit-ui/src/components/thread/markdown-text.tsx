@@ -305,7 +305,7 @@ const splitProposedPlanSegments = (markdown: string): MarkdownSegment[] => {
   return segments;
 };
 
-function MarkdownContent({ children }: { children: string }) {
+export function MarkdownContent({ children }: { children: string }) {
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm, remarkMath]}
@@ -644,12 +644,12 @@ const defaultComponents: any = {
         {children}
       </div>
     ),
-  code: ({
+  code: function MarkdownCode({
     className,
     children,
     style,
     ...props
-  }: MarkdownElementProps<'code'>) => {
+  }: MarkdownElementProps<'code'>) {
     const readOnly = useReadonlyTranscript();
     const match = /language-([\w-]+)/.exec(className || '');
     const code = getTextContent(children);

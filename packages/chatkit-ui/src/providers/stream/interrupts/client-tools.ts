@@ -5,6 +5,7 @@ import {
   REQUEST_USER_INPUT_RESULT_PURPOSE_PLAN_CLARIFICATION,
   REQUEST_USER_INPUT_TOOL_NAME,
   isRequestUserInputForm,
+  isRequestUserInputQuestions,
   isClientToolRequest,
   isLangGraphInterruptPayload,
   type ClientToolMessageInput,
@@ -36,7 +37,16 @@ export function normalizeRequestUserInputParams(
   value: unknown,
 ): RequestUserInputToolArgs | null {
   if (isRequestUserInputForm(value)) return value;
+  if (isRequestUserInputQuestions(value)) return value;
   if (!value || typeof value !== 'object') return null;
+  // Invalid versioned requests must not fall back to the legacy Plan protocol.
+  if (
+    'schemaVersion' in value ||
+    'mode' in value ||
+    'purpose' in value ||
+    'fields' in value
+  )
+    return null;
 
   const questions = (value as { questions?: unknown }).questions;
   if (
@@ -108,7 +118,8 @@ export function normalizeRequestUserInputToolCall(
 export function getRequestUserInputResultPurpose(
   params: RequestUserInputToolArgs,
 ): RequestUserInputResultPurpose {
-  if (isRequestUserInputForm(params)) return 'clarification';
+  if (isRequestUserInputForm(params) || isRequestUserInputQuestions(params))
+    return 'clarification';
   const questions = params.questions;
 
   if (questions.length === 1 && questions[0]?.id === 'implement_plan') {
@@ -233,7 +244,10 @@ export async function resolveClientToolCallResponse(
     waitForRequestUserInput,
     appToolScope,
   }: {
-    appToolScope?: { client: object | null | undefined; threadId: string | null | undefined };
+    appToolScope?: {
+      client: object | null | undefined;
+      threadId: string | null | undefined;
+    };
     isParentAvailable: boolean;
     sendCommand: ParentMessenger['sendCommand'];
     waitForRequestUserInput: (
@@ -247,7 +261,11 @@ export async function resolveClientToolCallResponse(
     return waitForRequestUserInput(call, requestUserInputParams);
   }
 
-  const appResponse = await resolveAppClientTool(appToolScope?.client, appToolScope?.threadId, call);
+  const appResponse = await resolveAppClientTool(
+    appToolScope?.client,
+    appToolScope?.threadId,
+    call,
+  );
   if (appResponse) return appResponse;
 
   if (!isParentAvailable) {

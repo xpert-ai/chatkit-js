@@ -17,14 +17,14 @@ export function getDensitySpacing(density: 'compact' | 'normal' | 'spacious'): {
     case 'compact':
       return { spacing: 0.75, padding: '0.5rem', gap: '0.25rem' };
     case 'spacious':
-      return { spacing: 1.25, padding: '1.5rem', gap: '1rem' };
+      return { spacing: 1.25, padding: '1.25rem', gap: '0.625rem' };
     case 'normal':
     default:
       return { spacing: 1, padding: '1rem', gap: '0.5rem' };
   }
 }
 
-// Match the existing panel/menu presets, without turning multi-row surfaces into pills.
+// Keep panel corners bounded while letting pill controls round to their full height.
 export function getThemeRadii(
   radius: SurfaceTheme['radius'] = 'soft',
   baseRadius = 'var(--radius, 0.625rem)',
@@ -33,13 +33,13 @@ export function getThemeRadii(
     sharp: '0px',
     soft: baseRadius,
     round: `calc(${baseRadius} + 4px)`,
-    pill: `calc(${baseRadius} + 12px)`,
+    pill: `calc(${baseRadius} + 22px)`,
   };
   const itemRadius = {
     sharp: '0px',
     soft: `max(0px, calc(${baseRadius} - 2px))`,
     round: baseRadius,
-    pill: `calc(${baseRadius} + 4px)`,
+    pill: `calc(${baseRadius} + 14px)`,
   };
   // Percentages keep each silhouette proportional to its tile across densities.
   const avatarRadius = { sharp: '0%', soft: '20%', round: '28%', pill: '50%' };

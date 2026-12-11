@@ -159,6 +159,11 @@
       "import": "./dist/textarea.js",
       "require": "./dist/textarea.cjs"
     },
+    "./input-group": {
+      "types": "./dist/input-group.d.ts",
+      "import": "./dist/input-group.js",
+      "require": "./dist/input-group.cjs"
+    },
     "./input": {
       "types": "./dist/input.d.ts",
       "import": "./dist/input.js",
