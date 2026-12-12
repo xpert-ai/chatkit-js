@@ -142,6 +142,7 @@
 [data-chat-presentation='compact'] [data-chatkit-root] {
   height: auto;
 }
+[data-chat-presentation] [data-slot='task-summary-panel'],
 [data-chat-presentation='compact'] [data-chat-auxiliary],
 [data-chat-presentation='compact'] [data-slot='starter-prompt-suggestions'],
 [data-chat-presentation='compact'] [data-slot='scroll-to-bottom'],
