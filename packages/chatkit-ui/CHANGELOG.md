@@ -1,5 +1,38 @@
 # @xpert-ai/chatkit-ui
 
+## 0.31.0
+
+### Minor Changes
+
+- 7c40292: Add a compact floating conversation in fullscreen Workbench, with a header revealed on hover and messages expanded on editor focus. Animate presentation changes, minimize to the launcher, and restore directly to the expanded conversation while preserving drafts and saved window positions.
+
+  Show the current turn's elapsed time in the composer placeholder while running, and a dismissible completion notification with the conversation title and reply summary after a successful turn.
+
+  Respect theme density, radius, and colors throughout the floating surfaces, enlarge the launcher icon, and honor reduced-motion preferences.
+
+- b063d93: Support versioned ordinary clarification questions with suggested options and multiline free answers. Render question bodies as Markdown, submit suggested options directly on activation, keep free answers explicitly submitted, and preserve Plan Mode and structured forms.
+
+  Use shared input groups, buttons and keycap badges with theme-driven density and radius in ordinary question cards.
+
+  Balance spacious density padding and gaps with text line height, and increase the shared pill preset radius for controls and panels.
+
+### Patch Changes
+
+- 430ee1d: Preserve Chinese IME composition when entering the first character in an empty composer by cancelling stale focus requests and leaving native input selections untouched. Respect native composition events and IME confirmation keys to prevent premature submission.
+
+  Focus the composer directly through the frame bridge without first focusing the iframe, which interrupts active IME composition when the host's initialization focus command arrives after typing has begun.
+
+- 269a383: Show tool file targets as basename links with full-path tooltips and Workbench navigation. Reveal status, duration and disclosure icons on row hover or keyboard focus, and show per-call line changes from immutable file activity reports.
+- 5fa1e9e: Disable docked task summary panels in floating chat presentations and ignore zero-width layout anchors so hidden chat headers no longer trigger docked task summary overlays.
+- 1d75d0f: Keep the full file path visible when keyboard focus returns to a tool file link while its tooltip is closing.
+- 0469c9b: Unify general ChatKit, shared-control, Workbench and A2UI icons on Hugeicons Free Stroke Rounded with inherited color and a default 1.5 stroke. Preserve SVG refs and props, icon state feedback, protocol names and caller overrides. Keep colored file illustrations, terminal execution artwork, brands, custom icons and specialized geometry unchanged.
+- Updated dependencies [b063d93]
+- Updated dependencies [0469c9b]
+  - @xpert-ai/chatkit-types@0.31.0
+  - @xpert-ai/chatkit-primitives@0.31.0
+  - @xpert-ai/a2ui-react@0.18.2
+  - @xpert-ai/chatkit-web-shared@0.31.0
+
 ## 0.30.4
 
 ### Patch Changes

@@ -1,5 +1,19 @@
 # @xpert-ai/chatkit-primitives
 
+## 0.31.0
+
+### Minor Changes
+
+- b063d93: Support versioned ordinary clarification questions with suggested options and multiline free answers. Render question bodies as Markdown, submit suggested options directly on activation, keep free answers explicitly submitted, and preserve Plan Mode and structured forms.
+
+  Use shared input groups, buttons and keycap badges with theme-driven density and radius in ordinary question cards.
+
+  Balance spacious density padding and gaps with text line height, and increase the shared pill preset radius for controls and panels.
+
+### Patch Changes
+
+- 0469c9b: Unify general ChatKit, shared-control, Workbench and A2UI icons on Hugeicons Free Stroke Rounded with inherited color and a default 1.5 stroke. Preserve SVG refs and props, icon state feedback, protocol names and caller overrides. Keep colored file illustrations, terminal execution artwork, brands, custom icons and specialized geometry unchanged.
+
 ## 0.30.2
 
 ### Patch Changes
