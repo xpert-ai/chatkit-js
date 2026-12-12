@@ -1,10 +1,15 @@
 import * as React from 'react';
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   WorkbenchContext,
   disabledWorkbenchContext,
 } from '../../../workbench/context';
+import {
+  WorkbenchChatProvider,
+  useWorkbenchChat,
+  type FloatingChatMode,
+} from '../../../workbench/floating-chat/context';
 import {
   collectLiveTaskSummary,
   mergeTaskSummary,
@@ -111,4 +116,291 @@ it('keeps side-chat summary history isolated from the main conversation', () => 
   expect(historyRequest).toHaveBeenLastCalledWith(
     expect.objectContaining({ conversationId: null }),
   );
+});
+
+function domRect({
+  left = 0,
+  width,
+  height = 0,
+}: {
+  left?: number;
+  width: number;
+  height?: number;
+}): DOMRect {
+  return {
+    x: left,
+    y: 0,
+    left,
+    top: 0,
+    width,
+    height,
+    right: left + width,
+    bottom: height,
+    toJSON: () => ({}),
+  };
+}
+
+function createAnchors(
+  viewportRect: () => DOMRect,
+  chatColumnRect: () => DOMRect,
+) {
+  const viewport = document.createElement('div');
+  const chatColumn = document.createElement('div');
+  vi.spyOn(viewport, 'getBoundingClientRect').mockImplementation(viewportRect);
+  vi.spyOn(chatColumn, 'getBoundingClientRect').mockImplementation(
+    chatColumnRect,
+  );
+  return {
+    viewportRef: { current: viewport },
+    chatColumnRef: { current: chatColumn },
+  };
+}
+
+function ModeSetter({ mode }: { mode: FloatingChatMode }) {
+  const chat = useWorkbenchChat();
+  React.useLayoutEffect(() => {
+    chat?.setMode(mode);
+  }, [chat, mode]);
+  return null;
+}
+
+describe('Task summary docking guards and floating presentation', () => {
+  it('does not dock or auto-open when chatColumnRef is hidden (zero width/right)', () => {
+    const anchors = createAnchors(
+      () => domRect({ width: 1600, height: 900 }),
+      () => domRect({ width: 0, height: 0 }),
+    );
+    const input: Options = {
+      ...options(),
+      ...anchors,
+      options: { taskSummary: { enabled: true } } as Options['options'],
+    };
+
+    const { result } = renderHook(() => useChatTaskSummary(input));
+
+    expect(result.current.dockedHeaderHeight).toBeNull();
+    expect(result.current.taskSummaryDocked).toBe(false);
+    expect(result.current.taskSummaryOpen).toBe(false);
+  });
+
+  it('does not dock when viewportRef is hidden (zero width)', () => {
+    const anchors = createAnchors(
+      () => domRect({ width: 0, height: 0 }),
+      () => domRect({ width: 800, height: 60 }),
+    );
+    const input: Options = {
+      ...options(),
+      ...anchors,
+      options: { taskSummary: { enabled: true } } as Options['options'],
+    };
+
+    const { result } = renderHook(() => useChatTaskSummary(input));
+
+    expect(result.current.dockedHeaderHeight).toBeNull();
+    expect(result.current.taskSummaryDocked).toBe(false);
+    expect(result.current.taskSummaryOpen).toBe(false);
+  });
+
+  it('disables availability and docking in floating compact and expanded modes even when both anchors have wide right gutter', () => {
+    const anchors = createAnchors(
+      () => domRect({ width: 1600, height: 900 }),
+      () => domRect({ width: 1200, height: 60 }),
+    );
+    const input: Options = {
+      ...options(),
+      ...anchors,
+      options: { taskSummary: { enabled: true } } as Options['options'],
+    };
+
+    const compact = renderHook(() => useChatTaskSummary(input), {
+      wrapper: ({ children }) => (
+        <WorkbenchChatProvider scope="conversation" floating>
+          {children}
+        </WorkbenchChatProvider>
+      ),
+    });
+
+    expect(compact.result.current.taskSummaryAvailable).toBe(false);
+    expect(compact.result.current.dockedHeaderHeight).toBeNull();
+    expect(compact.result.current.taskSummaryDocked).toBe(false);
+    expect(compact.result.current.taskSummaryOpen).toBe(false);
+
+    const expanded = renderHook(() => useChatTaskSummary(input), {
+      wrapper: ({ children }) => (
+        <WorkbenchChatProvider scope="conversation" floating>
+          <ModeSetter mode="expanded" />
+          {children}
+        </WorkbenchChatProvider>
+      ),
+    });
+
+    expect(expanded.result.current.taskSummaryAvailable).toBe(false);
+    expect(expanded.result.current.dockedHeaderHeight).toBeNull();
+    expect(expanded.result.current.taskSummaryDocked).toBe(false);
+    expect(expanded.result.current.taskSummaryOpen).toBe(false);
+  });
+
+  it('disables docking when switching from wide normal view into floating expanded and restores docking when switching back', () => {
+    let viewportWidth = 1600;
+    let chatColumnWidth = 1200;
+    const anchors = createAnchors(
+      () => domRect({ width: viewportWidth, height: 900 }),
+      () => domRect({ width: chatColumnWidth, height: 60 }),
+    );
+    const input: Options = {
+      ...options(),
+      ...anchors,
+      options: { taskSummary: { enabled: true } } as Options['options'],
+    };
+
+    let floating = false;
+    let mode: FloatingChatMode = 'expanded';
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <WorkbenchChatProvider scope="conversation" floating={floating}>
+        <ModeSetter mode={mode} />
+        {children}
+      </WorkbenchChatProvider>
+    );
+
+    const { result, rerender } = renderHook(() => useChatTaskSummary(input), {
+      wrapper,
+    });
+
+    expect(result.current.taskSummaryAvailable).toBe(true);
+    expect(result.current.dockedHeaderHeight).toBe(60);
+    expect(result.current.taskSummaryDocked).toBe(true);
+    expect(result.current.taskSummaryOpen).toBe(true);
+
+    // Enter floating expanded presentation
+    floating = true;
+    mode = 'expanded';
+    rerender();
+    expect(result.current.taskSummaryAvailable).toBe(false);
+    expect(result.current.dockedHeaderHeight).toBeNull();
+    expect(result.current.taskSummaryDocked).toBe(false);
+    expect(result.current.taskSummaryOpen).toBe(false);
+
+    // Switch to floating compact presentation -> remains unavailable and closed
+    mode = 'compact';
+    rerender();
+    expect(result.current.taskSummaryAvailable).toBe(false);
+    expect(result.current.dockedHeaderHeight).toBeNull();
+    expect(result.current.taskSummaryDocked).toBe(false);
+    expect(result.current.taskSummaryOpen).toBe(false);
+
+    // Return to wide non-floating presentation -> restores availability, docking, and auto-open
+    floating = false;
+    rerender();
+    expect(result.current.taskSummaryAvailable).toBe(true);
+    expect(result.current.dockedHeaderHeight).toBe(60);
+    expect(result.current.taskSummaryDocked).toBe(true);
+    expect(result.current.taskSummaryOpen).toBe(true);
+
+    // Manually close in wide non-floating view, enter floating, and return -> stays closed
+    act(() => {
+      result.current.handleTaskSummaryOpenChange(false);
+    });
+    expect(result.current.taskSummaryOpen).toBe(false);
+
+    floating = true;
+    rerender();
+    expect(result.current.taskSummaryAvailable).toBe(false);
+    expect(result.current.taskSummaryDocked).toBe(false);
+    expect(result.current.taskSummaryOpen).toBe(false);
+
+    floating = false;
+    rerender();
+    expect(result.current.taskSummaryAvailable).toBe(true);
+    expect(result.current.dockedHeaderHeight).toBe(60);
+    expect(result.current.taskSummaryDocked).toBe(true);
+    expect(result.current.taskSummaryOpen).toBe(false);
+
+    // Narrow non-floating (< 22rem right gutter) stays available as popover but undocked
+    viewportWidth = 1500;
+    chatColumnWidth = 1200;
+    floating = true;
+    rerender();
+    floating = false;
+    rerender();
+    expect(result.current.taskSummaryAvailable).toBe(true);
+    expect(result.current.dockedHeaderHeight).toBeNull();
+    expect(result.current.taskSummaryDocked).toBe(false);
+    expect(result.current.taskSummaryOpen).toBe(false);
+  });
+
+  it('keeps side surface unaffected by floating workbench state', () => {
+    const anchors = createAnchors(
+      () => domRect({ width: 1600, height: 900 }),
+      () => domRect({ width: 1200, height: 60 }),
+    );
+    const input: Options = {
+      ...options(),
+      ...anchors,
+      surface: 'side',
+      options: { taskSummary: { enabled: true } } as Options['options'],
+    };
+
+    const { result } = renderHook(() => useChatTaskSummary(input), {
+      wrapper: ({ children }) => (
+        <WorkbenchChatProvider scope="conversation" floating>
+          <ModeSetter mode="expanded" />
+          {children}
+        </WorkbenchChatProvider>
+      ),
+    });
+
+    expect(result.current.taskSummaryAvailable).toBe(true);
+    expect(result.current.dockedHeaderHeight).toBe(60);
+    expect(result.current.taskSummaryDocked).toBe(true);
+    expect(result.current.taskSummaryOpen).toBe(true);
+  });
+
+  it('preserves characterPresentation outside floating mode and closes it in floating mode', () => {
+    const anchors = createAnchors(
+      () => domRect({ width: 1600, height: 900 }),
+      () => domRect({ width: 1200, height: 60 }),
+    );
+    const input: Options = {
+      ...options(),
+      ...anchors,
+      characterPresentation: true,
+      options: { taskSummary: { enabled: true } } as Options['options'],
+    };
+
+    let floating = false;
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <WorkbenchChatProvider scope="conversation" floating={floating}>
+        <ModeSetter mode="expanded" />
+        {children}
+      </WorkbenchChatProvider>
+    );
+
+    const { result, rerender } = renderHook(() => useChatTaskSummary(input), {
+      wrapper,
+    });
+
+    expect(result.current.taskSummaryAvailable).toBe(true);
+    expect(result.current.dockedHeaderHeight).toBeNull();
+    expect(result.current.taskSummaryDocked).toBe(true);
+    expect(result.current.taskSummaryOpen).toBe(false);
+
+    act(() => {
+      result.current.handleTaskSummaryOpenChange(true);
+    });
+    expect(result.current.taskSummaryOpen).toBe(true);
+
+    floating = true;
+    rerender();
+    expect(result.current.taskSummaryAvailable).toBe(false);
+    expect(result.current.dockedHeaderHeight).toBeNull();
+    expect(result.current.taskSummaryDocked).toBe(false);
+    expect(result.current.taskSummaryOpen).toBe(false);
+
+    floating = false;
+    rerender();
+    expect(result.current.taskSummaryAvailable).toBe(true);
+    expect(result.current.dockedHeaderHeight).toBeNull();
+    expect(result.current.taskSummaryDocked).toBe(true);
+    expect(result.current.taskSummaryOpen).toBe(false);
+  });
 });

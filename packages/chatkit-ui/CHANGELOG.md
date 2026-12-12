@@ -1,5 +1,19 @@
 # @xpert-ai/chatkit-ui
 
+## 0.30.4
+
+### Patch Changes
+
+- 8ee567c: Render images for non-compact tool call groups inline beneath the producing step so screenshots stay attached to their originating call, collapse together with the group, defer preview fetches until first expansion (remaining mounted across subsequent toggles), and retain group expansion when interacting with inline image previews.
+- cba8d1b: Read streaming `write_todos` snapshots from canonical `taskSummary.todos` contributions (with `_meta['xpertai/taskSummary']` and legacy `input.todos` fallback) so preview-truncated tool inputs still update the live todo list, and retain explicit empty `todos.items` arrays to clear earlier todo snapshots.
+
+## 0.30.3
+
+### Patch Changes
+
+- 17fa374: Keep Workbench client-command requests active while users complete host dialogs, so saving after the normal request deadline still returns a result. Continue cancelling pending commands when the view context changes or the view unmounts.
+- 8ca5745: Restore legacy conversation skill selections through the authorized catalog's explicit source and Workspace identity. Preserve exact IDs and empty selections; do not infer ambiguous or inaccessible skills.
+
 ## 0.30.2
 
 ### Patch Changes

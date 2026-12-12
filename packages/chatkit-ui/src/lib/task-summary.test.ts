@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   collectLiveTaskSummary,
   mergeTaskSummary,
+  normalizeTaskSummaryContribution,
   type TaskSummaryLiveData,
   type TaskSummarySnapshot,
 } from './task-summary';
@@ -262,8 +263,7 @@ describe('task summary aggregation', () => {
                   file_path: 'reports/AI_Industry_Trends_Report_2026.md',
                 },
                 output: JSON.stringify({
-                  path:
-                    '/workspace/reports/AI_Industry_Trends_Report_2026.md',
+                  path: '/workspace/reports/AI_Industry_Trends_Report_2026.md',
                   filesUpdate: null,
                 }),
               },
@@ -274,14 +274,19 @@ describe('task summary aggregation', () => {
     });
 
     expect(live.outputs).toEqual([]);
-    expect(live.fileChanges).toEqual([expect.objectContaining({ workspacePath: 'reports/AI_Industry_Trends_Report_2026.md', coverage: 'legacy', operation: 'unknown' })]);
+    expect(live.fileChanges).toEqual([
+      expect.objectContaining({
+        workspacePath: 'reports/AI_Industry_Trends_Report_2026.md',
+        coverage: 'legacy',
+        operation: 'unknown',
+      }),
+    ]);
     expect(live.sources).toEqual([
       {
         id: 'web:https://hai.stanford.edu/ai-index/2026-ai-index-report',
         kind: 'web_page',
         title: 'Stanford AI Index 2026',
-        description:
-          'https://hai.stanford.edu/ai-index/2026-ai-index-report',
+        description: 'https://hai.stanford.edu/ai-index/2026-ai-index-report',
         resource: {
           type: 'url',
           url: 'https://hai.stanford.edu/ai-index/2026-ai-index-report',
@@ -507,6 +512,86 @@ describe('task summary aggregation', () => {
       expect.objectContaining({ id: 'child-execution' }),
     ]);
     expect(merged.totals.agents).toBe(1);
+  });
+
+  it('retains explicit empty taskSummary.todos clears while dropping all-invalid non-empty arrays', () => {
+    expect(
+      normalizeTaskSummaryContribution({
+        version: 1,
+        todos: {
+          componentId: 'call-clear',
+          items: [],
+          updatedAt: '2026-12-10T01:16:00.000Z',
+        },
+      })?.todos,
+    ).toEqual({
+      componentId: 'call-clear',
+      title: undefined,
+      items: [],
+      messageId: undefined,
+      updatedAt: '2026-12-10T01:16:00.000Z',
+    });
+
+    expect(
+      normalizeTaskSummaryContribution({
+        version: 1,
+        todos: {
+          componentId: 'call-invalid',
+          items: [{ id: 'todo-1', content: 'Bad', status: 'doing' }],
+        },
+      })?.todos,
+    ).toBeUndefined();
+
+    const live = collectLiveTaskSummary({
+      messages: [
+        {
+          id: 'message-1',
+          content: [
+            {
+              type: 'component',
+              id: 'call-1',
+              data: {
+                taskSummary: {
+                  version: 1,
+                  todos: {
+                    componentId: 'call-1',
+                    items: [
+                      {
+                        id: 'todo-1',
+                        content: 'Initial step',
+                        status: 'in_progress',
+                      },
+                    ],
+                    updatedAt: '2026-12-10T01:15:00.000Z',
+                  },
+                },
+              },
+            },
+            {
+              type: 'component',
+              id: 'call-2',
+              data: {
+                taskSummary: {
+                  version: 1,
+                  todos: {
+                    componentId: 'call-2',
+                    items: [],
+                    updatedAt: '2026-12-10T01:16:00.000Z',
+                  },
+                },
+              },
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(live.todos).toEqual(
+      expect.objectContaining({
+        componentId: 'call-2',
+        items: [],
+      }),
+    );
   });
 });
 
