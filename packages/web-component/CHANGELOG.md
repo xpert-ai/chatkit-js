@@ -1,5 +1,17 @@
 # @xpert-ai/chatkit-web-component
 
+## 0.31.0
+
+### Patch Changes
+
+- 430ee1d: Preserve Chinese IME composition when entering the first character in an empty composer by cancelling stale focus requests and leaving native input selections untouched. Respect native composition events and IME confirmation keys to prevent premature submission.
+
+  Focus the composer directly through the frame bridge without first focusing the iframe, which interrupts active IME composition when the host's initialization focus command arrives after typing has begun.
+
+- Updated dependencies [b063d93]
+  - @xpert-ai/chatkit-types@0.31.0
+  - @xpert-ai/chatkit-web-shared@0.31.0
+
 ## 0.30.0
 
 ### Patch Changes
