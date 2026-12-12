@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { useWorkbenchConversationMenu } from './useWorkbenchConversationMenu';
 import type { ConversationMenuProps } from '../../components/conversation/ConversationMenu';
+import type { CompletedTurn } from './useCompletedTurn';
 
 export type FloatingChatMode = 'minimized' | 'compact' | 'expanded';
 export type WorkbenchChatMetadata = {
@@ -8,6 +9,7 @@ export type WorkbenchChatMetadata = {
   running: boolean;
   error?: boolean;
   attentionKey?: string;
+  completion?: CompletedTurn | null;
   conversationMenu?: Pick<ConversationMenuProps, 'context' | 'target'>;
 };
 
@@ -17,6 +19,8 @@ type ChatPresentation = {
   mode: FloatingChatMode;
   setMode: (mode: FloatingChatMode) => void;
   metadata: WorkbenchChatMetadata | null;
+  completion: CompletedTurn | null;
+  dismissCompletion: () => void;
   publish: (scope: string, metadata: WorkbenchChatMetadata) => void;
   /** Compact coordinates are measured from the left and bottom edges. */
   position: React.RefObject<{ x: number; y: number } | null>;
@@ -50,6 +54,24 @@ export function WorkbenchChatProvider({
     metadata: WorkbenchChatMetadata;
   } | null>(null);
   const metadata = published?.scope === scope ? published.metadata : null;
+  const [dismissedCompletion, setDismissedCompletion] =
+    React.useState<string>();
+  const completed = metadata?.completion;
+  const completion =
+    completed &&
+    completed.id !== dismissedCompletion &&
+    !metadata?.running &&
+    !metadata?.error &&
+    !metadata?.attentionKey
+      ? completed
+      : null;
+  const dismissCompletion = React.useCallback(
+    () => setDismissedCompletion(completed?.id),
+    [completed?.id],
+  );
+  React.useEffect(() => {
+    if (!floating || mode === 'expanded') dismissCompletion();
+  }, [floating, mode, dismissCompletion]);
   const publish = React.useCallback(
     (scope: string, metadata: WorkbenchChatMetadata) => {
       setPublished((previous) =>
@@ -58,6 +80,9 @@ export function WorkbenchChatProvider({
         previous.metadata.running === metadata.running &&
         previous.metadata.error === metadata.error &&
         previous.metadata.attentionKey === metadata.attentionKey &&
+        previous.metadata.completion?.id === metadata.completion?.id &&
+        previous.metadata.completion?.summary ===
+          metadata.completion?.summary &&
         previous.metadata.conversationMenu === metadata.conversationMenu
           ? previous
           : { scope, metadata },
@@ -85,6 +110,8 @@ export function WorkbenchChatProvider({
       mode,
       setMode,
       metadata,
+      completion,
+      dismissCompletion,
       publish,
       position,
       expandedPosition,
@@ -92,7 +119,7 @@ export function WorkbenchChatProvider({
       expandedWidth,
       launcherPosition,
     }),
-    [scope, floating, mode, metadata, publish],
+    [scope, floating, mode, metadata, publish, completion, dismissCompletion],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
@@ -101,7 +128,7 @@ export function usePublishWorkbenchChat(metadata?: WorkbenchChatMetadata) {
   const context = useWorkbenchChat();
   const publish = context?.publish;
   const scope = context?.scope;
-  const { title, running, error, attentionKey } = metadata ?? {};
+  const { title, running, error, attentionKey, completion } = metadata ?? {};
   const conversationMenu = useWorkbenchConversationMenu(
     metadata?.conversationMenu,
   );
@@ -112,9 +139,19 @@ export function usePublishWorkbenchChat(metadata?: WorkbenchChatMetadata) {
         running,
         error,
         attentionKey,
+        completion,
         conversationMenu,
       });
-  }, [scope, publish, title, running, error, attentionKey, conversationMenu]);
+  }, [
+    scope,
+    publish,
+    title,
+    running,
+    error,
+    attentionKey,
+    completion,
+    conversationMenu,
+  ]);
 }
 
 /** Hidden transcripts must not update scroll-follow/read state while output continues. */

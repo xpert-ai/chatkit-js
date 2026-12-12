@@ -24,6 +24,8 @@ export function ChatTranscript({
   return (
     <div
       hidden={hidden}
+      aria-hidden={hidden || undefined}
+      inert={hidden || undefined}
       data-slot="chatkit-chat-content"
       className={cn(
         'mx-auto w-full p-4',

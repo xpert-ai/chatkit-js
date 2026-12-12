@@ -72,6 +72,12 @@ import {
 } from './header/AssistantPresence';
 import type { ChatViewModel } from './ChatViewModel';
 import { useWorkbench } from '../../workbench/context';
+import { useWorkbenchChat } from '../../workbench/floating-chat/context';
+import { useCompletedTurn } from '../../workbench/floating-chat/useCompletedTurn';
+import {
+  getRunStartedAt,
+  useRunningPlaceholder,
+} from './session/useRunningPlaceholder';
 export function useAssistantConversation({
   className,
   options,
@@ -401,10 +407,27 @@ export function useAssistantConversation({
     onSelectResourceCommand: selectResourceCommand,
   });
 
-  const inputPlaceholder =
-    draft.selectedTool?.placeholderOverride ??
-    session.composer?.placeholder ??
-    assistant.resolvedPlaceholder;
+  const floatingChat = useWorkbenchChat();
+  const composerRunId = session.stream.isLoading
+    ? session.stream.activeRunId
+    : (runControl.controlView?.runId ??
+      runControl.currentRunControl?.executionId ??
+      session.stream.activeRunId);
+  const inputPlaceholder = useRunningPlaceholder({
+    scope: session.stream.threadId,
+    runId: composerRunId,
+    startedAt: getRunStartedAt(session.stream.messages, composerRunId),
+    running:
+      runControl.isRunActive &&
+      !runControl.isRunPaused &&
+      !session.stream.isThreadInterrupted &&
+      !hasPendingInteractiveRequest,
+    enabled: surface === 'main' && Boolean(floatingChat?.floating),
+    placeholder:
+      draft.selectedTool?.placeholderOverride ??
+      session.composer?.placeholder ??
+      assistant.resolvedPlaceholder,
+  });
 
   const isInitialComposer =
     !session.stream.threadId &&
@@ -566,12 +589,31 @@ export function useAssistantConversation({
         : undefined,
   };
   const compactComposer = !viewport.isAtBottom && messages.length > 0;
+  const completion = useCompletedTurn({
+    threadId: session.stream.threadId,
+    runId: composerRunId,
+    running: runControl.isRunActive,
+    blocked:
+      Boolean(threadErrorMessage) ||
+      connectionUnavailable ||
+      session.isHistoryLoading ||
+      hasPendingInteractiveRequest ||
+      !!session.stream.isThreadInterrupted ||
+      runControl.isPauseActive ||
+      runControl.isStoppingRun,
+    controlState:
+      runControl.controlView?.runId === composerRunId
+        ? runControl.controlView?.state
+        : undefined,
+    messages: session.stream.messages,
+  });
   return {
     workbench:
       surface === 'main'
         ? {
             title: conversationTitle,
-            running: currentThreadIsRunning,
+            running: runControl.isRunActive,
+            completion,
             error: Boolean(threadErrorMessage),
             attentionKey:
               [

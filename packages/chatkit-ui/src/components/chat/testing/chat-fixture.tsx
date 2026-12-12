@@ -78,6 +78,8 @@ const mocks = vi.hoisted(() => {
         content: unknown;
         createdAt?: string;
         updatedAt?: string;
+        status?: string;
+        executionId?: string;
       }>,
       historyMessagePagination: {
         conversationId: null as string | null,

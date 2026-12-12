@@ -13,6 +13,9 @@
 [data-window-drag-scope][hidden] {
   display: none !important;
 }
+.chatkit-floating-chat-layer [data-floating-chat-exit][hidden] {
+  pointer-events: none;
+}
 .chatkit-floating-chat-surface {
   position: absolute;
   bottom: var(--floating-chat-inset);
@@ -20,14 +23,98 @@
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
-  overflow: hidden;
   pointer-events: auto;
   width: min(640px, calc(100% - 2 * var(--floating-chat-inset)));
   max-height: calc(100% - 2 * var(--floating-chat-inset));
+  outline: none;
+}
+.chatkit-floating-chat-frame {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  transition: border-radius 220ms ease;
+}
+[data-floating-chat-mode='compact'] .chatkit-floating-chat-frame {
+  border-radius: calc(var(--chat-panel-radius) * var(--chat-density-scale, 1));
+}
+.chatkit-floating-chat-header-reveal {
+  display: grid;
+  grid-template-rows: 1fr;
+  flex-shrink: 0;
+  opacity: 1;
+  transition:
+    grid-template-rows 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 160ms ease,
+    visibility 200ms;
+}
+[data-floating-chat-mode='compact'] .chatkit-floating-chat-header-reveal {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+[data-floating-chat-mode='compact']
+  .chatkit-floating-chat-surface:is(
+    :hover,
+    :focus-within,
+    [data-floating-chat-overlay],
+    :has([data-state='open'])
+  )
+  .chatkit-floating-chat-frame {
+  border-radius: var(--chat-panel-radius);
+}
+[data-floating-chat-mode='compact']
+  .chatkit-floating-chat-surface:is(
+    :hover,
+    :focus-within,
+    [data-floating-chat-overlay],
+    :has([data-state='open'])
+  )
+  .chatkit-floating-chat-header-reveal {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 [data-floating-chat-mode='expanded'] .chatkit-floating-chat-surface {
   width: min(800px, calc(100% - 2 * var(--floating-chat-inset)));
   height: 80%;
+}
+[data-chat-presentation] [data-slot='chatkit-chat-content'] {
+  opacity: 1;
+  transition:
+    opacity 160ms ease-out,
+    display 160ms allow-discrete;
+}
+[data-chat-presentation] [data-slot='chatkit-chat-content'][hidden] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+@starting-style {
+  [data-chat-presentation='expanded'] [data-slot='chatkit-chat-content'] {
+    opacity: 0;
+  }
+}
+.chatkit-floating-chat-host > [data-chat-presentation='expanded'] {
+  flex: 1;
+}
+[data-floating-chat-animating]
+  :is([data-chat-presentation='compact'], [data-chat-presentation='minimized']),
+[data-floating-chat-animating]
+  :is([data-chat-presentation='compact'], [data-chat-presentation='minimized'])
+  [data-chatkit-root] {
+  height: 100%;
+  overflow: hidden;
+}
+[data-floating-chat-animating]
+  :is([data-chat-presentation='compact'], [data-chat-presentation='minimized'])
+  [data-slot='chatkit-chat-composer'] {
+  margin-top: auto;
 }
 .chatkit-floating-chat-header {
   cursor: ns-resize;
@@ -96,10 +183,13 @@
   outline: 1px solid var(--ring);
   outline-offset: -1px;
 }
-.chatkit-floating-chat-header svg,
-.chatkit-floating-chat-launcher svg {
+.chatkit-floating-chat-header svg {
   width: calc(1rem * var(--chat-density-scale, 1));
   height: calc(1rem * var(--chat-density-scale, 1));
+}
+.chatkit-floating-chat-launcher svg {
+  width: 50%;
+  height: 50%;
 }
 .chatkit-floating-chat-header button:hover,
 .chatkit-floating-chat-launcher:hover {
@@ -130,9 +220,17 @@
   box-shadow: none;
 }
 [data-chat-presentation] [data-slot='chatkit-chat-composer'] {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  flex-shrink: 0;
   max-width: none !important;
   margin-block: 0;
-  padding: calc(0.5rem * var(--chat-density-scale, 1));
+  background: var(--background);
+  padding: 0;
+}
+[data-chat-presentation='expanded'] [data-slot='chatkit-chat-composer'] {
+  border-top: 1px solid var(--border);
 }
 [data-chat-presentation] [data-slot='chatkit-chat-content'] {
   max-width: none !important;
@@ -148,41 +246,116 @@
 [data-chat-presentation='compact'] [data-slot='composer-context-surface'] {
   display: none;
 }
-[data-chat-presentation='compact'] [data-slot='chatkit-chat-composer'],
-[data-chat-presentation='compact'] [data-slot='composer-input-shell'] {
+[data-chat-presentation] [data-slot='composer-input-shell'] {
   padding: 0;
+  min-height: 0 !important;
 }
-[data-chat-presentation='compact'] [data-slot='composer-editor-surface'] {
-  min-height: calc(4rem * var(--chat-density-scale, 1));
-  padding: calc(0.75rem * var(--chat-density-scale, 1));
-  gap: calc(0.5rem * var(--chat-density-scale, 1));
+[data-chat-presentation]
+  [data-slot='composer-input-shell']
+  [data-slot='composer-editor-surface'] {
+  min-height: calc(
+    var(--composer-action-size, 2.5rem) + var(--floating-chat-inset)
+  );
+  padding: calc(0.5 * var(--floating-chat-inset))
+    var(--composer-action-inset, 0.75rem);
+  row-gap: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
 }
-[data-chat-presentation='compact'] [data-slot='composer-action-bar'] {
-  position: static;
-  min-height: var(--composer-action-size, 2.5rem);
+[data-chat-presentation]
+  [data-slot='composer-input-shell']
+  [data-slot='composer-before-editor'] {
+  grid-row: 1;
+  grid-column: 1 / -1;
 }
-[data-chat-presentation='compact'] [data-slot='composer-body'],
-[data-chat-presentation='compact']
-  [data-slot='composer-body']
-  > [role='textbox'] {
-  min-height: calc(1.5rem * var(--chat-density-scale, 1));
+[data-chat-presentation]
+  [data-slot='composer-input-shell']
+  :is(
+    [data-slot='composer-leading-actions'],
+    [data-slot='composer-body'],
+    [data-slot='composer-send-actions']
+  ) {
+  grid-row: 2;
 }
-
-[data-chat-presentation='compact'] [data-slot='composer-body'] {
+[data-chat-presentation='expanded']
+  [data-slot='composer-input-shell']
+  [data-slot='composer-body'] {
   max-height: min(30vh, calc(12rem * var(--chat-density-scale, 1)));
   overflow-y: auto;
 }
-[data-chat-presentation='compact'] [data-slot='composer-input-shell'] {
-  /* The normal composer reserves its expanded footprint. Here the card grows
-     naturally with its draft, attachments and toolbar. */
-  min-height: 0 !important;
+[data-chat-presentation='expanded']
+  [data-slot='composer-input-shell']
+  [data-slot='composer-body']
+  > [role='textbox'] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 @container (max-width: 28rem) {
   [data-chat-presentation='compact'] [data-slot='composer-model-picker-label'] {
     display: none;
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chatkit-floating-chat-frame,
+  .chatkit-floating-chat-header-reveal {
+    transition: none;
+  }
+  [data-chat-presentation] [data-slot='chatkit-chat-content'] {
+    transition: none;
+  }
+}
+
+.chatkit-floating-chat-completion-motion {
+  position: absolute;
+  bottom: calc(100% + var(--density-gap));
+  width: 100%;
+}
+.chatkit-floating-chat-completion {
+  --completion-close-size: max(
+    1.5rem,
+    calc(1.75rem * var(--chat-density-scale, 1))
+  );
+  position: relative;
+  flex-shrink: 0;
+}
+.chatkit-floating-chat-completion-open {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: max(var(--density-padding), calc(var(--completion-close-size) / 2));
+  border: 0;
+  border-radius: inherit;
+  text-align: left;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.chatkit-floating-chat-completion-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: calc(1.25rem * var(--chat-density-scale, 1));
+  height: calc(1.25rem * var(--chat-density-scale, 1));
+  border-radius: 50%;
+  background: var(--success);
+  color: var(--success-foreground);
+}
+.chatkit-floating-chat-completion-close {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translate(-50%, -50%);
+  width: var(--completion-close-size);
+  height: var(--completion-close-size);
+}
+.chatkit-floating-chat-completion-icon svg {
+  width: 75%;
+  height: 75%;
+}
+
+[data-floating-chat-animating] .chatkit-floating-chat-header-reveal {
+  /* The outer morph owns height during mode changes; measure its final header. */
+  transition: none;
 }

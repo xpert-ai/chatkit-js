@@ -71,7 +71,9 @@ export function ChatComposerForm({
         </div>
       }
     >
-      {beforeEditor}
+      {beforeEditor && (
+        <div data-slot="composer-before-editor">{beforeEditor}</div>
+      )}
       <ChatComposerEditor {...editor} />
     </ChatComposerFormFrame>
   );

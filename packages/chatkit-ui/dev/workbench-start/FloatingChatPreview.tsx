@@ -15,6 +15,21 @@ import {
 import { useWorkbenchPanelHost } from '../../src/workbench/useWorkbenchPanelHost';
 import { ChatComposerForm } from '../../src/components/chat/composer/ChatComposerForm';
 import { ToolbarButton } from '../../src/components/ui/toolbar-button';
+import { useRunningPlaceholder } from '../../src/components/chat/session/useRunningPlaceholder';
+import { MarkdownContent } from '../../src/components/thread/markdown-text';
+import { Button } from '../../src/components/ui/button';
+import { useCompletedTurn } from '../../src/workbench/floating-chat/useCompletedTurn';
+import type { ChatKitAIMessage } from '../../src/providers/stream/types';
+
+type PreviewRun = {
+  id: string;
+  startedAt: number;
+  status: 'running' | 'completed' | 'stopped';
+};
+type PreviewRunProps = {
+  run: PreviewRun | null;
+  setRun: React.Dispatch<React.SetStateAction<PreviewRun | null>>;
+};
 
 /** Production surfaces, synthetic data: no requests leave this preview. */
 export function FloatingChatPreview({
@@ -24,9 +39,56 @@ export function FloatingChatPreview({
   onSideChat: () => void;
   onNotice: (notice: string) => void;
 }) {
+  const [run, setRun] = React.useState<PreviewRun | null>(() =>
+    new URLSearchParams(location.search).has('running')
+      ? {
+          id: 'preview-run',
+          startedAt: Date.now() - 1068000,
+          status: 'running',
+        }
+      : null,
+  );
+  React.useEffect(() => {
+    if (!new URLSearchParams(location.search).has('completion')) return;
+    const timer = setTimeout(
+      () => setRun((current) => current && { ...current, status: 'completed' }),
+      1200,
+    );
+    return () => clearTimeout(timer);
+  }, []);
   return (
     <WorkbenchChatProvider scope="floating-preview" floating>
-      <Surface onSideChat={onSideChat} onNotice={onNotice} />
+      <div className="absolute right-4 top-16 z-10 flex gap-[var(--density-gap)]">
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() =>
+            setRun({
+              id: crypto.randomUUID(),
+              startedAt: Date.now(),
+              status: 'running',
+            })
+          }
+        >
+          模拟开始新一轮
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={run?.status !== 'running'}
+          onClick={() =>
+            setRun((current) => current && { ...current, status: 'completed' })
+          }
+        >
+          模拟完成本轮
+        </Button>
+      </div>
+      <Surface
+        onSideChat={onSideChat}
+        onNotice={onNotice}
+        run={run}
+        setRun={setRun}
+      />
     </WorkbenchChatProvider>
   );
 }
@@ -34,10 +96,12 @@ export function FloatingChatPreview({
 function Surface({
   onSideChat,
   onNotice,
+  run,
+  setRun,
 }: {
   onSideChat: () => void;
   onNotice: (notice: string) => void;
-}) {
+} & PreviewRunProps) {
   const host = useWorkbenchPanelHost();
   const chat = useWorkbenchChat();
   return (
@@ -49,15 +113,54 @@ function Surface({
         onNewSideChat={onSideChat}
       />
       {host.container &&
-        createPortal(<Conversation onNotice={onNotice} />, host.container)}
+        createPortal(
+          <Conversation onNotice={onNotice} run={run} setRun={setRun} />,
+          host.container,
+        )}
     </>
   );
 }
 
-function Conversation({ onNotice }: { onNotice: (notice: string) => void }) {
+function Conversation({
+  onNotice,
+  run,
+  setRun,
+}: { onNotice: (notice: string) => void } & PreviewRunProps) {
   const chat = useWorkbenchChat();
   const [title, setTitle] = React.useState('规划 ChatKit 侧边聊天升级');
-  const [running, setRunning] = React.useState(false);
+  const running = run?.status === 'running';
+  const messages = React.useMemo<ChatKitAIMessage[]>(
+    () =>
+      run
+        ? [
+            {
+              id: `${run.id}-reply`,
+              type: 'ai',
+              executionId: run.id,
+              status: run.status === 'completed' ? 'success' : run.status,
+              content:
+                '已完成 **Workbench 对话框** 的交互调整，支持简约输入、悬停 Header 和聚焦展开消息列表。',
+            },
+          ]
+        : [],
+    [run],
+  );
+  const completion = useCompletedTurn({
+    threadId: 'preview-thread',
+    runId: run?.id ?? null,
+    running,
+    blocked: run?.status === 'stopped',
+    controlState: run?.status,
+    messages,
+  });
+  const placeholder = useRunningPlaceholder({
+    scope: 'preview-thread',
+    runId: run?.id ?? null,
+    startedAt: run?.startedAt ?? null,
+    running,
+    enabled: true,
+    placeholder: '和 AI 一起工作',
+  });
   const [attachment, setAttachment] = React.useState(false);
   const sidebar = React.useRef({ pinned: false, archived: false });
   const input = React.useRef<HTMLDivElement>(null);
@@ -95,6 +198,7 @@ function Conversation({ onNotice }: { onNotice: (notice: string) => void }) {
   usePublishWorkbenchChat({
     title,
     running,
+    completion,
     conversationMenu: {
       context: {
         client,
@@ -136,24 +240,55 @@ function Conversation({ onNotice }: { onNotice: (notice: string) => void }) {
       data-chat-presentation={chat?.mode}
       className="flex min-h-0 w-full flex-col"
     >
-      {chat?.mode === 'expanded' && (
-        <div className="min-h-0 flex-1 overflow-auto p-5 text-sm leading-7">
-          <p className="text-muted-foreground">示例会话</p>
-          <p>
-            标题菜单可重命名、置顶、归档、创建分支、复制导出和删除。使用右上角按钮折叠或最小化，草稿和附件仍会保留。
-          </p>
-        </div>
-      )}
+      <div
+        hidden={chat?.mode !== 'expanded'}
+        aria-hidden={chat?.mode !== 'expanded'}
+        inert={chat?.mode !== 'expanded'}
+        data-testid="floating-preview-messages"
+        data-slot="chatkit-chat-content"
+        className="min-h-0 flex-1 overflow-auto p-[var(--density-padding)] text-sm leading-7"
+      >
+        <p className="mb-[var(--density-gap)] text-muted-foreground">
+          示例会话 · 模拟消息
+        </p>
+        <MarkdownContent>{`请帮我整理项目初始化文档，说明本地启动和验收步骤。
+
+---
+
+已经梳理了项目结构，正在整理 **本地启动与验证流程**。
+
+文档会按下面的顺序组织：
+
+1. 检查当前分支和工作区状态，保留已有修改。
+2. 安装依赖并启动开发服务。
+3. 打开 Workbench，验证输入、消息和文件预览。
+
+示例启动命令：
+
+\`\`\`bash
+corepack pnpm install --frozen-lockfile
+corepack pnpm dev:ui
+\`\`\`
+
+接下来会补充常见问题与验收说明。`}</MarkdownContent>
+      </div>
       <div data-slot="chatkit-chat-composer">
         <ChatComposerForm
+          compact
           onSubmit={(event) => {
             event.preventDefault();
-            setRunning(true);
+            if (input.current) input.current.textContent = '';
+            if (!running)
+              setRun({
+                id: crypto.randomUUID(),
+                startedAt: Date.now(),
+                status: 'running',
+              });
             onNotice('模拟处理中 · 点击停止结束');
           }}
           editor={{
             inputRef: input,
-            placeholder: running ? '处理中，你可以继续补充…' : '和 AI 一起工作',
+            placeholder,
             focus: () => input.current?.focus(),
             'aria-label': '消息',
           }}
@@ -184,7 +319,8 @@ function Conversation({ onNotice }: { onNotice: (notice: string) => void }) {
           }
           send={{
             isLoading: running,
-            onStop: () => setRunning(false),
+            onStop: () =>
+              setRun((current) => current && { ...current, status: 'stopped' }),
             stopLabel: '停止',
             sendLabel: '发送',
           }}

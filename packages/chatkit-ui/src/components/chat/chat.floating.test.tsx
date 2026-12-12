@@ -6,6 +6,7 @@ import {
   act,
 } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
+import { initI18n } from '../../i18n';
 import {
   Chat,
   setupChatTest,
@@ -23,6 +24,9 @@ function Controls() {
   if (!chat) throw new Error('Missing workbench context');
   return (
     <>
+      <output data-testid="completion-summary">
+        {chat.completion?.summary}
+      </output>
       <button onClick={() => chat.setMode('expanded')}>Expand fixture</button>
       <button onClick={() => chat.setMode('compact')}>Compact fixture</button>
       <button onClick={() => chat.setMode('minimized')}>
@@ -54,6 +58,71 @@ function Tree({
 }
 describe('Chat floating presentation', () => {
   setupChatTest();
+  it('publishes the actual completed reply to the workbench after streaming finishes', async () => {
+    initI18n();
+    mocks.stream.activeRunId = 'run-1';
+    mocks.stream.isLoading = true;
+    mocks.stream.messages = [
+      {
+        id: 'answer',
+        type: 'ai',
+        executionId: 'run-1',
+        status: 'running',
+        content: 'Preparing reply',
+      },
+    ];
+    const result = render(<Tree />);
+    expect(screen.getByTestId('completion-summary')).toBeEmptyDOMElement();
+    mocks.stream.isLoading = false;
+    mocks.stream.messages = [
+      {
+        ...mocks.stream.messages[0],
+        status: 'success',
+        content: '**Finished** the document',
+      },
+    ];
+    result.rerender(<Tree />);
+    await waitFor(() =>
+      expect(screen.getByTestId('completion-summary')).toHaveTextContent(
+        'Finished the document',
+      ),
+    );
+    fireEvent.click(screen.getByText('Expand fixture'));
+    expect(screen.getByTestId('completion-summary')).toBeEmptyDOMElement();
+  });
+  it('shows run activity only in the fullscreen main composer and preserves its draft', async () => {
+    initI18n();
+    mocks.stream.isLoading = true;
+    mocks.stream.activeRunId = 'run-1';
+    const result = render(<Tree />);
+    const input = screen.getByRole('textbox');
+    expect(input).toHaveAttribute(
+      'data-placeholder',
+      'workbench.floatingChat.processingElapsed',
+    );
+    setComposerText(input, 'Keep this draft');
+    fireEvent.click(screen.getByText('Expand fixture'));
+    expect(screen.getByRole('textbox')).toBe(input);
+    expect(input).toHaveTextContent('Keep this draft');
+    result.rerender(<Tree floating={false} />);
+    expect(input).not.toHaveAttribute(
+      'data-placeholder',
+      'workbench.floatingChat.processingElapsed',
+    );
+    result.rerender(<Tree side />);
+    expect(input).not.toHaveAttribute(
+      'data-placeholder',
+      'workbench.floatingChat.processingElapsed',
+    );
+    mocks.stream.isLoading = false;
+    result.rerender(<Tree />);
+    expect(input).not.toHaveAttribute(
+      'data-placeholder',
+      'workbench.floatingChat.processingElapsed',
+    );
+    expect(input).toHaveTextContent('Keep this draft');
+    await act(async () => undefined);
+  });
   it('retains the actual composer and transcript through mode changes and normal presentation', async () => {
     mocks.stream.messages = [
       { id: 'user-1', type: 'human', content: 'Existing conversation message' },

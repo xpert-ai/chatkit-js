@@ -14,7 +14,16 @@ import type { XpertExtensionViewManifest } from '@xpert-ai/xpert-sdk';
 import { Client } from '@xpert-ai/xpert-sdk';
 import { ThemeProvider } from '../../providers/Theme';
 
-import { mocks, manifest, runtimeScope, renderFrame, renderFrameElement, dispatchFrameMessage, isObject, getContentWindow } from './RemoteViewFrame.test-fixture';
+import {
+  mocks,
+  manifest,
+  runtimeScope,
+  renderFrame,
+  renderFrameElement,
+  dispatchFrameMessage,
+  isObject,
+  getContentWindow,
+} from './RemoteViewFrame.test-fixture';
 import { RemoteViewFrame } from './RemoteViewFrame';
 import { REMOTE_COMPONENT_CHANNEL } from '../protocol';
 
@@ -38,8 +47,12 @@ describe('RemoteViewFrame', () => {
 
   it('consumes editor status locally and rejects stale or foreign save acknowledgements', async () => {
     const editors = new EditorLifecycle();
-    mocks.client.viewHosts.getManifest.mockResolvedValue({ ...manifest,
-      clientCommands: [{ key: 'workbench.content.status', label: { en_US: 'Status' } }] });
+    mocks.client.viewHosts.getManifest.mockResolvedValue({
+      ...manifest,
+      clientCommands: [
+        { key: 'workbench.content.status', label: { en_US: 'Status' } },
+      ],
+    });
     const onClientCommand = vi.fn();
     render(
       <ThemeProvider>
@@ -589,9 +602,9 @@ describe('RemoteViewFrame', () => {
       ],
       [
         'pill',
-        'max(0px, calc(calc(0.625rem + 4px) - 2px))',
-        'calc(0.625rem + 4px)',
-        'calc(0.625rem + 12px)',
+        'max(0px, calc(calc(0.625rem + 14px) - 2px))',
+        'calc(0.625rem + 14px)',
+        'calc(0.625rem + 22px)',
       ],
       [
         'soft',

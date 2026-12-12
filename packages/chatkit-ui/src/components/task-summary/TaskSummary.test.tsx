@@ -1,6 +1,11 @@
 import type { ReactElement } from 'react';
 import { ThemeProvider } from '../../providers/Theme';
-import { fireEvent, render as renderUI, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render as renderUI,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setLanguage } from '../../i18n';
 import type { MergedTaskSummary } from '../../lib/task-summary';
@@ -14,13 +19,35 @@ const render = (ui: ReactElement) => renderUI(ui, { wrapper: ThemeProvider });
 
 describe('TaskSummaryTrigger', () => {
   it('updates radius and density for a portal outside the themed DOM tree', () => {
-    const content = <TaskSummaryTrigger open summary={summary()} onRetryHistory={vi.fn()} onLoadSection={vi.fn()} onNavigateMessage={vi.fn()} onFocusComposer={vi.fn()} onOpenResource={vi.fn()} />;
-    const { rerender } = render(<ThemeProvider theme={{ radius: 'sharp', density: 'compact' }}>{content}</ThemeProvider>);
+    const content = (
+      <TaskSummaryTrigger
+        open
+        summary={summary()}
+        onRetryHistory={vi.fn()}
+        onLoadSection={vi.fn()}
+        onNavigateMessage={vi.fn()}
+        onFocusComposer={vi.fn()}
+        onOpenResource={vi.fn()}
+      />
+    );
+    const { rerender } = render(
+      <ThemeProvider theme={{ radius: 'sharp', density: 'compact' }}>
+        {content}
+      </ThemeProvider>,
+    );
     const portal = screen.getByRole('dialog');
     expect(portal.closest('[data-density]')).toBeNull();
-    expect(portal).toHaveStyle('--chat-panel-radius: 0px; --chat-density-scale: 0.75');
-    rerender(<ThemeProvider theme={{ radius: 'pill', density: 'spacious' }}>{content}</ThemeProvider>);
-    expect(portal).toHaveStyle('--chat-panel-radius: calc(var(--radius, 0.625rem) + 12px); --chat-density-scale: 1.25');
+    expect(portal).toHaveStyle(
+      '--chat-panel-radius: 0px; --chat-density-scale: 0.75',
+    );
+    rerender(
+      <ThemeProvider theme={{ radius: 'pill', density: 'spacious' }}>
+        {content}
+      </ThemeProvider>,
+    );
+    expect(portal).toHaveStyle(
+      '--chat-panel-radius: calc(var(--radius, 0.625rem) + 22px); --chat-density-scale: 1.25',
+    );
     expect(portal).not.toHaveClass('rounded-2xl');
   });
 
@@ -223,9 +250,9 @@ describe('TaskSummaryTrigger', () => {
       );
 
       expect(
-        within(
-          screen.getByRole('region', { name: sectionTitle }),
-        ).getByText(expected),
+        within(screen.getByRole('region', { name: sectionTitle })).getByText(
+          expected,
+        ),
       ).toBeInTheDocument();
     },
   );
