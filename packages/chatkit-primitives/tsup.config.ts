@@ -1,6 +1,7 @@
 import { defineConfig } from 'tsup';
 export default defineConfig({
   entry: {
+    icons: 'src/components/ui/icons.tsx',
     utils: 'src/lib/utils.ts',
     fieldset: 'src/components/ui/fieldset.tsx',
     'radio-group': 'src/components/ui/radio-group.tsx',
@@ -31,6 +32,7 @@ export default defineConfig({
     select: 'src/components/ui/select.tsx',
     textarea: 'src/components/ui/textarea.tsx',
     input: 'src/components/ui/input.tsx',
+    'input-group': 'src/components/ui/input-group.tsx',
   },
   format: ['esm', 'cjs'],
   dts: true,

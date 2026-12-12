@@ -1,7 +1,11 @@
 import * as React from 'react';
 import { Blob as NodeBlob } from 'node:buffer';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ChatTaskSummaryOutput } from '@xpert-ai/chatkit-types';
+import type {
+  ChatTaskSummaryOutput,
+  TMessageContentComponent,
+  TMessageComponentStep,
+} from '@xpert-ai/chatkit-types';
 import { TaskSummaryPanel } from '../../components/task-summary/TaskSummary';
 import { useOpenTaskSummaryResource } from '../../hooks/useOpenTaskSummaryResource';
 import {
@@ -9,6 +13,7 @@ import {
   mergeTaskSummary,
 } from '../../lib/task-summary';
 import { ParentMessengerContext } from '../../providers/ParentMessenger';
+import { ToolComponentGroup } from '../../components/thread/messages/tool-component-group';
 import { fixture, setupWorkbenchTests } from '../WorkbenchShell.test-fixture';
 
 const {
@@ -74,7 +79,12 @@ function Summary({
     />
   );
 }
-function ui(item = output, enabled = true, conversationId = 'conversation-1') {
+function ui(
+  item = output,
+  enabled = true,
+  conversationId = 'conversation-1',
+  children?: React.ReactNode,
+) {
   return (
     <ParentMessengerContext.Provider value={messenger}>
       <WorkbenchShell
@@ -85,7 +95,7 @@ function ui(item = output, enabled = true, conversationId = 'conversation-1') {
         locale="en-US"
         onRequestContextChange={vi.fn()}
       >
-        <Summary item={item} conversationId={conversationId} />
+        {children ?? <Summary item={item} conversationId={conversationId} />}
       </WorkbenchShell>
     </ParentMessengerContext.Provider>
   );
@@ -139,6 +149,54 @@ describe('Task summary output navigation', () => {
       { kind: 'conversation', conversationId: 'conversation-1' },
       'documents/notes.md',
       { signal: expect.any(AbortSignal) },
+    );
+    expect(sendEvent).not.toHaveBeenCalled();
+  });
+  it('opens a tool filename link in the native file Workbench without expanding tool details', async () => {
+    mocks.stream.client.workbench.readFile.mockReset().mockResolvedValue({
+      filePath: 'documents/notes.md',
+      capabilities: { canRead: true, canWrite: true },
+    });
+    mocks.stream.client.workbench.downloadFile
+      .mockReset()
+      .mockResolvedValue(
+        new Blob(['# Tool file content'], { type: 'text/markdown' }),
+      );
+    setObservedWidth(1200);
+    const toolCall: TMessageContentComponent<Partial<TMessageComponentStep>> = {
+      id: 'write-notes',
+      type: 'component',
+      data: {
+        category: 'Tool',
+        title: 'Create file',
+        status: 'success',
+        presentation: {
+          version: 1,
+          activity: { kind: 'file', action: 'write' },
+          target: 'documents/notes.md',
+        },
+      },
+    };
+    render(
+      ui(
+        output,
+        true,
+        'conversation-1',
+        <ToolComponentGroup items={[toolCall]} hasFollowingItem={false} />,
+      ),
+    );
+    fireEvent.click(await screen.findByRole('link', { name: 'notes.md' }));
+    expect(
+      await screen.findByRole('textbox', { name: 'Markdown document' }),
+    ).toHaveTextContent('Tool file content');
+    expect(mocks.stream.client.workbench.downloadFile).toHaveBeenCalledWith(
+      { kind: 'conversation', conversationId: 'conversation-1' },
+      'documents/notes.md',
+      { signal: expect.any(AbortSignal) },
+    );
+    expect(screen.getByRole('button', { name: /Create file/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
     );
     expect(sendEvent).not.toHaveBeenCalled();
   });

@@ -14,69 +14,120 @@
  limitations under the License.
  */
 
-import React, { useMemo } from "react";
-import { Types } from "@a2ui/lit/0.8";
-import * as LucideIcons from "lucide-react";
-import { useDataBinding } from "../../hooks/useDataBinding.js";
-import { useTheme } from "../../context/ThemeContext.js";
-import { cn, classMapToString } from "../../lib/utils.js";
-import type { A2UIComponentProps } from "../../types/index.js";
+import React, { useMemo } from 'react';
+import { Types } from '@a2ui/lit/0.8';
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  Bell,
+  BellOff,
+  Calendar,
+  CalendarDays,
+  Camera,
+  Check,
+  CreditCard,
+  Download,
+  Eye,
+  EyeOff,
+  Folder,
+  Heart,
+  HeartOff,
+  HelpCircle,
+  Home,
+  Image,
+  Info,
+  Lock,
+  Mail,
+  MapPin,
+  Menu,
+  MoreHorizontal,
+  MoreVertical,
+  Paperclip,
+  Pencil,
+  Phone,
+  Plus,
+  Printer,
+  RefreshCw,
+  Search,
+  Send,
+  Settings,
+  Share2,
+  ShoppingCart,
+  Star,
+  StarHalf,
+  StarOff,
+  ThumbsDown,
+  ThumbsUp,
+  Trash2,
+  Unlock,
+  Upload,
+  User,
+  UserCircle,
+  X,
+  type RoundedIcon,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
+import { useDataBinding } from '../../hooks/useDataBinding.js';
+import { useTheme } from '../../context/ThemeContext.js';
+import { cn, classMapToString } from '../../lib/utils.js';
+import type { A2UIComponentProps } from '../../types/index.js';
 
-const iconMap: Record<string, keyof typeof LucideIcons> = {
-  accountCircle: "UserCircle",
-  add: "Plus",
-  arrowBack: "ArrowLeft",
-  arrowForward: "ArrowRight",
-  attachFile: "Paperclip",
-  calendarToday: "Calendar",
-  call: "Phone",
-  camera: "Camera",
-  check: "Check",
-  close: "X",
-  delete: "Trash2",
-  download: "Download",
-  edit: "Pencil",
-  event: "CalendarDays",
-  error: "AlertCircle",
-  favorite: "Heart",
-  favoriteOff: "HeartOff",
-  folder: "Folder",
-  help: "HelpCircle",
-  home: "Home",
-  info: "Info",
-  locationOn: "MapPin",
-  lock: "Lock",
-  lockOpen: "Unlock",
-  mail: "Mail",
-  menu: "Menu",
-  moreVert: "MoreVertical",
-  moreHoriz: "MoreHorizontal",
-  notificationsOff: "BellOff",
-  notifications: "Bell",
-  payment: "CreditCard",
-  person: "User",
-  phone: "Phone",
-  photo: "Image",
-  print: "Printer",
-  refresh: "RefreshCw",
-  search: "Search",
-  send: "Send",
-  settings: "Settings",
-  share: "Share2",
-  shoppingCart: "ShoppingCart",
-  star: "Star",
-  starHalf: "StarHalf",
-  starOff: "StarOff",
-  thumbUp: "ThumbsUp",
-  thumbDown: "ThumbsDown",
-  upload: "Upload",
-  visibility: "Eye",
-  visibilityOff: "EyeOff",
-  warning: "AlertTriangle",
-};
+const iconMap = new Map<string, RoundedIcon>([
+  ['accountCircle', UserCircle],
+  ['add', Plus],
+  ['arrowBack', ArrowLeft],
+  ['arrowForward', ArrowRight],
+  ['attachFile', Paperclip],
+  ['calendarToday', Calendar],
+  ['call', Phone],
+  ['camera', Camera],
+  ['check', Check],
+  ['close', X],
+  ['delete', Trash2],
+  ['download', Download],
+  ['edit', Pencil],
+  ['event', CalendarDays],
+  ['error', AlertCircle],
+  ['favorite', Heart],
+  ['favoriteOff', HeartOff],
+  ['folder', Folder],
+  ['help', HelpCircle],
+  ['home', Home],
+  ['info', Info],
+  ['locationOn', MapPin],
+  ['lock', Lock],
+  ['lockOpen', Unlock],
+  ['mail', Mail],
+  ['menu', Menu],
+  ['moreVert', MoreVertical],
+  ['moreHoriz', MoreHorizontal],
+  ['notificationsOff', BellOff],
+  ['notifications', Bell],
+  ['payment', CreditCard],
+  ['person', User],
+  ['phone', Phone],
+  ['photo', Image],
+  ['print', Printer],
+  ['refresh', RefreshCw],
+  ['search', Search],
+  ['send', Send],
+  ['settings', Settings],
+  ['share', Share2],
+  ['shoppingCart', ShoppingCart],
+  ['star', Star],
+  ['starHalf', StarHalf],
+  ['starOff', StarOff],
+  ['thumbUp', ThumbsUp],
+  ['thumbDown', ThumbsDown],
+  ['upload', Upload],
+  ['visibility', Eye],
+  ['visibilityOff', EyeOff],
+  ['warning', AlertTriangle],
+]);
 
 interface IconProps extends A2UIComponentProps {
-  node: Types.AnyComponentNode & { type: "Icon" };
+  node: Types.AnyComponentNode & { type: 'Icon' };
 }
 
 export function Icon({ node, surfaceId }: IconProps) {
@@ -87,11 +138,11 @@ export function Icon({ node, surfaceId }: IconProps) {
     name?: { literalString?: string; path?: string };
   };
 
-  const iconName = resolveString(properties.name ?? null) ?? "";
+  const iconName = resolveString(properties.name ?? null) ?? '';
 
   const themeClasses = useMemo(() => {
     const iconTheme = theme.components.Icon as Record<string, unknown>;
-    if (iconTheme && typeof iconTheme === "object" && "element" in iconTheme) {
+    if (iconTheme && typeof iconTheme === 'object' && 'element' in iconTheme) {
       return classMapToString(iconTheme.element as Record<string, boolean>);
     }
     return classMapToString(theme.components.Icon);
@@ -99,19 +150,20 @@ export function Icon({ node, surfaceId }: IconProps) {
 
   const containerClasses = useMemo(() => {
     const iconTheme = theme.components.Icon as Record<string, unknown>;
-    if (iconTheme && typeof iconTheme === "object" && "container" in iconTheme) {
+    if (
+      iconTheme &&
+      typeof iconTheme === 'object' &&
+      'container' in iconTheme
+    ) {
       return classMapToString(iconTheme.container as Record<string, boolean>);
     }
-    return "";
+    return '';
   }, [theme]);
 
-  const IconComponent = useMemo(() => {
-    const lucideIconName = iconMap[iconName];
-    if (lucideIconName && lucideIconName in LucideIcons) {
-      return LucideIcons[lucideIconName] as LucideIcons.LucideIcon;
-    }
-    return LucideIcons.HelpCircle;
-  }, [iconName]);
+  const IconComponent = useMemo(
+    () => iconMap.get(iconName) ?? HelpCircle,
+    [iconName],
+  );
 
   if (containerClasses) {
     return (

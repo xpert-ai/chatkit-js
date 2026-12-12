@@ -28,7 +28,7 @@ import type {
   ChatKitReferenceCompositionMode,
   FollowUpBehavior,
 } from '@xpert-ai/chatkit-types';
-import { FileText } from 'lucide-react';
+import { FileText } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { AssistantMessageWithAgentRuns } from '../../lib/agent-run-render-tree';
 import {
   getFinalAnswerText,

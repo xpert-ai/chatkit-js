@@ -1,5 +1,10 @@
 import * as React from 'react';
-import { ArrowUp, MousePointer2, Trash2, X } from 'lucide-react';
+import {
+  ArrowUp,
+  MousePointer2,
+  Trash2,
+  X,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { ChatKitQuoteReference } from '@xpert-ai/chatkit-types';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import {

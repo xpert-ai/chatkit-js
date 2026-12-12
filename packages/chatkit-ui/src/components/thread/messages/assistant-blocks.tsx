@@ -10,7 +10,12 @@ import type {
   TMessageContentReasoning,
   TMessageContentText,
 } from '@xpert-ai/chatkit-types';
-import { Brain, ChevronDown, ChevronRight, Clock3 } from 'lucide-react';
+import {
+  Brain,
+  ChevronDown,
+  ChevronRight,
+  Clock3,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
 import { isAgentEventContent } from '../../../lib/agent-runs';
 import { isNonTranscriptMessageContent } from '../../../lib/message-content-presentation';

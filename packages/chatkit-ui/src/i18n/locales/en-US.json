@@ -789,6 +789,11 @@
             "remove": "Remove file reference"
         },
         "requestUserInput": {
+            "question": "Question",
+            "close": "Close question",
+            "skip": "Skip",
+            "answerPlaceholder": "Or write your own reply",
+            "send": "Send",
             "title": "Input requested",
             "recommended": "Recommended",
             "other": "Other",

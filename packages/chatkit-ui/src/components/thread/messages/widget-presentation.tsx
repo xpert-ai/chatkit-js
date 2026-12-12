@@ -1,5 +1,5 @@
 import type { TWidgetPresentation } from '@xpert-ai/chatkit-types';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
 
 /** Passive, viewer-local formatting. Opening details never dispatches an A2UI action. */

@@ -8,7 +8,7 @@ import {
   PanelsTopLeft,
   Search,
   Wrench,
-} from 'lucide-react';
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { ToolActivityKind } from '@xpert-ai/chatkit-types';
 import { CommandTerminalIcon } from './CommandTerminalIcon';
 

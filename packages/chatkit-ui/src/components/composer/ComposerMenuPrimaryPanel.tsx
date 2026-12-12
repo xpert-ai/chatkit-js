@@ -6,7 +6,7 @@ import {
   Plug,
   Target,
   WandSparkles,
-} from 'lucide-react';
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import { cn } from '../../lib/utils';

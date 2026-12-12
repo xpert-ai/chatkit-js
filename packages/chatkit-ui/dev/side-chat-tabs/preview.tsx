@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MessagesSquare, File, Pencil } from 'lucide-react';
+import {
+  MessagesSquare,
+  File,
+  Pencil,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { ThemeProvider } from '../../src/providers/Theme';
 import { WorkbenchTabs } from '../../src/workbench/WorkbenchTabs';
 import { WorkbenchTab } from '../../src/workbench/WorkbenchTab';

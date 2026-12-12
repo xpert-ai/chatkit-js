@@ -488,8 +488,8 @@ describe('Chat message navigation', () => {
     expect(button).not.toBeDisabled();
     fireEvent.click(button);
     const resume = screen.getByRole('button', { name: 'threadControl.resume' });
-    expect(resume.querySelector('.lucide-play')).toBeInTheDocument();
-    expect(resume.querySelector('.lucide-square')).toBeNull();
+    expect(resume.querySelector('[data-icon-name="Play"]')).toBeInTheDocument();
+    expect(resume.querySelector('[data-icon-name="Square"]')).toBeNull();
     expect(resume).toBeDisabled();
     fireEvent.click(resume);
     expect(mocks.stream.resumeRun).not.toHaveBeenCalled();
@@ -512,7 +512,7 @@ describe('Chat message navigation', () => {
     mocks.stream.activeRunId = 'source-run';
     render(<Chat options={baseOptions} />);
     const pause = await screen.findByRole('button', { name: 'threadControl.pause' });
-    expect(pause.querySelector('.lucide-square')).toBeInTheDocument();
+    expect(pause.querySelector('[data-icon-name="Square"]')).toBeInTheDocument();
     expect(pause).toBeEnabled();
     fireEvent.click(pause);
     await waitFor(() => expect(mocks.stream.pauseRun).toHaveBeenCalledExactlyOnceWith('source-run'));

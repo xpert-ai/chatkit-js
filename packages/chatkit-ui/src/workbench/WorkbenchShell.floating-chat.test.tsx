@@ -95,19 +95,18 @@ describe('Workbench floating main conversation', () => {
     fireEvent.click(screen.getByLabelText('Minimize conversation'));
     expect(draft).not.toBeVisible();
     expect(
-      screen.getByLabelText('Open conversation input: Review bid'),
+      screen.getByLabelText('Restore conversation: Review bid'),
     ).toHaveFocus();
-    fireEvent.click(
-      screen.getByLabelText('Open conversation input: Review bid'),
-    );
+    fireEvent.click(screen.getByLabelText('Restore conversation: Review bid'));
     expect(draft).toHaveFocus();
+    expect(screen.getByText('Messages')).toBeVisible();
+    fireEvent.keyDown(draft, { key: 'Escape' });
+    expect(screen.getByText('Messages')).not.toBeVisible();
     fireEvent.keyDown(draft, { key: 'Escape' });
     expect(
-      screen.getByLabelText('Open conversation input: Review bid'),
+      screen.getByLabelText('Restore conversation: Review bid'),
     ).toHaveFocus();
-    fireEvent.click(
-      screen.getByLabelText('Open conversation input: Review bid'),
-    );
+    fireEvent.click(screen.getByLabelText('Restore conversation: Review bid'));
     fireEvent.keyDown(screen.getByLabelText('Conversation menu: Review bid'), {
       key: 'Enter',
     });
@@ -145,9 +144,7 @@ describe('Workbench floating main conversation', () => {
     await openExpanded();
     fireEvent.click(screen.getByLabelText('Minimize conversation'));
     result.rerender(tree({ title: 'Review', running: false }));
-    expect(
-      screen.getByLabelText('Open conversation input: Review'),
-    ).toBeVisible();
+    expect(screen.getByLabelText('Restore conversation: Review')).toBeVisible();
     result.rerender(
       tree({ title: 'Review', running: false, attentionKey: 'approval-1' }),
     );
@@ -184,11 +181,9 @@ describe('Workbench floating main conversation', () => {
     expect(screen.getByRole('dialog')).toBe(dialog);
     expect(screen.getByText('Messages')).not.toBeVisible();
     fireEvent.keyDown(draft, { key: 'Escape' });
-    expect(
-      screen.getByLabelText('Open conversation input: Review'),
-    ).toHaveFocus();
+    expect(screen.getByLabelText('Restore conversation: Review')).toHaveFocus();
     expect(screen.getByRole('dialog')).toBe(dialog);
-    fireEvent.click(screen.getByLabelText('Open conversation input: Review'));
+    fireEvent.click(screen.getByLabelText('Restore conversation: Review'));
     expect(draft).toHaveFocus();
     setObservedWidth(1200);
     expect(screen.getByLabelText('Draft')).toBe(draft);

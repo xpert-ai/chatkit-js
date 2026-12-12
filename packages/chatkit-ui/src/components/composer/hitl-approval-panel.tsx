@@ -12,8 +12,8 @@ import {
   Pencil,
   ShieldCheck,
   X,
-  type LucideIcon,
-} from 'lucide-react';
+  type RoundedIcon,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type {
   HITLActionRequest,
   HITLDecision,
@@ -63,7 +63,7 @@ const decisionOrder: HITLDecisionType[] = [
 
 const decisionMeta: Record<
   HITLDecisionType,
-  { icon: LucideIcon; labelKey: string }
+  { icon: RoundedIcon; labelKey: string }
 > = {
   approve: { icon: Check, labelKey: 'composer.hitl.approve' },
   edit: { icon: Pencil, labelKey: 'composer.hitl.edit' },

@@ -7,7 +7,7 @@ import {
   Settings,
   ShieldCheck,
   X,
-} from 'lucide-react';
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { PendingHITLRequest } from '../../lib/hitl';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import { resolveLocalizedText } from '../../i18n/localized-text';

@@ -1,7 +1,7 @@
 import { isComponentContent } from './assistant-blocks';
 import * as React from 'react';
 import type { ChatKitOptions, ChatkitMessage } from '@xpert-ai/chatkit-types';
-import { Loader2 } from 'lucide-react';
+import { Loader2 } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
 import {
   type AssistantStreamingStatus,

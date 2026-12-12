@@ -1,4 +1,4 @@
-import { Brain, Plug } from 'lucide-react';
+import { Brain, Plug } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 
 import type { RuntimeCapabilityOption } from '../lib/runtime-capabilities';
 import { ChatkitAvatar, normalizeChatkitAvatar } from './ui/chatkit-avatar';

@@ -1,6 +1,11 @@
 import { formatCallDuration } from '../../../lib/call-duration';
 import * as React from 'react';
-import { Mic, MicOff, PhoneOff, X } from 'lucide-react';
+import {
+  Mic,
+  MicOff,
+  PhoneOff,
+  X,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type {
   RealtimeVoiceCall,
   RealtimeVoiceCommand,

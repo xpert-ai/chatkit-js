@@ -19,6 +19,7 @@ vi.mock('../../i18n/useChatkitTranslation', () => ({
         'composer.requestUserInput.other': 'Other',
         'composer.requestUserInput.otherPlaceholder': 'Type a custom answer',
         'composer.requestUserInput.continue': 'Continue',
+        'composer.requestUserInput.send': 'Send',
         'composer.requestUserInput.dismiss': 'Dismiss',
         'composer.requestUserInput.previousQuestion': 'Previous question',
         'composer.requestUserInput.nextQuestion': 'Next question',
@@ -69,6 +70,74 @@ const scopeQuestion = {
 };
 
 describe('RequestUserInputPanel', () => {
+  const ordinaryRequest: PendingRequestUserInput = {
+    ...createRequest([scopeQuestion]),
+    params: {
+      schemaVersion: 1,
+      mode: 'blocking',
+      purpose: 'clarification',
+      questions: [
+        {
+          ...scopeQuestion,
+          question:
+            '**Choose a scope** with `code`.\n\n- First item\n- Second item\n\n[Read docs](https://example.com)\n\n[Unsafe](javascript:alert(1))\n\n<img src=x onerror=alert(1)>',
+        },
+      ],
+    },
+  };
+
+  it('renders safe Markdown and submits an option immediately in ordinary chat', () => {
+    const onSubmit = vi.fn();
+    const { container } = render(
+      <RequestUserInputPanel request={ordinaryRequest} onSubmit={onSubmit} />,
+    );
+    expect(container.querySelector('strong')).toHaveTextContent(
+      'Choose a scope',
+    );
+    expect(container.querySelector('code')).toHaveTextContent('code');
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(container.querySelector('img, script, [onerror]')).toBeNull();
+    expect(container.querySelector('a[href^="javascript:"]')).toBeNull();
+    const link = screen.getByRole('link', { name: 'Read docs' });
+    expect(link).toHaveAttribute('target', '_blank');
+    fireEvent.keyDown(link, { key: 'Enter' });
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /^1\. Minimal/i }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit).toHaveBeenCalledWith([
+      expect.objectContaining({
+        type: 'option',
+        value: 'Minimal (Recommended)',
+      }),
+    ]);
+  });
+
+  it('supports multiline free answers, IME and empty input', () => {
+    const onSubmit = vi.fn();
+    render(
+      <RequestUserInputPanel request={ordinaryRequest} onSubmit={onSubmit} />,
+    );
+    const input = screen.getByRole('textbox');
+    fireEvent.change(input, { target: { value: '  ' } });
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+    fireEvent.change(input, { target: { value: 'My scope\nwith details' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.keyDown(input, {
+      key: 'Enter',
+      ctrlKey: true,
+      isComposing: true,
+    });
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.focus(input);
+    fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true });
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit).toHaveBeenCalledWith([
+      expect.objectContaining({
+        type: 'other',
+        value: 'My scope\nwith details',
+      }),
+    ]);
+  });
   beforeEach(() => {
     themeMock.theme = {
       radius: 'soft',

@@ -1,5 +1,10 @@
 import { useRef, type ReactNode } from 'react';
-import { History, Settings, Users, PanelsTopLeft } from 'lucide-react';
+import {
+  History,
+  Settings,
+  Users,
+  PanelsTopLeft,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { ChatKitOptions } from '@xpert-ai/chatkit-types';
 import type { ChatGroupSnapshot } from '@xpert-ai/xpert-sdk';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';

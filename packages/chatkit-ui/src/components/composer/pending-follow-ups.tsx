@@ -7,7 +7,7 @@ import {
   Ellipsis,
   PencilLine,
   Trash2,
-} from 'lucide-react';
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 
 import { getReferenceLabel, normalizeReferences } from '../../lib/references';
 import { cn } from '../../lib/utils';

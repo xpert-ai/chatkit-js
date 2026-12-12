@@ -6,7 +6,11 @@ import type {
   WorkspaceFileScope,
   XpertWorkspaceFile,
 } from '@xpert-ai/xpert-sdk';
-import { File, Folders, Loader2 } from 'lucide-react';
+import {
+  File,
+  Folders,
+  Loader2,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
 import { fileName, previewKind } from './workspace-file-utils';
 

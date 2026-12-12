@@ -3,7 +3,7 @@ import { FileChangeCard } from './FileChangeCard';
 import { useTheme } from '../../providers/Theme';
 import { getSurfaceThemeStyle } from '../../lib/theme-surfaces';
 import * as React from 'react';
-import { FileDiff } from 'lucide-react';
+import { FileDiff } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { FileDeliveryList } from './FileDeliveryList';
 import {
   type ChatkitMessage,

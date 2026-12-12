@@ -1,4 +1,4 @@
-import { PhoneOff } from 'lucide-react';
+import { PhoneOff } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { CallEndedContent } from '@xpert-ai/chatkit-types';
 import { formatCallDuration } from '../../../lib/call-duration';
 import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';

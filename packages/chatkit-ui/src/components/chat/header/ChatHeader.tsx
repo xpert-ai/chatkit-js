@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode, Ref } from 'react';
 import { cn } from '../../../lib/utils';
-import { SquarePen } from 'lucide-react';
+import { SquarePen } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { ToolbarButton } from '../../ui/toolbar-button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip';
 import type { ConversationMenuProps } from '../../conversation/ConversationMenu';

@@ -1,5 +1,10 @@
 import * as React from 'react';
-import { File, Loader2, MessageSquare, RefreshCw } from 'lucide-react';
+import {
+  File,
+  Loader2,
+  MessageSquare,
+  RefreshCw,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type {
   XpertExtensionViewManifest,
   XpertWorkspaceFile,

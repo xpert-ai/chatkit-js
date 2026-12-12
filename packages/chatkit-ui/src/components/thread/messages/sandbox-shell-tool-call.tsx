@@ -1,6 +1,6 @@
 import * as React from 'react';
 
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 
 import { resolveLocalizedText } from '../../../i18n/localized-text';
 import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';

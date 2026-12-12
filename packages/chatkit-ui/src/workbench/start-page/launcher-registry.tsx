@@ -5,7 +5,7 @@ import {
   MessagesSquare,
   Layers,
   Loader2,
-} from 'lucide-react';
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { XpertExtensionViewManifest } from '@xpert-ai/xpert-sdk';
 import { IconDefinitionRenderer } from '../../components/ui/icon-definition';
 import { resolveManifestText } from '../manifest-text';

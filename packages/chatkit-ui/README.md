@@ -8,6 +8,19 @@ This package contains the UI application rendered inside the ChatKit iframe, pro
 - Implements the chat view, message rendering, and interactive widgets for end users.
 - Serves as the iframe-facing surface that communicates with the host app via ChatKit APIs.
 
+## Icons
+
+General chat, composer, history, Workbench, editor toolbar and shared-control
+icons use the [shared Hugeicons Free / Stroke Rounded entry](../chatkit-primitives/README.md#general-ui-icons).
+A2UI keeps its protocol icon names and unknown-name fallback while rendering
+through the same provider. Icons inherit the active foreground, preserve their
+density-driven sizes, and default to a 1.5 stroke. Caller-provided icon
+definitions and overrides are unchanged.
+
+The colored file-type illustrations and the complete terminal icon/execution
+animation are intentionally retained. Brand marks, avatars, progress/count
+indicators and document/chart geometry are also outside this migration.
+
 ## Header identity
 
 The inline avatar, title, and status block is hidden by default. Enable it with:

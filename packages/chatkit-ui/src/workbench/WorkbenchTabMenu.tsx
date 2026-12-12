@@ -1,7 +1,10 @@
 import * as React from 'react';
 import { ContextMenu } from 'radix-ui';
 import { useTheme as usePrimitiveTheme } from '@xpert-ai/chatkit-primitives';
-import { MoreHorizontal, X } from 'lucide-react';
+import {
+  MoreHorizontal,
+  X,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useChatkitTranslation } from '../i18n/useChatkitTranslation';
 import { useTheme } from '../providers/Theme';
 import { getSurfaceThemeStyle } from '../lib/theme-surfaces';

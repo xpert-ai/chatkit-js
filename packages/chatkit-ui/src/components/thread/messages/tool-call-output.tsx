@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 
 import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
 import { parseToolOutputPresentation } from '../../../lib/tool-output-attachments';

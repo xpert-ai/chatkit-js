@@ -22,10 +22,12 @@ const observers = new Set<() => void>();
 const openChat = vi.fn();
 const newSideChat = vi.fn();
 let conversationMenu: WorkbenchChatMetadata['conversationMenu'];
+let activity: Partial<WorkbenchChatMetadata> = {};
 function Content() {
   usePublishWorkbenchChat({
     title: 'Review bid',
     running: false,
+    ...activity,
     conversationMenu,
   });
   return <input role="textbox" aria-label="Draft" defaultValue="Keep draft" />;
@@ -45,14 +47,19 @@ function Surface() {
     </>
   );
 }
-function setup() {
-  const result = render(
+function Tree({ inSheet = false }: { inSheet?: boolean }) {
+  return (
     <ThemeProvider>
       <WorkbenchChatProvider scope="test" floating>
-        <Surface />
+        <div role={inSheet ? 'dialog' : undefined}>
+          <Surface />
+        </div>
       </WorkbenchChatProvider>
-    </ThemeProvider>,
+    </ThemeProvider>
   );
+}
+function setup(inSheet = false) {
+  const result = render(<Tree inSheet={inSheet} />);
   const bounds = result.container.querySelector<HTMLElement>(
     '.chatkit-floating-chat-layer',
   );
@@ -131,6 +138,7 @@ beforeEach(() => {
   newSideChat.mockReset();
   observers.clear();
   conversationMenu = undefined;
+  activity = {};
   vi.stubGlobal(
     'PointerEvent',
     class extends MouseEvent {
@@ -162,6 +170,50 @@ afterEach(async () => {
 });
 
 describe('FloatingChat interactions', () => {
+  it('dismisses each completed reply once and acknowledges it when opening messages', async () => {
+    activity = { completion: { id: 'run-1', summary: 'Ready for review' } };
+    const { bounds, rerender, focus } = setup();
+    expect(
+      screen.getByRole('status', { name: 'Conversation completed' }),
+    ).toHaveTextContent('Ready for review');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Dismiss completion notification' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByTestId('floating-chat-completion')).toBeNull(),
+    );
+    rerender(<Tree />);
+    await waitFor(() =>
+      expect(screen.queryByTestId('floating-chat-completion')).toBeNull(),
+    );
+    activity = { completion: { id: 'run-2', summary: 'Second reply' } };
+    rerender(<Tree />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'View completed reply: Review bid' }),
+    );
+    expect(bounds).toHaveAttribute('data-floating-chat-mode', 'expanded');
+    await waitFor(() =>
+      expect(screen.queryByTestId('floating-chat-completion')).toBeNull(),
+    );
+    fireEvent.keyDown(screen.getByLabelText('Draft'), { key: 'Escape' });
+    await waitFor(() =>
+      expect(screen.queryByTestId('floating-chat-completion')).toBeNull(),
+    );
+    focus();
+    activity = { completion: { id: 'run-3', summary: 'Already visible' } };
+    rerender(<Tree />);
+    fireEvent.keyDown(screen.getByLabelText('Draft'), { key: 'Escape' });
+    await waitFor(() =>
+      expect(screen.queryByTestId('floating-chat-completion')).toBeNull(),
+    );
+  });
+  it('collapses on outside focus within the containing narrow Workbench Sheet', () => {
+    const { bounds, focus } = setup(true);
+    focus();
+    expect(bounds).toHaveAttribute('data-floating-chat-mode', 'expanded');
+    act(() => screen.getByText('Business page').focus());
+    expect(bounds).toHaveAttribute('data-floating-chat-mode', 'compact');
+  });
   it('publishes live conversation actions without remounting the draft or toggling the card', async () => {
     const client = new Client({ apiUrl: 'https://example.invalid' });
     vi.spyOn(client.conversations, 'get').mockResolvedValue({
@@ -223,47 +275,44 @@ describe('FloatingChat interactions', () => {
     expect(draft).toHaveValue('Keep draft');
   });
 
-  it('keeps the header and input stable across focus changes, including after dragging', () => {
-    const { surface, header, focus, measure } = setup();
-    const inputTop = () =>
-      surface.getBoundingClientRect().top + (header.hidden ? 0 : 48);
-    const initial = inputTop();
+  it('expands on editor focus and restores the compact position when leaving the surface', () => {
+    const { bounds, surface, header, focus, measure } = setup();
+    const input = screen.getByLabelText('Draft');
+    const compactLeft = surface.style.left;
     focus();
-    expect(inputTop()).toBe(initial);
+    expect(bounds).toHaveAttribute('data-floating-chat-mode', 'expanded');
     drag(header, -80, -120);
-    const moved = inputTop();
-    expect(moved).toBe(initial - 120);
+    const expandedTop = surface.style.top;
     for (let i = 0; i < 2; i++) {
       act(() => screen.getByText('Business page').focus());
       measure();
-      expect(header).toBeVisible();
-      expect(inputTop()).toBe(moved);
+      expect(bounds).toHaveAttribute('data-floating-chat-mode', 'compact');
+      expect(surface.style.left).toBe(compactLeft);
       focus();
-      expect(header).toBeVisible();
-      expect(inputTop()).toBe(moved);
+      expect(bounds).toHaveAttribute('data-floating-chat-mode', 'expanded');
+      expect(surface.style.top).toBe(expandedTop);
+      expect(screen.getByLabelText('Draft')).toBe(input);
+      expect(input).toHaveValue('Keep draft');
     }
-    fireEvent.keyDown(header, { key: 'ArrowUp' });
-    expect(inputTop()).toBe(moved - 16);
-    fireEvent.keyDown(header, { key: 'ArrowDown' });
-    expect(inputTop()).toBe(moved);
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(bounds).toHaveAttribute('data-floating-chat-mode', 'compact');
+    expect(surface).toHaveFocus();
+    focus();
+    fireEvent.pointerDown(screen.getByText('Business page'));
+    expect(bounds).toHaveAttribute('data-floating-chat-mode', 'compact');
   });
 
-  it('keeps the compact header visible and lets its menu own Escape', async () => {
-    const { header, bounds, focus } = setup();
-    expect(header).toBeVisible();
-    focus();
-    expect(header).toBeVisible();
+  it('keeps compact presentation while using its menu and lets the menu own Escape', async () => {
+    const { header, bounds } = setup();
+    act(() => header.focus());
     fireEvent.blur(window);
-    expect(header).toBeVisible();
     fireEvent.focus(window);
-    expect(header).toBeVisible();
     fireEvent.keyDown(screen.getByLabelText('Conversation menu: Review bid'), {
       key: 'Enter',
     });
     expect(
       await screen.findByRole('menuitem', { name: 'New side chat' }),
     ).toBeVisible();
-    expect(header).toBeVisible();
     fireEvent.keyDown(screen.getByRole('menuitem', { name: 'New side chat' }), {
       key: 'Escape',
     });
@@ -271,14 +320,13 @@ describe('FloatingChat interactions', () => {
       expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
     );
     expect(bounds).toHaveAttribute('data-floating-chat-mode', 'compact');
-    expect(header).toBeVisible();
     act(() => screen.getByText('Business page').focus());
-    await waitFor(() => expect(header).toBeVisible());
+    expect(bounds).toHaveAttribute('data-floating-chat-mode', 'compact');
   });
 
   it('opens the current conversation or starts a side chat without expanding on menu clicks', async () => {
-    const { bounds, focus } = setup();
-    focus();
+    const { bounds, header } = setup();
+    act(() => header.focus());
     fireEvent.keyDown(screen.getByLabelText('Conversation menu: Review bid'), {
       key: 'Enter',
     });
@@ -289,7 +337,7 @@ describe('FloatingChat interactions', () => {
     await waitFor(() =>
       expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
     );
-    focus();
+    act(() => header.focus());
     fireEvent.keyDown(screen.getByLabelText('Conversation menu: Review bid'), {
       key: 'Enter',
     });
@@ -301,8 +349,7 @@ describe('FloatingChat interactions', () => {
   });
 
   it('restores the compact position and width after expanding, dragging, and minimizing', () => {
-    const { bounds, surface, header, focus, measure } = setup();
-    focus();
+    const { bounds, surface, header, measure } = setup();
     const input = screen.getByLabelText('Draft');
     drag(header, -80, -120);
     expect(bounds).toHaveAttribute('data-floating-chat-mode', 'compact');
@@ -318,10 +365,26 @@ describe('FloatingChat interactions', () => {
     expect(bounds).toHaveAttribute('data-floating-chat-mode', 'expanded');
     drag(header, 150, -100);
     drag(screen.getByLabelText('Resize conversation from left'), -50, 0);
+    const expanded = {
+      left: surface.style.left,
+      top: surface.style.top,
+      width: surface.style.width,
+    };
     fireEvent.click(screen.getByLabelText('Minimize conversation'));
-    fireEvent.click(
-      screen.getByLabelText('Open conversation input: Review bid'),
-    );
+    expect(bounds).toHaveAttribute('data-floating-chat-mode', 'minimized');
+    expect(
+      screen.getByLabelText('Restore conversation: Review bid'),
+    ).toHaveFocus();
+    fireEvent.click(screen.getByLabelText('Restore conversation: Review bid'));
+    measure();
+    expect(bounds).toHaveAttribute('data-floating-chat-mode', 'expanded');
+    expect({
+      left: surface.style.left,
+      top: surface.style.top,
+      width: surface.style.width,
+    }).toEqual(expanded);
+    expect(input).toHaveFocus();
+    act(() => screen.getByText('Business page').focus());
     measure();
     expect(bounds).toHaveAttribute('data-floating-chat-mode', 'compact');
     expect({
@@ -330,7 +393,6 @@ describe('FloatingChat interactions', () => {
       width: surface.style.width,
     }).toEqual(compact);
     expect(screen.getByLabelText('Draft')).toBe(input);
-    expect(input).toHaveFocus();
     expect(input).toHaveValue('Keep draft');
   });
 

@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { X } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import {
   getRuntimeCapabilityColor,

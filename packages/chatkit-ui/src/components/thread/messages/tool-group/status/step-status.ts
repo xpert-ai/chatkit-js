@@ -5,7 +5,7 @@ import {
   CircleSlash,
   Loader2,
   XCircle,
-} from 'lucide-react';
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { PartialStepData, StepStatus, ToolStepRunState } from '../types';
 import { parseToolCallPresentation } from '../../../../../lib/tool-call-presentation';
 

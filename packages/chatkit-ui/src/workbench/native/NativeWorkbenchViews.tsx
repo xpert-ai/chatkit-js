@@ -4,7 +4,11 @@ import type {
   WorkspaceFileScope,
   XpertWorkspaceFile,
 } from '@xpert-ai/xpert-sdk';
-import { File, Folder, Terminal } from 'lucide-react';
+import {
+  File,
+  Folder,
+  Terminal,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { WorkbenchTab } from '../WorkbenchTab';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import type { NativeTab, FileEditorHandle } from './useNativeWorkbench';

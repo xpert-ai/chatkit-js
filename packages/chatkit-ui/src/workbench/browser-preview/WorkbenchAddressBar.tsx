@@ -14,7 +14,7 @@ import {
   MoreVertical,
   RefreshCw,
   Search,
-} from 'lucide-react';
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { Input } from '../../components/ui/input';
 import {
   DropdownMenu,

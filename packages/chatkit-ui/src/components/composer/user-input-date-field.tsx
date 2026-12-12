@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { CalendarIcon } from 'lucide-react';
+import { CalendarIcon } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { enUS, zhCN } from 'react-day-picker/locale';
 import { isInputDate } from '@xpert-ai/chatkit-types';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';

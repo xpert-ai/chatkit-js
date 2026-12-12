@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type {
   ChatTaskSummaryOutput,
   ChatTaskSummaryResourceReference,

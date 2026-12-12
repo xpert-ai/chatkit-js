@@ -6,7 +6,10 @@ import {
   type LocalizedText,
   type TMessageContentComponent,
 } from '@xpert-ai/chatkit-types';
-import { ScrollText, XCircle } from 'lucide-react';
+import {
+  ScrollText,
+  XCircle,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 
 import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
 import { cn } from '../../../lib/utils';

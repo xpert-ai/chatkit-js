@@ -1,5 +1,8 @@
 import * as React from 'react';
-import { Loader2, Plus } from 'lucide-react';
+import {
+  Loader2,
+  Plus,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { useWorkbenchSideChat } from '../shell/side-chat/useWorkbenchSideChat';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import { Button } from '../../components/ui/button';

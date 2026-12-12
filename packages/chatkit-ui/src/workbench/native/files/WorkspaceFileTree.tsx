@@ -9,7 +9,7 @@ import {
   FileSpreadsheet,
   FileText,
   Loader2,
-} from 'lucide-react';
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
 import type { DirectoryState } from './useWorkspaceFileTree';
 import {

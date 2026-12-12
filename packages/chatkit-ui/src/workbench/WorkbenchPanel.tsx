@@ -4,7 +4,7 @@ import {
 } from './WorkbenchTabMenu';
 import { SideChatRenameDialog } from './side-chat/SideChatRenameDialog';
 import { useSideChatLifecycleActions } from './side-chat/useSideChatLifecycleActions';
-import { Pencil } from 'lucide-react';
+import { Pencil } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { ProjectViewRecovery } from './remote-view/ProjectViewRecovery';
 import { contentViewKey } from './content/tab-identity';
 import { workspaceFileScope } from './native/files/workspace-file-access';
@@ -55,7 +55,7 @@ import {
   MessageSquare,
   Bot,
   Globe,
-} from 'lucide-react';
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import {
   RemoteViewFrame,
   type RemoteViewHostsClient,

@@ -9,7 +9,7 @@ import { HistoricalMcpAppResult } from '../thread/messages/historical-mcp-app-re
 import { MessageResourceCards } from '../thread/messages/resource-cards';
 import type { GroupDisplay } from './group-display';
 import type { ResourceCardActions } from '../../resource-cards/types';
-import { Info } from 'lucide-react';
+import { Info } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 
 /** Snapshots never inherit source authority. Resource navigation must use the receiving group's explicit resolver. */
 export function GroupMessageDisplay({

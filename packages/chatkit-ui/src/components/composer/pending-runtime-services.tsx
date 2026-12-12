@@ -1,5 +1,9 @@
 import * as React from 'react';
-import { Loader2, Server, Square } from 'lucide-react';
+import {
+  Loader2,
+  Server,
+  Square,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import {

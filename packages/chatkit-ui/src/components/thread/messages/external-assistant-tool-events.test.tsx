@@ -184,8 +184,13 @@ describe('external Assistant tool event presentation', () => {
       '/api/xpert-toolset/builtin-provider/mcp/icon',
     );
     fireEvent.error(providerIcon);
-    expect(row.querySelector('[data-slot="tool-step-icon"]')).toHaveClass(
-      'lucide-wrench',
+    expect(row.querySelector('[data-slot="tool-step-icon"]')).toHaveAttribute(
+      'data-icon-name',
+      'Wrench',
+    );
+    expect(row.querySelector('[data-slot="tool-step-icon"]')).toHaveAttribute(
+      'data-icon-provider',
+      'hugeicons',
     );
     expect(row).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText(/draftSaved/)).toBeVisible();
@@ -223,8 +228,13 @@ describe('external Assistant tool event presentation', () => {
     expect(child.parentElement).not.toHaveClass('shadow-sm');
     if (child.getAttribute('aria-expanded') !== 'true') fireEvent.click(child);
     const row = screen.getByRole('button', { name: /Lookup/ });
-    expect(row.querySelector('[data-slot="tool-step-icon"]')).toHaveClass(
-      'lucide-wrench',
+    expect(row.querySelector('[data-slot="tool-step-icon"]')).toHaveAttribute(
+      'data-icon-name',
+      'Wrench',
+    );
+    expect(row.querySelector('[data-slot="tool-step-icon"]')).toHaveAttribute(
+      'data-icon-provider',
+      'hugeicons',
     );
     expect(row).toBeEnabled();
     expect(row).toHaveAttribute('aria-expanded', 'true');

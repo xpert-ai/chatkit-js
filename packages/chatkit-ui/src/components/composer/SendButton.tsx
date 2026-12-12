@@ -1,4 +1,9 @@
-import { ArrowUp, Pause, Play, Square } from 'lucide-react';
+import {
+  ArrowUp,
+  Pause,
+  Play,
+  Square,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { cn } from '../../lib/utils';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 

@@ -5,7 +5,14 @@ import { Markdown } from '@tiptap/markdown';
 import { TableCell, TableHeader, TableKit } from '@tiptap/extension-table';
 import Image from '@tiptap/extension-image';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
-import { Bold, Italic, List, ListOrdered, Redo2, Undo2 } from 'lucide-react';
+import {
+  Bold,
+  Italic,
+  List,
+  ListOrdered,
+  Redo2,
+  Undo2,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { Button } from '../ui/button';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import '../file-preview/file-preview.css';

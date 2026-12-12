@@ -9,7 +9,7 @@ import {
   Search,
   Sparkles,
   Zap,
-} from 'lucide-react';
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { ChatKitOptions, IconName } from '@xpert-ai/chatkit-types';
 import { cn } from '../../lib/utils';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';

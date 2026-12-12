@@ -48,7 +48,7 @@ export function ChatView({
         <ChatComposerForm
           {...view.composer}
           before={view.composerBefore}
-          compact={!compact && view.composer.compact}
+          compact={Boolean(presentation) || view.composer.compact}
         />
         {view.composerAfter}
       </ChatComposerDock>

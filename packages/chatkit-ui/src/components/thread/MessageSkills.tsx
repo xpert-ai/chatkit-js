@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { BookOpen } from 'lucide-react';
+import { BookOpen } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import {
   chatSkillUsageKey,
   type ChatSkillUsage,

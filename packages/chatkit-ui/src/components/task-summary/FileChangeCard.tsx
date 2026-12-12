@@ -1,5 +1,9 @@
 import * as React from 'react';
-import { ChevronDown, ChevronUp, FileDiff } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronUp,
+  FileDiff,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { Client } from '@xpert-ai/xpert-sdk';
 import { fileChangeRangeKey, type ChatFileChange, type ChatTaskSummaryResourceReference, type MessageFileChangeStats, type FileChangeLineStats } from '@xpert-ai/chatkit-types';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';

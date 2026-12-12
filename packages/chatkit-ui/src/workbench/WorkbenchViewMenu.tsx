@@ -1,6 +1,6 @@
 import * as React from 'react';
 import type { XpertExtensionViewManifest } from '@xpert-ai/xpert-sdk';
-import { PanelsTopLeft } from 'lucide-react';
+import { PanelsTopLeft } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { IconDefinitionRenderer } from '../components/ui/icon-definition';
 import {
   Popover,

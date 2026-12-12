@@ -12,7 +12,7 @@ import {
   SquareTerminal,
   ZoomIn,
   ZoomOut,
-} from 'lucide-react';
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import {
   DropdownMenu,
   DropdownMenuContent,

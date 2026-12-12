@@ -5,7 +5,7 @@ import {
   Code2,
   ExternalLink,
   MoreHorizontal,
-} from 'lucide-react';
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { countFileChangeLines } from '@xpert-ai/chatkit-types';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import {

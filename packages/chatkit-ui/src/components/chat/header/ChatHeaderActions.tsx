@@ -3,7 +3,11 @@ import {
   ConversationShareDialog,
   type ConversationShareTarget,
 } from '../../sharing/ConversationShareDialog';
-import { Minus, MoreHorizontal, Share } from 'lucide-react';
+import {
+  Minus,
+  MoreHorizontal,
+  Share,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { ToolbarButton } from '../../ui/toolbar-button';
 import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
 import { WorkbenchToggleButton } from '../../../workbench/context';

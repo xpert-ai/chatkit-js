@@ -6,7 +6,7 @@ import {
   Play,
   Target,
   Trash2,
-} from 'lucide-react';
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { cn } from '../../../lib/utils';
 import { Button } from '../../ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip';

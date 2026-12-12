@@ -7,7 +7,7 @@ import {
   File,
   Search,
   Atom,
-} from 'lucide-react';
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { countFileChangeLines } from '@xpert-ai/chatkit-types';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import type { FileReviewEntry } from './types';

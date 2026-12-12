@@ -6,7 +6,7 @@ import {
   MoreHorizontal,
   Pin,
   Settings2,
-} from 'lucide-react';
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import {
   Popover,
   PopoverContent,

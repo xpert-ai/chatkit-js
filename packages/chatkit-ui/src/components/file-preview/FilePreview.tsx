@@ -1,5 +1,9 @@
 import * as React from 'react';
-import { Download, Loader2, Pencil } from 'lucide-react';
+import {
+  Download,
+  Loader2,
+  Pencil,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import type { FilePreviewSource } from './types';
 import { FilePreviewBody } from './FilePreviewBody';

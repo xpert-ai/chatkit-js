@@ -2,7 +2,7 @@ import { Button } from '../../ui/button';
 import { ThreadControlStatus } from '../../thread/ThreadControlStatus';
 import type { ChatKitOptions, ProjectSelection } from '@xpert-ai/chatkit-types';
 import type { XpertProjectTypeRef } from '@xpert-ai/xpert-sdk';
-import { X } from 'lucide-react';
+import { X } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import * as React from 'react';
 import { getSurfaceThemeStyle } from '../../../lib/theme-surfaces';
 import { cn } from '../../../lib/utils';

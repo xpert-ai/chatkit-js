@@ -24,7 +24,7 @@ import {
   Puzzle,
   RefreshCw,
   X,
-} from 'lucide-react';
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type {
   Client,
   RuntimeResourceCatalogItem,

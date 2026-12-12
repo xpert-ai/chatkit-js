@@ -13,6 +13,8 @@ import type {
   UserInputValues,
 } from './user-input-form.js';
 export * from './user-input-form.js';
+import type { RequestUserInputQuestions } from './user-input-questions.js';
+export * from './user-input-questions.js';
 
 export const REQUEST_USER_INPUT_TOOL_NAME = 'request_user_input';
 export type RequestUserInputToolName = typeof REQUEST_USER_INPUT_TOOL_NAME;
@@ -35,6 +37,7 @@ export interface RequestUserInputOption {
 export interface RequestUserInputQuestion {
   id: string;
   header: string;
+  /** Markdown body of the question. */
   question: string;
   options: RequestUserInputOption[];
 }
@@ -45,6 +48,7 @@ export interface RequestUserInputParams {
 
 export type RequestUserInputToolArgs =
   | RequestUserInputParams
+  | RequestUserInputQuestions
   | RequestUserInputForm;
 
 export type RequestUserInputAnswerType = 'option' | 'other';

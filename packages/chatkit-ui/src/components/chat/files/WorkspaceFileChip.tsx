@@ -1,4 +1,4 @@
-import { FileText, X } from 'lucide-react';
+import { FileText, X } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { ChatAttachmentFile } from '../attachments';
 
 export function WorkspaceFileChip({

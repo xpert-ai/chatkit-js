@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
-import { X } from 'lucide-react';
+import { X } from './icons';
 import { cn } from '../../lib/utils';
 import { Button } from './button';
 import { useTheme } from '../../theme';

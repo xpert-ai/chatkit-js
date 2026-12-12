@@ -3,7 +3,11 @@ import type {
   ResourceCardContent,
   ResourceCardFile,
 } from '@xpert-ai/chatkit-types';
-import { Download, File, Loader2 } from 'lucide-react';
+import {
+  Download,
+  File,
+  Loader2,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useResourceCardActions } from '../../../../resource-cards/context';
 import { useChatkitTranslation } from '../../../../i18n/useChatkitTranslation';
 import { ResourceCardImages } from './images';

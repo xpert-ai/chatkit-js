@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Phone } from 'lucide-react';
+import { Phone } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type {
   RealtimeVoiceOptions,
   RealtimeVoiceCommand,

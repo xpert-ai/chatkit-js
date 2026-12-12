@@ -1,4 +1,7 @@
-import { Filter, FilterX } from 'lucide-react';
+import {
+  Filter,
+  FilterX,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { cn } from '../../lib/utils';
 
 /** Keep filtering and clearing on the same fixed-size target, including keyboard focus. */

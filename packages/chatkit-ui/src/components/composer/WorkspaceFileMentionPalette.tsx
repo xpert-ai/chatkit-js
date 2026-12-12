@@ -1,5 +1,8 @@
 import * as React from 'react';
-import { FileText, Loader2 } from 'lucide-react';
+import {
+  FileText,
+  Loader2,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { Client, XpertWorkspaceFile } from '@xpert-ai/xpert-sdk';
 
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';

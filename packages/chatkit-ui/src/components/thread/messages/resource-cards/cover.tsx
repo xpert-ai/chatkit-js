@@ -1,6 +1,9 @@
 import * as React from 'react';
 import type { ResourceCardImage } from '@xpert-ai/chatkit-types';
-import { Loader2, RotateCcw } from 'lucide-react';
+import {
+  Loader2,
+  RotateCcw,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useResourceCardActions } from '../../../../resource-cards/context';
 import { useFilePreviewContent } from '../../../file-preview/useFilePreviewContent';
 import { useChatkitTranslation } from '../../../../i18n/useChatkitTranslation';

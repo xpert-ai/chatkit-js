@@ -1,4 +1,7 @@
-import { LoaderCircle, Square } from 'lucide-react';
+import {
+  LoaderCircle,
+  Square,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
 
 export function ExternalAssistantCancelButton({

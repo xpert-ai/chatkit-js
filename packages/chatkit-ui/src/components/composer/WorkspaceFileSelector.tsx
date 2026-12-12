@@ -1,6 +1,9 @@
 import { SELECTOR_SEARCH_CLASS } from './selector-styles';
 import * as React from 'react';
-import { ChevronDown, FileText } from 'lucide-react';
+import {
+  ChevronDown,
+  FileText,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import { cn, getPanelRoundedClass } from '../../lib/utils';
 import { useTheme } from '../../providers/Theme';

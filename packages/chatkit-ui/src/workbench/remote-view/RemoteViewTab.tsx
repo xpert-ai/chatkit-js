@@ -1,6 +1,6 @@
 import * as React from 'react';
 import type { XpertExtensionViewManifest } from '@xpert-ai/xpert-sdk';
-import { PanelRight } from 'lucide-react';
+import { PanelRight } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { IconDefinitionRenderer } from '../../components/ui/icon-definition';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import { EditorLifecycleContext } from '../editors/context';

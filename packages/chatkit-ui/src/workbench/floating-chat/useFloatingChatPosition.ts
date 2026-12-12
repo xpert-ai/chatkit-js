@@ -41,11 +41,29 @@ export function useFloatingChatPosition<T extends HTMLElement = HTMLDivElement>(
       const surface = surfaceRef.current;
       if (!bounds || !surface || !bounds.clientWidth || !surface.offsetWidth)
         return;
+      // Geometry transitions have already resolved their destination. Their
+      // intermediate sizes must not overwrite the saved/default anchors.
+      if (surface.hasAttribute('data-floating-chat-animating') && !point)
+        return;
       const inset = parseFloat(getComputedStyle(bounds).paddingLeft) || 16;
       const dimensions = size ?? {
         width: surface.offsetWidth,
         height: surface.offsetHeight,
       };
+      const notice = surface.querySelector<HTMLElement>(
+        '.chatkit-floating-chat-completion-motion:not([aria-hidden="true"])',
+      );
+      // The notification floats above the frame so fades never move the input.
+      // Still reserve its space when clamping a user-dragged compact frame.
+      const clearance =
+        verticalAnchor === 'bottom' && notice
+          ? notice.offsetHeight +
+            Math.max(
+              0,
+              (parseFloat(getComputedStyle(notice).bottom) ||
+                surface.offsetHeight) - surface.offsetHeight,
+            )
+          : 0;
       // Pointer/resize callers use top coordinates; saved positions and CSS
       // use the selected edge so content can grow without moving that edge.
       const anchoredPoint = point && {
@@ -68,7 +86,7 @@ export function useFloatingChatPosition<T extends HTMLElement = HTMLDivElement>(
                 : bounds.clientHeight - dimensions.height - inset,
           },
         { width: bounds.clientWidth, height: bounds.clientHeight },
-        dimensions,
+        { ...dimensions, height: dimensions.height + clearance },
         inset,
       );
       // Keep the default bottom anchor until the user chooses a position.

@@ -16,7 +16,7 @@ import {
   ArchiveRestore,
   Share,
   Trash2,
-} from 'lucide-react';
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useWorkbench } from '../../workbench/context';
 import type { ThreadItem } from '../../hooks/useThreads';
 import { useMediaQuery } from '../../hooks/useMediaQuery';

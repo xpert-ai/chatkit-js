@@ -7,7 +7,7 @@ import type {
 } from '@xpert-ai/xpert-sdk';
 import type { ChatkitMessage } from '@xpert-ai/chatkit-types';
 import { normalizeChatkitAvatar } from '../ui/chatkit-avatar';
-import { MessageSquareReply } from 'lucide-react';
+import { MessageSquareReply } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import type { MessageListProps } from '../thread/MessageList';
 import { Button } from '../ui/button';

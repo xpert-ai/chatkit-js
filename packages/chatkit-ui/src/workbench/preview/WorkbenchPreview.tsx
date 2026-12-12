@@ -2,7 +2,11 @@ import { ArtifactPresentationView } from '../presentation/ArtifactPresentationVi
 import * as React from 'react';
 import { ReviewFileContent } from '../file-review/ReviewFileContent';
 import { HtmlArtifactPreview } from '../html-preview/HtmlArtifactPreview';
-import { File, Globe, FileDiff } from 'lucide-react';
+import {
+  File,
+  Globe,
+  FileDiff,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import { WorkbenchTab } from '../WorkbenchTab';
 import type { WorkbenchPreview } from './types';

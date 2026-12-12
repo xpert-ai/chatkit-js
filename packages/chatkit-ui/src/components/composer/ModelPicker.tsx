@@ -1,5 +1,9 @@
 import * as React from 'react';
-import { Bot, ChevronDown, SlidersHorizontal } from 'lucide-react';
+import {
+  Bot,
+  ChevronDown,
+  SlidersHorizontal,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { ModelOption } from '@xpert-ai/chatkit-types';
 
 import { cn } from '../../lib/utils';

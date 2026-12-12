@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowDown, CircleGauge, Plus } from 'lucide-react';
+import {
+  ArrowDown,
+  CircleGauge,
+  Plus,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import {
   ChatLayout,
   ChatComposerDock,

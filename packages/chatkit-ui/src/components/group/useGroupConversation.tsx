@@ -46,7 +46,11 @@ import {
   type FormEvent,
 } from 'react';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
-import { AtSign, Users, X } from 'lucide-react';
+import {
+  AtSign,
+  Users,
+  X,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type {
   ChatGroupMessage,
   ChatGroupSendInput,

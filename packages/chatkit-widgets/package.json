@@ -55,7 +55,6 @@
     "@a2ui/lit": "^0.8.1",
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.1.0",
-    "lucide-react": "^0.460.0",
     "markdown-it": "^14.1.0",
     "tailwind-merge": "^3.4.0",
     "@xpert-ai/chatkit-primitives": "workspace:~"

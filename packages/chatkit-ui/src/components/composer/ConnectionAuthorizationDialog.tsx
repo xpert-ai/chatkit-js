@@ -1,6 +1,6 @@
 import * as React from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Loader2, X } from 'lucide-react';
+import { Loader2, X } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { Client, RuntimeResourceAuthorization } from '@xpert-ai/xpert-sdk';
 import type { WorkspaceConnectorConnectHandler } from '@xpert-ai/chatkit-types';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';

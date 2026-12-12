@@ -16,7 +16,7 @@ describe('SendButton', () => {
       'bg-foreground',
       'text-background',
     );
-    expect(button.querySelector('.lucide-arrow-up')).toBeInTheDocument();
+    expect(button.querySelector('[data-icon-name="ArrowUp"]')).toBeInTheDocument();
   });
 
   it('keeps the stop state at the same size and shape', () => {
@@ -56,7 +56,7 @@ describe('SendButton', () => {
     );
     const button = screen.getByRole('button', { name: 'Resume' });
     expect(button).toHaveClass('size-8', 'rounded-chat-item', 'bg-foreground');
-    expect(button.querySelector('.lucide-play')).toBeInTheDocument();
+    expect(button.querySelector('[data-icon-name="Play"]')).toBeInTheDocument();
     fireEvent.click(button);
     expect(onResume).toHaveBeenCalledTimes(1);
     expect(onSubmit).not.toHaveBeenCalled();

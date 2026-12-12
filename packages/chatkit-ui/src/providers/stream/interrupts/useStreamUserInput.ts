@@ -3,6 +3,7 @@ import {
   REQUEST_USER_INPUT_RESULT_TYPE,
   REQUEST_USER_INPUT_TOOL_NAME,
   isRequestUserInputForm,
+  isRequestUserInputQuestions,
   validateUserInputValues,
   type UserInputValues,
   type ClientToolMessageInput,
@@ -114,6 +115,9 @@ export function useStreamUserInput() {
           Array.isArray(answers) && status === 'submitted' ? answers : [],
         status,
         requestId: pendingRequest.id,
+        ...(isRequestUserInputQuestions(pendingRequest.params)
+          ? { schemaVersion: 1 as const }
+          : {}),
         ...(form
           ? {
               schemaVersion: 1,

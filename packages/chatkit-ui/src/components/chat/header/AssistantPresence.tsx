@@ -1,7 +1,7 @@
 import * as React from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import type { ChatKitPetAnimationName } from '@xpert-ai/chatkit-types';
-import { Pencil, X } from 'lucide-react';
+import { Pencil, X } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import {
   AnimatePresence,
   motion,
