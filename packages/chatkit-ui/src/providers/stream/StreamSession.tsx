@@ -1,3 +1,4 @@
+import { useRuntimeActions } from '../../hooks/useRuntimeActions';
 import { useReadRecovery } from './connection/useReadRecovery';
 import { useThreadActivitySubscription } from './activity/useThreadActivitySubscription';
 import {
@@ -86,16 +87,17 @@ export const StreamSession = ({
   });
 
   const messages = useStreamMessages();
+  const { setValues } = messages;
   const reconcileExecution = useCallback(
     (threadId: string, run: AgentRunInfo) => {
       if (scope.activeThreadIdRef.current !== threadId) return;
-      messages.setValues((previous) =>
+      setValues((previous) =>
         scope.activeThreadIdRef.current === threadId
           ? reconcileAgentRun(previous, run)
           : previous,
       );
     },
-    [scope.activeThreadIdRef, messages.setValues],
+    [scope.activeThreadIdRef, setValues],
   );
   const runState = useStreamRunState();
   const followUpState = useStreamFollowUpState({ ...messages });
@@ -133,16 +135,41 @@ export const StreamSession = ({
     projectId,
   });
 
-  const runtimeActivitiesEnabled =
+  const apiConfigured =
     createMissingApiConfigurationError({
       apiUrl,
       clientSecret: credentials.runtimeClientSecret,
     }) === null;
 
+  const historyReady =
+    host.historyLoad.status !== 'loading' &&
+    host.historyLoad.status !== 'error';
+  const conversationProject = useConversationProject({
+    onResolve: scope.updateLoadedConversation,
+    client: credentials.client,
+    projectId,
+    conversationId: scope.conversationId,
+    threadId: scope.threadId ?? null,
+    isLoading: runState.isLoading,
+    historyReady,
+    historyMessageLoadVersion: messages.historyMessageLoadVersion,
+  });
+
+  const can = useRuntimeActions(
+    credentials.client,
+    assistantId,
+    conversationProject.resolved
+      ? conversationProject.projectId
+      : (conversationProject.projectId ?? projectId),
+    apiConfigured &&
+      (!scope.threadId || (historyReady && conversationProject.resolved)),
+  );
+
   const activities = useRuntimeActivities<StateType>({
     client: credentials.client,
     threadId: scope.threadId ?? null,
-    enabled: runtimeActivitiesEnabled,
+    enabled: can('sandbox.service.read'),
+    canStop: can('sandbox.service.stop'),
     getOrganizationId: credentials.getRuntimeOrganizationId,
     setError: runState.setError,
   });
@@ -159,19 +186,6 @@ export const StreamSession = ({
     resetThreadOnMount,
   });
 
-  const conversationProject = useConversationProject({
-    onResolve: scope.updateLoadedConversation,
-    client: credentials.client,
-    projectId,
-    conversationId: scope.conversationId,
-    threadId: scope.threadId ?? null,
-    isLoading: runState.isLoading,
-    historyReady:
-      host.historyLoad.status !== 'loading' &&
-      host.historyLoad.status !== 'error',
-    historyMessageLoadVersion: messages.historyMessageLoadVersion,
-  });
-
   // Keep Assistant views mounted; reset chat state only for a new binding.
   const bindingKey = JSON.stringify([
     projectId,
@@ -186,6 +200,7 @@ export const StreamSession = ({
     conversationProject.resolved &&
     conversationProject.projectId === projectId,
   );
+  const { reset } = lifecycle;
   const bindingChanged =
     previousBinding.current.key !== bindingKey &&
     (navigationChanged || !adoptingConversationProject);
@@ -196,7 +211,7 @@ export const StreamSession = ({
     scope.initialSelectedThreadRef.current = null;
     // Project changes must not reopen the old initial thread. Explicit navigation may reload it.
     if (navigationChanged) scope.consumedInitialThreadRef.current = null;
-    lifecycle.reset(navigationChanged ? (initialThread ?? null) : null, [], {
+    reset(navigationChanged ? (initialThread ?? null) : null, [], {
       suppressThreadChange: !navigationChanged,
     });
   }, [
@@ -205,7 +220,9 @@ export const StreamSession = ({
     navigationChanged,
     adoptingConversationProject,
     initialThread,
-    lifecycle.reset,
+    reset,
+    scope.initialSelectedThreadRef,
+    scope.consumedInitialThreadRef,
   ]);
 
   const refreshConversationProject = conversationProject.refresh;
@@ -223,14 +240,14 @@ export const StreamSession = ({
   useEffect(() => {
     logRuntimeActivity('stream config', {
       threadId: scope.threadId ?? null,
-      enabled: runtimeActivitiesEnabled,
+      enabled: apiConfigured,
       hasApiUrl: apiUrl.trim().length > 0,
       hasClientSecret: credentials.runtimeClientSecret.trim().length > 0,
       organizationId: credentials.runtimeOrganizationId ?? null,
     });
   }, [
     apiUrl,
-    runtimeActivitiesEnabled,
+    apiConfigured,
     credentials.runtimeClientSecret,
     credentials.runtimeOrganizationId,
     scope.threadId,
@@ -309,10 +326,7 @@ export const StreamSession = ({
   });
 
   const readSubscriptionsEnabled =
-    runtimeActivitiesEnabled &&
-    !bindingChanged &&
-    host.historyLoad.status !== 'loading' &&
-    host.historyLoad.status !== 'error';
+    apiConfigured && !bindingChanged && historyReady;
   const readScopeKey = JSON.stringify([
     assistantId,
     projectId,
@@ -395,14 +409,12 @@ export const StreamSession = ({
   );
 
   const readThreadBranches = useCallback(() => {
-    if (!scope.conversationId) return Promise.resolve([]);
-    return connection.recovery.read(
-      `branches:${scope.conversationId}`,
-      (signal) =>
-        credentials.readClient.conversations.listThreads(
-          scope.conversationId!,
-          { signal },
-        ),
+    const conversationId = scope.conversationId;
+    if (!conversationId) return Promise.resolve([]);
+    return connection.recovery.read(`branches:${conversationId}`, (signal) =>
+      credentials.readClient.conversations.listThreads(conversationId, {
+        signal,
+      }),
     );
   }, [connection.recovery, credentials.readClient, scope.conversationId]);
 
@@ -417,7 +429,7 @@ export const StreamSession = ({
         credentials.readClient.threads.getControlView(threadId, { signal }),
       );
     },
-    [connection.recovery, credentials.readClient],
+    [connection.recovery, credentials.readClient, scope.initialControlViewRef],
   );
 
   const value: StreamContextType = {

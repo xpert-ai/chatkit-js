@@ -60,7 +60,11 @@ export function PendingRuntimeServices({
   }
 
   const stopService = async (serviceId: string) => {
-    if (!serviceId || stoppingServiceIds.includes(serviceId)) {
+    if (
+      !state.canStop ||
+      !serviceId ||
+      stoppingServiceIds.includes(serviceId)
+    ) {
       return;
     }
 
@@ -126,7 +130,7 @@ export function PendingRuntimeServices({
                 className="inline-flex shrink-0 items-center justify-center rounded-chat-item text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
                 aria-label={t('chat.runtimeServices.stop')}
                 title={t('chat.runtimeServices.stop')}
-                disabled={!serviceId || isStopping}
+                disabled={!state.canStop || !serviceId || isStopping}
                 onClick={() => {
                   void stopService(serviceId);
                 }}
