@@ -44,6 +44,7 @@ function RuntimeActivitiesHarness({
   useRuntimeActivities({
     client,
     enabled,
+    canStop: true,
     threadId,
     getOrganizationId,
     setError,
@@ -110,11 +111,7 @@ describe('useRuntimeActivities', () => {
     expect(client.sandbox.listThreadServices).not.toHaveBeenCalled();
 
     rerender(
-      <RuntimeActivitiesHarness
-        client={client}
-        enabled
-        threadId="thread-1"
-      />,
+      <RuntimeActivitiesHarness client={client} enabled threadId="thread-1" />,
     );
 
     await waitFor(() => {

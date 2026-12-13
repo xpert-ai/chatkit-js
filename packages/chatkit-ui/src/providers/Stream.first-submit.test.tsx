@@ -9,6 +9,8 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sdkMocks = vi.hoisted(() => ({
+  capabilities: vi.fn(),
+  listServices: vi.fn(),
   threadsCreate: vi.fn(),
   threadsGet: vi.fn(),
   threadsDelete: vi.fn(),
@@ -32,6 +34,8 @@ vi.mock('@xpert-ai/xpert-sdk', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@xpert-ai/xpert-sdk')>();
 
   class Client {
+    assistants = { getRuntimeCapabilities: sdkMocks.capabilities };
+    sandbox = { listThreadServices: sdkMocks.listServices };
     threads = {
       create: sdkMocks.threadsCreate,
       get: sdkMocks.threadsGet,
@@ -84,17 +88,6 @@ vi.mock('nuqs', async () => {
 
 vi.mock('../hooks/useParentMessenger', () => ({
   useParentMessenger: () => parentMessenger,
-}));
-
-vi.mock('./runtime-activities', () => ({
-  logRuntimeActivity: vi.fn(),
-  useRuntimeActivities: () => ({
-    runtimeActivities: {},
-    clearRuntimeActivities: vi.fn(),
-    refreshSandboxServices: vi.fn(),
-    handleRuntimeActivityTrigger: vi.fn(),
-    stopRuntimeActivityItem: vi.fn(),
-  }),
 }));
 
 vi.mock('./Theme', () => ({ useTheme: () => ({ theme: { radius: 'soft' } }) }));
@@ -158,6 +151,10 @@ function optimisticFirstMessage() {
 describe('first submission setup', () => {
   beforeEach(() => {
     queryState.value = null;
+    sdkMocks.capabilities
+      .mockReset()
+      .mockResolvedValue({ skills: [], plugins: [], allowedActions: [] });
+    sdkMocks.listServices.mockReset().mockResolvedValue([]);
     sdkMocks.threadsCreate.mockReset();
     sdkMocks.threadsGet.mockReset().mockResolvedValue({ status: 'idle' });
     sdkMocks.threadsDelete.mockReset();
@@ -571,45 +568,67 @@ describe('first submission setup', () => {
     });
   });
 
-  it('finalizes and runs the single conversation created by the thread endpoint', async () => {
-    sdkMocks.threadsCreate.mockResolvedValue({
-      thread_id: 'thread-1',
-      metadata: { id: 'conversation-1' },
-    });
-    sdkMocks.conversationsCreate.mockResolvedValue({
-      id: 'conversation-1',
-      threadId: 'thread-1',
-    });
-    renderStream();
-
-    await act(async () => {
-      await getStream().submit(
-        { input: { input: 'Hello' } },
-        optimisticFirstMessage(),
-      );
-    });
-
-    expect(sdkMocks.conversationsCreate).toHaveBeenCalledWith(
-      expect.objectContaining({
+  it.each([
+    { access: 'public', allowedActions: [] },
+    { access: 'member', allowedActions: ['sandbox.service.read'] },
+  ])(
+    'finalizes and runs one conversation with $access action grants',
+    async ({ allowedActions }) => {
+      sdkMocks.capabilities.mockResolvedValue({
+        skills: [],
+        plugins: [],
+        allowedActions,
+      });
+      sdkMocks.threadsCreate.mockResolvedValue({
+        thread_id: 'thread-1',
+        metadata: { id: 'conversation-1' },
+      });
+      sdkMocks.conversationsCreate.mockResolvedValue({
         id: 'conversation-1',
         threadId: 'thread-1',
-        xpertId: 'xpert-1',
-        projectId: 'project-1',
-      }),
-    );
-    expect(sdkMocks.runsStream).toHaveBeenCalledWith(
-      'thread-1',
-      'xpert-1',
-      expect.objectContaining({
-        input: expect.objectContaining({ projectId: 'project-1' }),
-      }),
-    );
-    expect(sdkMocks.threadsDelete).not.toHaveBeenCalled();
-    expect(getStream().threadId).toBe('thread-1');
-    expect(getStream().conversationId).toBe('conversation-1');
-    expect(getStream().isLoading).toBe(false);
-    expect(getStream().error).toBeNull();
-  });
+      });
+      renderStream();
+
+      await act(async () => {
+        await getStream().submit(
+          { input: { input: 'Hello' } },
+          optimisticFirstMessage(),
+        );
+      });
+
+      expect(sdkMocks.conversationsCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'conversation-1',
+          threadId: 'thread-1',
+          xpertId: 'xpert-1',
+          projectId: 'project-1',
+        }),
+      );
+      expect(sdkMocks.runsStream).toHaveBeenCalledWith(
+        'thread-1',
+        'xpert-1',
+        expect.objectContaining({
+          input: expect.objectContaining({ projectId: 'project-1' }),
+        }),
+      );
+      expect(sdkMocks.capabilities).toHaveBeenCalled();
+      if (allowedActions.length) {
+        await waitFor(() =>
+          expect(sdkMocks.listServices).toHaveBeenCalledWith(
+            'thread-1',
+            expect.any(Object),
+          ),
+        );
+      } else {
+        expect(sdkMocks.listServices).not.toHaveBeenCalled();
+      }
+      expect(sdkMocks.threadsDelete).not.toHaveBeenCalled();
+      expect(getStream().threadId).toBe('thread-1');
+      expect(getStream().conversationId).toBe('conversation-1');
+      expect(getStream().isLoading).toBe(false);
+      expect(getStream().error).toBeNull();
+    },
+  );
 
   it('recovers the persisted assistant message when the transport stream ends without final content', async () => {
     sdkMocks.threadsCreate.mockResolvedValue({

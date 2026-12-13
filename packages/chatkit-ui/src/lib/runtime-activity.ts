@@ -26,11 +26,13 @@ export const SANDBOX_SERVICES_RUNNING_POLL_INTERVAL_MS = 20000;
 export type RuntimeActivityProviderId =
   typeof RUNTIME_ACTIVITY_SANDBOX_SERVICES_PROVIDER_ID;
 
-export type SandboxServiceToolName = (typeof SANDBOX_SERVICE_TOOL_NAMES)[number];
+export type SandboxServiceToolName =
+  (typeof SANDBOX_SERVICE_TOOL_NAMES)[number];
 
 export type SandboxServicesActivityState = {
   providerId: typeof RUNTIME_ACTIVITY_SANDBOX_SERVICES_PROVIDER_ID;
   services: SandboxManagedService[];
+  canStop: boolean;
   isRefreshing: boolean;
   refreshedAt: number | null;
   error: unknown | null;
@@ -83,7 +85,9 @@ type ToolComponentDataCandidate = {
   tool?: unknown;
 };
 
-function isSandboxServiceToolName(value: unknown): value is SandboxServiceToolName {
+function isSandboxServiceToolName(
+  value: unknown,
+): value is SandboxServiceToolName {
   return RUNTIME_ACTIVITY_TOOL_TRIGGER_REGISTRY.some((trigger) =>
     trigger.tools.some((tool) => tool === value),
   );
@@ -92,9 +96,7 @@ function isSandboxServiceToolName(value: unknown): value is SandboxServiceToolNa
 function isActiveSandboxServiceStatus(
   status: SandboxManagedServiceStatus,
 ): boolean {
-  return (
-    status === 'starting' || status === 'running' || status === 'stopping'
-  );
+  return status === 'starting' || status === 'running' || status === 'stopping';
 }
 
 export function hasTransitioningSandboxServices(
@@ -122,6 +124,7 @@ export function createDefaultRuntimeActivitiesState(): RuntimeActivitiesState {
     sandboxServices: {
       providerId: RUNTIME_ACTIVITY_SANDBOX_SERVICES_PROVIDER_ID,
       services: [],
+      canStop: false,
       isRefreshing: false,
       refreshedAt: null,
       error: null,

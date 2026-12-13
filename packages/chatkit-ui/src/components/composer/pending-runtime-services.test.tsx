@@ -33,6 +33,7 @@ import { PendingRuntimeServices } from './pending-runtime-services';
 function createState() {
   return {
     ...createDefaultRuntimeActivitiesState().sandboxServices,
+    canStop: true,
     services: [
       {
         id: 'service-1',
@@ -78,6 +79,21 @@ describe('PendingRuntimeServices', () => {
 
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByText('web')).not.toBeInTheDocument();
+  });
+
+  it('keeps service status visible without granting the stop action', () => {
+    const onStopService = vi.fn();
+    render(
+      <PendingRuntimeServices
+        state={{ ...createState(), canStop: false }}
+        onStopService={onStopService}
+      />,
+    );
+    const button = screen.getByRole('button', { name: 'Stop service' });
+    expect(screen.getByText('web')).toBeInTheDocument();
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(onStopService).not.toHaveBeenCalled();
   });
 
   it('calls the stop handler for a service', async () => {
