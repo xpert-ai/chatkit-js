@@ -30,6 +30,7 @@ import {
   isRunningRunStatus,
 } from '../../lib/agent-run-render-tree';
 import { isNearBottom } from '../../lib/scroll';
+import { cn } from '../../lib/utils';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import {
   toExternalAssistantMessages,
@@ -84,7 +85,8 @@ export function ExternalAssistantView({
   const cancellation = useCancelExternalAssistant(client, threadId, refresh);
   const run = runs.find((item) => item.id === selectedId);
   const isExternal = run?.info.invocationKind === 'external_assistant';
-  const isChild = run?.info.invocationKind === 'sub_agent';
+  const isChild = !conversation && run?.info.invocationKind === 'sub_agent';
+  const worker = isChild ? run.info.worker : undefined;
   const viewTitle = t(
     !conversation &&
       runs.some((item) => item.info.invocationKind === 'sub_agent')
@@ -147,85 +149,119 @@ export function ExternalAssistantView({
   }, [conversation?.executionId, conversation?.messageId]);
   return (
     <section className="flex h-full min-h-0 flex-col" aria-label={viewTitle}>
-      <header className="flex min-h-10 shrink-0 items-center justify-between gap-3 border-b px-4 py-2">
-        <div className="flex min-w-0 items-center gap-2">
-          {selectedId && !conversation && (
-            <button
-              type="button"
-              onClick={() => onSelect(null)}
-              aria-label={t('workbench.externalAssistants.back')}
-              className="rounded-chat-item p-1.5 text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </button>
-          )}
-          {conversation ? (
-            <ChatkitAvatar
-              label={title ?? ''}
-              avatar={normalizeChatkitAvatar(conversation.avatar)}
-              className="size-6"
-            />
-          ) : run ? (
-            <ExternalAssistantAvatar info={run.info} />
-          ) : (
-            <Bot
-              className="size-4 shrink-0 text-muted-foreground"
-              aria-hidden="true"
-            />
-          )}
-          <h2 className="truncate text-sm font-medium">{title}</h2>
-        </div>
-        {run?.info.model && (
-          <span
-            className="max-w-[40%] truncate text-xs text-muted-foreground"
-            title={run.info.model}
-          >
-            {run.info.model}
-          </span>
+      <header
+        className={cn(
+          'shrink-0 border-b',
+          isChild &&
+            'px-[calc(0.75rem*var(--chat-density-scale,1))] py-[calc(0.375rem*var(--chat-density-scale,1))]',
         )}
-      </header>
-      {run && !conversation && (
-        <ExecutionPath
-          run={run}
-          runs={runs}
-          onSelect={onSelect}
-          onShowMessage={onShowMessage}
-        />
-      )}
-      {isChild && !conversation && run.info.worker && (
+      >
         <div
-          className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2 text-xs text-muted-foreground"
-          role="status"
+          className={cn(
+            'flex items-center justify-between',
+            isChild ? 'gap-[var(--density-gap)]' : 'min-h-10 gap-3 px-4 py-2',
+          )}
         >
-          <span>
-            {t(
-              `workbench.externalAssistants.worker.${run.info.worker.context}`,
+          <div className="flex min-w-0 items-center gap-[var(--density-gap)]">
+            {selectedId && !conversation && (
+              <button
+                type="button"
+                onClick={() => onSelect(null)}
+                aria-label={t('workbench.externalAssistants.back')}
+                className="shrink-0 rounded-chat-item p-[calc(0.375rem*var(--chat-density-scale,1))] text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </button>
             )}
-          </span>
-          <span>
-            {t(
-              `workbench.externalAssistants.worker.${run.info.worker.returnMode}`,
+            {conversation ? (
+              <ChatkitAvatar
+                label={title ?? ''}
+                avatar={normalizeChatkitAvatar(conversation.avatar)}
+                className="size-6"
+              />
+            ) : run ? (
+              <ExternalAssistantAvatar info={run.info} />
+            ) : (
+              <Bot
+                className="size-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
             )}
-          </span>
-          {run.info.worker.notification && (
-            <span className="font-medium text-foreground">
-              {t(
-                `workbench.externalAssistants.worker.${run.info.worker.notification}`,
-              )}
+            <h2
+              className="truncate text-sm font-medium"
+              title={title ?? undefined}
+            >
+              {title}
+            </h2>
+          </div>
+          {run?.info.model && (
+            <span
+              className="max-w-[40%] truncate text-xs text-muted-foreground"
+              title={run.info.model}
+            >
+              {run.info.model}
             </span>
           )}
-          {run.info.worker.incomplete && (
-            <span>{t('workbench.externalAssistants.worker.incomplete')}</span>
-          )}
         </div>
-      )}
+        {run && !conversation && (
+          <div
+            className={
+              isChild
+                ? 'flex flex-wrap items-center gap-x-[var(--density-gap)] gap-y-[calc(0.25rem*var(--chat-density-scale,1))] text-xs text-muted-foreground'
+                : 'border-t px-2 py-1 empty:hidden'
+            }
+          >
+            <ExecutionPath
+              run={run}
+              runs={runs}
+              onSelect={onSelect}
+              onShowMessage={onShowMessage}
+            />
+            {worker && (
+              <div
+                className="flex flex-wrap items-center gap-x-[var(--density-gap)] gap-y-[calc(0.25rem*var(--chat-density-scale,1))]"
+                role="status"
+              >
+                <span>
+                  {t(`workbench.externalAssistants.worker.${worker.context}`)}
+                </span>
+                <span>
+                  {t(
+                    `workbench.externalAssistants.worker.${worker.returnMode}`,
+                  )}
+                </span>
+                {worker.notification && (
+                  <span className="font-medium text-foreground">
+                    {t(
+                      `workbench.externalAssistants.worker.${worker.notification}`,
+                    )}
+                  </span>
+                )}
+                {worker.incomplete && (
+                  <span>
+                    {t('workbench.externalAssistants.worker.incomplete')}
+                  </span>
+                )}
+              </div>
+            )}
+            {isChild && (
+              <div className="ml-auto flex">
+                <AgentRunStatus info={run.info} />
+              </div>
+            )}
+          </div>
+        )}
+      </header>
       <div
         ref={scrollRef}
         onScroll={() => {
           if (scrollRef.current)
             followRef.current = isNearBottom(scrollRef.current);
         }}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4"
+        className={cn(
+          'min-h-0 flex-1 overflow-y-auto overscroll-contain p-4',
+          isChild && 'pt-[calc(0.75rem*var(--chat-density-scale,1))]',
+        )}
       >
         {conversation ? (
           <div
@@ -266,24 +302,26 @@ export function ExternalAssistantView({
             data-external-assistant-execution={run.id}
             data-agent-kind={run.info.invocationKind}
           >
-            <div className="flex items-center justify-between gap-2">
-              <AgentRunStatus info={run.info} />
-              {isExternal &&
-                cancellation.available &&
-                isRunningRunStatus(run.info.status) && (
-                  <ExternalAssistantCancelButton
-                    name={title ?? ''}
-                    onCancel={() => {
-                      void cancellation.cancel(run.info);
-                    }}
-                    pending={cancellation.request(run.id)?.pending}
-                    requested={Boolean(
-                      cancellation.request(run.id) &&
-                      !cancellation.request(run.id)?.error,
-                    )}
-                  />
-                )}
-            </div>
+            {!isChild && (
+              <div className="flex items-center justify-between gap-2">
+                <AgentRunStatus info={run.info} />
+                {isExternal &&
+                  cancellation.available &&
+                  isRunningRunStatus(run.info.status) && (
+                    <ExternalAssistantCancelButton
+                      name={title ?? ''}
+                      onCancel={() => {
+                        void cancellation.cancel(run.info);
+                      }}
+                      pending={cancellation.request(run.id)?.pending}
+                      requested={Boolean(
+                        cancellation.request(run.id) &&
+                        !cancellation.request(run.id)?.error,
+                      )}
+                    />
+                  )}
+              </div>
+            )}
             {cancellation.request(run.id)?.error && (
               <p role="alert" className="text-sm text-destructive">
                 {cancellation.request(run.id)?.error}

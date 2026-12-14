@@ -51,7 +51,7 @@ export function ExecutionPath({
   return (
     <nav
       aria-label={t('workbench.externalAssistants.path')}
-      className="flex min-w-0 items-center gap-1 border-b px-2 py-1 text-xs text-muted-foreground"
+      className="flex min-w-0 max-w-full items-center gap-[calc(0.25rem*var(--chat-density-scale,1))] text-xs text-muted-foreground"
     >
       <div className="flex min-w-0 flex-1 items-center overflow-x-auto">
         {messageId && onShowMessage && (
