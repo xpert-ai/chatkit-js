@@ -5,7 +5,7 @@ import { createSharedCapabilityRead } from '../lib/shared-capability-read';
 
 // The composer and action controls share the same pending SDK read, not a cross-session grant cache.
 const read = createSharedCapabilityRead<RuntimeCapabilitiesResponse>();
-const actionsSchema = z.object({ allowedActions: z.array(z.string()) });
+const actionsSchema = z.array(z.string());
 
 export function readRuntimeCapabilities(
   client: Client<unknown>,
@@ -46,11 +46,9 @@ export function useRuntimeActions(
     void pending.promise.then(
       (payload) => {
         if (!active) return;
-        const grants = actionsSchema.safeParse(payload);
+        const grants = actionsSchema.safeParse(payload?.allowedActions);
         setResult(
-          grants.success
-            ? { scope, actions: new Set(grants.data.allowedActions) }
-            : null,
+          grants.success ? { scope, actions: new Set(grants.data) } : null,
         );
       },
       () => {
