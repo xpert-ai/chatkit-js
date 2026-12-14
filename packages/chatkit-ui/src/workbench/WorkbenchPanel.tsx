@@ -41,6 +41,7 @@ import type {
 } from '@xpert-ai/xpert-sdk';
 import type { ChatKitOptions } from '@xpert-ai/chatkit-types';
 import type { WorkbenchRuntime } from './WorkbenchRuntime';
+import type { useMessageFocus } from './useMessageFocus';
 import { useChatkitTranslation } from '../i18n/useChatkitTranslation';
 import { ExternalAssistantView } from './external-assistant/ExternalAssistantView';
 import {
@@ -113,6 +114,7 @@ type WorkbenchPanelProps = {
   workbenchMessages: ReturnType<typeof toWorkbenchMessages>;
   selectedExternalId: string | null;
   onSelectExternal: (id: string | null) => void;
+  onFocusMessage?: ReturnType<typeof useMessageFocus>;
   onCloseExternal: () => void;
   options?: ChatKitOptions | null;
   stream: WorkbenchRuntime;
@@ -176,6 +178,7 @@ export function WorkbenchPanel({
   workbenchMessages,
   selectedExternalId,
   onSelectExternal,
+  onFocusMessage,
   onCloseExternal,
   options,
   stream,
@@ -199,6 +202,10 @@ export function WorkbenchPanel({
   onClientCommand,
 }: WorkbenchPanelProps) {
   const { t } = useChatkitTranslation();
+  const { conversationId, threadId } = stream;
+  const hasSubAgents =
+    !groupRecord &&
+    externalRuns.some((run) => run.info.invocationKind === 'sub_agent');
   const mainChat = useWorkbenchChat();
   const terminalScope = JSON.stringify([
     stream.apiUrl,
@@ -364,14 +371,22 @@ export function WorkbenchPanel({
             {externalViewOpen && (
               <WorkbenchTab
                 key={EXTERNAL_ASSISTANTS_VIEW_KEY}
-                label={t('workbench.externalAssistants.title')}
+                label={t(
+                  hasSubAgents
+                    ? 'workbench.externalAssistants.runsTitle'
+                    : 'workbench.externalAssistants.title',
+                )}
                 icon={<Bot size={16} />}
                 selected={activeViewKey === EXTERNAL_ASSISTANTS_VIEW_KEY}
                 id={externalTabId}
                 panelId={`${externalTabId}-panel`}
                 onSelect={() => onSelect(EXTERNAL_ASSISTANTS_VIEW_KEY)}
                 close={{
-                  label: t('workbench.externalAssistants.close'),
+                  label: t(
+                    hasSubAgents
+                      ? 'workbench.externalAssistants.closeRuns'
+                      : 'workbench.externalAssistants.close',
+                  ),
                   onClick: onCloseExternal,
                 }}
               />
@@ -616,6 +631,17 @@ export function WorkbenchPanel({
                 runs={externalRuns}
                 selectedId={selectedExternalId}
                 onSelect={onSelectExternal}
+                onShowMessage={
+                  !groupRecord && onFocusMessage && conversationId && threadId
+                    ? (messageId) => {
+                        void onFocusMessage({
+                          messageId,
+                          conversationId,
+                          threadId,
+                        });
+                      }
+                    : undefined
+                }
                 active={
                   visible && activeViewKey === EXTERNAL_ASSISTANTS_VIEW_KEY
                 }

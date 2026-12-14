@@ -30,6 +30,24 @@ const target = {
   messageId: 'old-human',
 };
 describe('message focus', () => {
+  it('returns to a rendered parent message before history is available', async () => {
+    const input = fixture();
+    const anchor = document.createElement('div');
+    anchor.dataset.messageNavigationId = target.messageId;
+    anchor.scrollIntoView = vi.fn();
+    input.rootRef.current.append(anchor);
+    const { result } = renderHook(() =>
+      useMessageFocus({ ...input, history: undefined, historyReady: false }),
+    );
+    let completed: Promise<unknown> | undefined;
+    act(() => {
+      completed = result.current(target);
+    });
+    await expect(completed).resolves.toMatchObject({ success: true });
+    expect(input.revealMessage).toHaveBeenCalledOnce();
+    expect(anchor.scrollIntoView).toHaveBeenCalledOnce();
+    expect(input.loadMore).not.toHaveBeenCalled();
+  });
   it('loads older history, scrolls and highlights the exact message', async () => {
     const input = fixture();
     input.rootRef.current.hidden = true;

@@ -393,7 +393,10 @@ function refreshAgentNodeOrder(node: AgentRunRenderNode): number {
 }
 
 function markIncompleteAgentRunStatusSuccess(node: AgentRunRenderNode) {
-  if (normalizeRunStatus(node.info.status) === 'pending') {
+  if (
+    node.info.invocationKind !== 'sub_agent' &&
+    normalizeRunStatus(node.info.status) === 'pending'
+  ) {
     node.info.status = 'success';
   }
 

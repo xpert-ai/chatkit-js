@@ -13,6 +13,7 @@ import {
   needsProcessAttention,
 } from '../../../lib/assistant-presentation';
 import { getBubbleContentKind } from '../../../lib/message-presentation';
+import { isWorkbenchInvocation } from '../../../lib/agent-runs';
 import { AgentRunGroup } from './agent-run-group';
 import { ExternalAssistantRunRow } from './external-assistant-run-row';
 import {
@@ -243,7 +244,7 @@ function renderAssistantRenderUnits(
 
     flushEntries(true);
     if (
-      unit.node.info.invocationKind === 'external_assistant' &&
+      isWorkbenchInvocation(unit.node.info) &&
       options?.onOpenExternalAssistant
     ) {
       rendered.push(

@@ -32,6 +32,18 @@
   display: none;
 }
 
+/* The execution transcript uses a compact message rhythm within the active theme. */
+[data-agent-kind='sub_agent'] [data-slot='chatkit-message-list'] {
+  --chat-bubble-radius: min(0.25rem, var(--chat-panel-radius, var(--radius)));
+}
+[data-agent-kind='sub_agent'] [data-slot='chatkit-message-list'] > :not(:last-child) {
+  margin-block-end: calc(0.625rem * var(--chat-density-scale, 1));
+}
+[data-agent-kind='sub_agent'] [data-human-bubble],
+[data-invocation-kind='sub_agent'] > button {
+  border-radius: min(0.25rem, var(--chat-item-radius, var(--radius)));
+}
+
 /* The bubble owns the outer surface; leaf content keeps its internal controls. */
 .chatkit-message-bubble > div > [data-slot='card'],
 .chatkit-message-bubble > [data-slot='card'],

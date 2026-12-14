@@ -19,7 +19,13 @@ export function useCancelExternalAssistant(
   const keyFor = (id: string) => `${threadId}:${id}`;
 
   const cancel = async (info: AgentRunInfo) => {
-    if (!client || !threadId || !isRunningRunStatus(info.status)) return;
+    if (
+      info.invocationKind !== 'external_assistant' ||
+      !client ||
+      !threadId ||
+      !isRunningRunStatus(info.status)
+    )
+      return;
     const key = keyFor(info.id);
     if (locked.current.has(key)) return;
     locked.current.add(key);

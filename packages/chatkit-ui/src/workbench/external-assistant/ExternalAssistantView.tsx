@@ -6,6 +6,7 @@ import {
   normalizeChatkitAvatar,
 } from '../../components/ui/chatkit-avatar';
 import { ExternalAssistantCancelButton } from '../../components/thread/messages/external-assistant-cancel-button';
+import { ExecutionPath } from './ExecutionPath';
 import { useCancelExternalAssistant } from './useCancelExternalAssistant';
 import { useExternalAssistantRunSync } from './useExternalAssistantRunSync';
 import type { AgentRunInfo } from '../../lib/agent-runs';
@@ -39,6 +40,7 @@ export function ExternalAssistantView({
   runs: sourceRuns,
   selectedId,
   onSelect,
+  onShowMessage,
   messages,
   organizationId,
   apiUrl,
@@ -58,6 +60,7 @@ export function ExternalAssistantView({
   runs: ExternalAssistantRun[];
   selectedId: string | null;
   onSelect: (id: string | null) => void;
+  onShowMessage?: (messageId: string) => void;
   messages: ChatkitMessage[];
   organizationId?: string;
   apiUrl?: string;
@@ -80,7 +83,18 @@ export function ExternalAssistantView({
   });
   const cancellation = useCancelExternalAssistant(client, threadId, refresh);
   const run = runs.find((item) => item.id === selectedId);
-  const assistant = useAssistantInfo(client, run?.info.xpertId);
+  const isExternal = run?.info.invocationKind === 'external_assistant';
+  const isChild = run?.info.invocationKind === 'sub_agent';
+  const viewTitle = t(
+    !conversation &&
+      runs.some((item) => item.info.invocationKind === 'sub_agent')
+      ? 'workbench.externalAssistants.runsTitle'
+      : 'workbench.externalAssistants.title',
+  );
+  const assistant = useAssistantInfo(
+    client,
+    isExternal ? run.info.xpertId : undefined,
+  );
   const presentation = resolveMessagePresentation(
     messagePresentation,
     readAssistantMessagePresentation(assistant?.config),
@@ -110,7 +124,7 @@ export function ExternalAssistantView({
     conversation?.title ??
     (run
       ? getAgentRunTitle(run.info, t('message.agentRun.defaultTitle'))
-      : t('workbench.externalAssistants.title'));
+      : viewTitle);
   const transcript = React.useMemo(
     () => (run ? toExternalAssistantMessages(run) : []),
     [run],
@@ -132,10 +146,7 @@ export function ExternalAssistantView({
     followRef.current = false;
   }, [conversation?.executionId, conversation?.messageId]);
   return (
-    <section
-      className="flex h-full min-h-0 flex-col"
-      aria-label={t('workbench.externalAssistants.title')}
-    >
+    <section className="flex h-full min-h-0 flex-col" aria-label={viewTitle}>
       <header className="flex min-h-10 shrink-0 items-center justify-between gap-3 border-b px-4 py-2">
         <div className="flex min-w-0 items-center gap-2">
           {selectedId && !conversation && (
@@ -173,6 +184,41 @@ export function ExternalAssistantView({
           </span>
         )}
       </header>
+      {run && !conversation && (
+        <ExecutionPath
+          run={run}
+          runs={runs}
+          onSelect={onSelect}
+          onShowMessage={onShowMessage}
+        />
+      )}
+      {isChild && !conversation && run.info.worker && (
+        <div
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2 text-xs text-muted-foreground"
+          role="status"
+        >
+          <span>
+            {t(
+              `workbench.externalAssistants.worker.${run.info.worker.context}`,
+            )}
+          </span>
+          <span>
+            {t(
+              `workbench.externalAssistants.worker.${run.info.worker.returnMode}`,
+            )}
+          </span>
+          {run.info.worker.notification && (
+            <span className="font-medium text-foreground">
+              {t(
+                `workbench.externalAssistants.worker.${run.info.worker.notification}`,
+              )}
+            </span>
+          )}
+          {run.info.worker.incomplete && (
+            <span>{t('workbench.externalAssistants.worker.incomplete')}</span>
+          )}
+        </div>
+      )}
       <div
         ref={scrollRef}
         onScroll={() => {
@@ -218,10 +264,12 @@ export function ExternalAssistantView({
             ref={contentRef}
             className="mx-auto max-w-3xl space-y-4"
             data-external-assistant-execution={run.id}
+            data-agent-kind={run.info.invocationKind}
           >
             <div className="flex items-center justify-between gap-2">
               <AgentRunStatus info={run.info} />
-              {cancellation.available &&
+              {isExternal &&
+                cancellation.available &&
                 isRunningRunStatus(run.info.status) && (
                   <ExternalAssistantCancelButton
                     name={title ?? ''}
@@ -251,12 +299,22 @@ export function ExternalAssistantView({
                   : JSON.stringify(run.info.error)}
               </pre>
             )}
-            {!isRunningRunStatus(run.info.status) &&
-              run.segments.every(
-                ({ node }) => !node.entries.length && !node.children.length,
+            {(isChild || !isRunningRunStatus(run.info.status)) &&
+              !transcript.some(
+                (message) =>
+                  message.type === 'assistant' &&
+                  (message.content?.length ||
+                    message.reasoning?.length ||
+                    message.agentRuns?.length),
               ) && (
                 <p className="text-sm text-muted-foreground">
-                  {t('workbench.externalAssistants.noMessages')}
+                  {t(
+                    isChild
+                      ? isRunningRunStatus(run.info.status)
+                        ? 'workbench.externalAssistants.waitingSteps'
+                        : 'workbench.externalAssistants.noSteps'
+                      : 'workbench.externalAssistants.noMessages',
+                  )}
                 </p>
               )}
             <MessageList
@@ -292,7 +350,8 @@ export function ExternalAssistantView({
                   info={item.info}
                   onOpen={onSelect}
                   onCancel={
-                    cancellation.available
+                    cancellation.available &&
+                    item.info.invocationKind === 'external_assistant'
                       ? () => {
                           void cancellation.cancel(item.info);
                         }
@@ -321,7 +380,7 @@ export function ExternalAssistantView({
                 type="button"
                 disabled={loadingMore}
                 onClick={onLoadMore}
-                className="rounded-md border px-3 py-2 text-sm hover:bg-muted disabled:opacity-50"
+                className="rounded-chat-item border px-3 py-2 text-sm hover:bg-muted disabled:opacity-50"
               >
                 {t(
                   loadingMore
