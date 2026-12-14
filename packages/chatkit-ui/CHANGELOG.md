@@ -1,5 +1,12 @@
 # @xpert-ai/chatkit-ui
 
+## 0.31.2
+
+### Patch Changes
+
+- Prevent duplicate user messages when a server acknowledgement arrives after a conversation refresh. Keep separately submitted messages with identical text and preserve local composer metadata.
+- 10e1f52: Keep narrow-screen Workbench drawers open when users select views or customize tools in portaled menus, including menus in the floating conversation. Preserve outside-click dismissal and Escape handling so Escape closes the active menu before the drawer.
+
 ## 0.31.1
 
 ### Patch Changes
