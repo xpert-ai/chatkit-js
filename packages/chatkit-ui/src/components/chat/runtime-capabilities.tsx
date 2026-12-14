@@ -1,6 +1,6 @@
 import * as React from 'react';
 import type { Client } from '@xpert-ai/xpert-sdk';
-import { createSharedCapabilityRead } from '../../lib/shared-capability-read';
+import { readRuntimeCapabilities } from '../../hooks/useRuntimeActions';
 import { createMessageId } from '../../lib/utils';
 import { isRuntimeCapabilitiesSelection } from '../../lib/message-metadata';
 import {
@@ -67,9 +67,6 @@ type RuntimeCapabilitiesStateParams = {
   disabled: boolean;
   scopeReady?: boolean;
 };
-
-const readRuntimeCapabilities =
-  createSharedCapabilityRead<RuntimeCapabilitiesWithCommands>();
 
 type RuntimeCapabilitiesComposerActionsParams = {
   runtimeCapabilities: RuntimeCapabilitiesWithCommands | null;
@@ -414,15 +411,7 @@ export function useRuntimeCapabilitiesState({
     setRuntimeCapabilities(null);
     setRuntimeCapabilityPalette(null);
 
-    const pending = readRuntimeCapabilities(
-      client,
-      [assistantId, projectId],
-      (signal) =>
-        client.assistants.getRuntimeCapabilities(assistantId, {
-          ...(projectId ? { projectId } : {}),
-          signal,
-        }),
-    );
+    const pending = readRuntimeCapabilities(client, assistantId, projectId);
     void pending.promise
       .then((payload) => {
         if (!active) return;

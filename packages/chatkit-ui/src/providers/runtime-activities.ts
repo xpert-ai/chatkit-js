@@ -14,7 +14,8 @@ import {
 export type UseRuntimeActivitiesOptions<TState> = {
   client: Client<TState>;
   threadId: string | null;
-  enabled?: boolean;
+  enabled: boolean;
+  canStop: boolean;
   getOrganizationId: () => string | undefined;
   setError: React.Dispatch<React.SetStateAction<unknown>>;
 };
@@ -117,7 +118,8 @@ function useDocumentVisibilityState(): DocumentVisibilityState {
 export function useRuntimeActivities<TState>({
   client,
   threadId,
-  enabled = true,
+  enabled,
+  canStop,
   getOrganizationId,
   setError,
 }: UseRuntimeActivitiesOptions<TState>): UseRuntimeActivitiesResult {
@@ -126,13 +128,20 @@ export function useRuntimeActivities<TState>({
       createDefaultRuntimeActivitiesState(),
     );
   const runtimeActivityVersionRef = React.useRef(0);
+  const active = React.useRef<{
+    client: Client<TState>;
+    threadId: string;
+    canStop: boolean;
+    refresh: UseRuntimeActivitiesResult['refreshSandboxServices'];
+  } | null>(null);
   const sandboxServicesRefreshPromiseRef = React.useRef<Promise<void> | null>(
     null,
   );
   const sandboxServicesAbortRef = React.useRef<AbortController | null>(null);
   const hydratedSandboxServicesThreadRef = React.useRef<string | null>(null);
-  const hydratedSandboxServicesClientRef =
-    React.useRef<Client<TState> | null>(null);
+  const hydratedSandboxServicesClientRef = React.useRef<Client<TState> | null>(
+    null,
+  );
   const pageVisibilityState = useDocumentVisibilityState();
   const previousPageVisibilityStateRef =
     React.useRef<DocumentVisibilityState>(pageVisibilityState);
@@ -158,11 +167,16 @@ export function useRuntimeActivities<TState>({
       const targetThreadId = normalizeThreadIdentifier(
         options?.targetThreadId ?? threadId ?? null,
       );
-      if (!enabled || !targetThreadId) {
+      if (
+        !enabled ||
+        !targetThreadId ||
+        active.current?.client !== client ||
+        active.current.threadId !== targetThreadId
+      ) {
         logRuntimeActivity('skip sandbox services refresh', {
           enabled,
           targetThreadId,
-          reason: !enabled ? 'disabled' : 'missing-thread',
+          reason: !targetThreadId ? 'missing-thread' : 'inactive-or-denied',
         });
         return;
       }
@@ -284,27 +298,40 @@ export function useRuntimeActivities<TState>({
     },
     [abortSandboxServicesRefresh, client, enabled, getOrganizationId, threadId],
   );
-  const refreshSandboxServicesRef = React.useRef(refreshSandboxServices);
 
-  React.useEffect(() => {
-    refreshSandboxServicesRef.current = refreshSandboxServices;
-  }, [refreshSandboxServices]);
+  // A stream can retain its first callback while a thread is created or permissions change.
+  React.useLayoutEffect(() => {
+    const id = normalizeThreadIdentifier(threadId);
+    if (!enabled || !id) return;
+    active.current = {
+      client,
+      threadId: id,
+      canStop,
+      refresh: refreshSandboxServices,
+    };
+    return () => {
+      active.current = null;
+    };
+  }, [enabled, client, threadId, canStop, refreshSandboxServices]);
 
   const handleRuntimeActivityTrigger = React.useCallback(
     (trigger: RuntimeActivityTrigger) => {
-      if (trigger.providerId === RUNTIME_ACTIVITY_SANDBOX_SERVICES_PROVIDER_ID) {
+      if (
+        active.current?.client === client &&
+        trigger.providerId === RUNTIME_ACTIVITY_SANDBOX_SERVICES_PROVIDER_ID
+      ) {
         logRuntimeActivity('sandbox services tool trigger', {
           tool: trigger.tool,
           componentId: trigger.componentId,
           threadId: trigger.threadId,
         });
-        void refreshSandboxServices({
+        void active.current.refresh({
           targetThreadId: trigger.threadId,
           force: true,
         });
       }
     },
-    [refreshSandboxServices],
+    [client],
   );
 
   const stopRuntimeActivityItem = React.useCallback(
@@ -317,12 +344,19 @@ export function useRuntimeActivities<TState>({
       }
 
       const targetThreadId = normalizeThreadIdentifier(threadId);
-      if (!enabled || !targetThreadId) {
+      if (
+        !enabled ||
+        !canStop ||
+        !targetThreadId ||
+        !active.current?.canStop ||
+        active.current.client !== client ||
+        active.current.threadId !== targetThreadId
+      ) {
         logRuntimeActivity('skip stopping sandbox service', {
           enabled,
           targetThreadId,
           itemId,
-          reason: !enabled ? 'disabled' : 'missing-thread',
+          reason: !targetThreadId ? 'missing-thread' : 'inactive-or-denied',
         });
         return;
       }
@@ -336,6 +370,7 @@ export function useRuntimeActivities<TState>({
         },
       }));
 
+      const version = runtimeActivityVersionRef.current;
       try {
         logRuntimeActivity('stop sandbox service start', {
           targetThreadId,
@@ -344,12 +379,16 @@ export function useRuntimeActivities<TState>({
         await client.sandbox.stopThreadService(targetThreadId, itemId, {
           organizationId: getOrganizationId(),
         });
+        if (version !== runtimeActivityVersionRef.current) return;
         await refreshSandboxServices({
           targetThreadId,
           force: true,
         });
       } catch (stopError) {
-        if (isAbortError(stopError)) {
+        if (
+          isAbortError(stopError) ||
+          version !== runtimeActivityVersionRef.current
+        ) {
           return;
         }
         setError(stopError);
@@ -365,6 +404,7 @@ export function useRuntimeActivities<TState>({
     },
     [
       client,
+      canStop,
       enabled,
       getOrganizationId,
       refreshSandboxServices,
@@ -412,7 +452,7 @@ export function useRuntimeActivities<TState>({
     hydratedSandboxServicesThreadRef.current = activeThreadId;
     hydratedSandboxServicesClientRef.current = client;
     clearRuntimeActivities();
-    void refreshSandboxServicesRef.current({
+    void active.current?.refresh({
       targetThreadId: activeThreadId,
       force: true,
     });
@@ -498,12 +538,21 @@ export function useRuntimeActivities<TState>({
     threadId,
   ]);
 
-  React.useEffect(() => abortSandboxServicesRefresh, [
-    abortSandboxServicesRefresh,
-  ]);
+  React.useEffect(
+    () => abortSandboxServicesRefresh,
+    [abortSandboxServicesRefresh],
+  );
+
+  const visibleActivities = React.useMemo(() => {
+    if (!enabled || !threadId) return createDefaultRuntimeActivitiesState();
+    return {
+      ...runtimeActivities,
+      sandboxServices: { ...runtimeActivities.sandboxServices, canStop },
+    };
+  }, [enabled, threadId, runtimeActivities, canStop]);
 
   return {
-    runtimeActivities,
+    runtimeActivities: visibleActivities,
     clearRuntimeActivities,
     refreshSandboxServices,
     handleRuntimeActivityTrigger,
