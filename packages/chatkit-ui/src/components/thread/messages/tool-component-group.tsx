@@ -178,12 +178,15 @@ export function ToolComponentGroup({
                 onInteract={retainGroup}
                 isGroupExpanded={isExpanded}
                 fileChanges={fileChanges[index]}
+                showInlineImages={!compactImageGroup}
               />
             ))}
           </ul>
         </AnimatedDisclosure>
       </div>
-      <ToolImageMessages items={items} timeline />
+      {compactImageGroup && (
+        <ToolImageMessages items={items} variant="timeline" />
+      )}
     </>
   );
 }

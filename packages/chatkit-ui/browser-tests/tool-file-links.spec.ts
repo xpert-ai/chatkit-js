@@ -37,6 +37,29 @@ test.afterAll(async () => {
   if (cache) await rm(cache, { recursive: true, force: true });
 });
 
+test('reopens the file tooltip when focus returns during its exit animation', async ({
+  page,
+}) => {
+  await page.goto(`${origin}dev/tool-files/`);
+  // Keep the outgoing portal mounted so the overlap is independent of CPU speed.
+  await page.addStyleTag({
+    content:
+      '[data-slot="tooltip-content"][data-state="closed"] { animation-play-state: paused; }',
+  });
+  const link = page.getByRole('link', { name: 'verification.md', exact: true });
+  const tooltip = page.locator('[data-slot="tooltip-content"]');
+  await link.focus();
+  await expect(page.getByRole('tooltip')).toBeVisible();
+  await page.keyboard.press('Shift+Tab');
+  await expect(tooltip).toHaveAttribute('data-state', 'closed');
+  await page.keyboard.press('Tab');
+  await expect(link).toBeFocused();
+  await expect(link).toHaveAccessibleDescription(
+    'sops/feature-pr-manual-20261211/stages/verification.md',
+  );
+  await expect(page.getByRole('tooltip')).toBeVisible();
+});
+
 for (const dark of [false, true]) {
   test(`file links, hover and keyboard (${dark ? 'dark/sharp/compact' : 'light/round/spacious'})`, async ({
     page,

@@ -144,7 +144,7 @@ describe('Chat composer layout', () => {
     mocks.theme = { radius: 'pill', density: 'spacious' };
     rerender(<Chat clientSecret="secret" options={baseChatOptions} />);
     expect(shell).toHaveStyle(
-      '--chat-panel-radius: calc(var(--radius, 0.625rem) + 12px); --chat-density-scale: 1.25',
+      '--chat-panel-radius: calc(var(--radius, 0.625rem) + 22px); --chat-density-scale: 1.25',
     );
   });
 

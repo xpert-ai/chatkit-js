@@ -18,6 +18,7 @@ import type { useChatViewport } from '../messages/useChatViewport';
 import type { useRuntimeCapabilitiesState } from '../runtime-capabilities';
 import type { useChatEnvironment } from '../session/useChatEnvironment';
 import { useWorkbench } from '../../../workbench/context';
+import { useWorkbenchChat } from '../../../workbench/floating-chat/context';
 
 const TASK_SUMMARY_PANEL_WIDTH_REM = 20;
 
@@ -70,6 +71,9 @@ export function useChatTaskSummary({
   surface = 'main',
 }: ChatTaskSummaryOptions) {
   const workbench = useWorkbench();
+  const workbenchChat = useWorkbenchChat();
+  const floatingPresentation =
+    surface !== 'side' && Boolean(workbenchChat?.floating);
   const sideChats = workbench.sideChatEnabled ? workbench.sideChats : undefined;
   const taskSummaryEnabled =
     options?.taskSummary?.enabled ?? Boolean(sideChats);
@@ -77,9 +81,16 @@ export function useChatTaskSummary({
   const [dockedHeaderHeight, setDockedHeaderHeight] = React.useState<
     number | null
   >(null);
+  const effectiveDockedHeaderHeight = floatingPresentation
+    ? null
+    : dockedHeaderHeight;
   const taskSummaryDocked =
-    characterPresentation || dockedHeaderHeight !== null;
+    !floatingPresentation &&
+    (characterPresentation || effectiveDockedHeaderHeight !== null);
   const [taskSummaryOpen, setTaskSummaryOpen] = React.useState(false);
+  const effectiveTaskSummaryOpen = floatingPresentation
+    ? false
+    : taskSummaryOpen;
   const manuallyClosedTaskSummaryConversationIdsRef = React.useRef(
     new Set<string>(),
   );
@@ -209,7 +220,7 @@ export function useChatTaskSummary({
   const taskSummary = useTaskSummary({
     enabled:
       taskSummaryEnabled &&
-      taskSummaryOpen &&
+      effectiveTaskSummaryOpen &&
       stream.runtimeScopeReady !== false,
     conversationId: surface === 'side' ? null : taskSummaryConversationId,
     client: stream.client,
@@ -252,6 +263,7 @@ export function useChatTaskSummary({
     const chatColumn = chatColumnRef.current;
     if (
       characterPresentation ||
+      floatingPresentation ||
       !taskSummaryEnabled ||
       !viewport ||
       !chatColumn
@@ -263,6 +275,10 @@ export function useChatTaskSummary({
     const updateDockedState = () => {
       const viewportRect = viewport.getBoundingClientRect();
       const chatColumnRect = chatColumn.getBoundingClientRect();
+      if (viewportRect.width <= 0 || chatColumnRect.width <= 0) {
+        setDockedHeaderHeight(null);
+        return;
+      }
       const rootFontSize = Number.parseFloat(
         window.getComputedStyle(document.documentElement).fontSize,
       );
@@ -295,18 +311,24 @@ export function useChatTaskSummary({
     layoutMaxWidth,
     taskSummaryEnabled,
     characterPresentation,
+    floatingPresentation,
     options?.header?.enabled,
     viewportRef,
     chatColumnRef,
   ]);
 
   const taskSummaryAvailable = Boolean(
+    !floatingPresentation &&
     taskSummaryEnabled &&
     (characterPresentation || (stream.threadId && taskSummaryConversationId)),
   );
 
   const handleTaskSummaryOpenChange = React.useCallback(
     (open: boolean) => {
+      if (floatingPresentation) {
+        setTaskSummaryOpen(false);
+        return;
+      }
       setTaskSummaryOpen(open);
       if (!taskSummaryConversationId) return;
       if (open) {
@@ -319,22 +341,28 @@ export function useChatTaskSummary({
         taskSummaryConversationId,
       );
     },
-    [taskSummaryConversationId],
+    [floatingPresentation, taskSummaryConversationId],
   );
 
   React.useEffect(() => {
-    if (characterPresentation) {
+    if (characterPresentation || floatingPresentation) {
       setTaskSummaryOpen(false);
       return;
     }
     if (!taskSummaryDocked) {
       setTaskSummaryOpen(false);
     }
-  }, [taskSummaryDocked, characterPresentation, stream.assistantId]);
+  }, [
+    taskSummaryDocked,
+    characterPresentation,
+    floatingPresentation,
+    stream.assistantId,
+  ]);
 
   React.useEffect(() => {
     if (
       characterPresentation ||
+      floatingPresentation ||
       !taskSummaryDocked ||
       !taskSummaryAvailable ||
       !taskSummaryConversationId ||
@@ -351,6 +379,7 @@ export function useChatTaskSummary({
     taskSummaryConversationId,
     taskSummaryDocked,
     characterPresentation,
+    floatingPresentation,
   ]);
 
   const taskSummaryProps: TaskSummaryProps = {
@@ -368,11 +397,11 @@ export function useChatTaskSummary({
     onOpenResource: openTaskSummaryResource,
   };
   return {
-    dockedHeaderHeight,
+    dockedHeaderHeight: effectiveDockedHeaderHeight,
     taskSummaryDocked,
     taskSummaryAvailable,
     taskSummaryProps,
-    taskSummaryOpen,
+    taskSummaryOpen: effectiveTaskSummaryOpen,
     handleTaskSummaryOpenChange,
   };
 }

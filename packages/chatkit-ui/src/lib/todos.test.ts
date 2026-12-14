@@ -202,4 +202,185 @@ describe('todo snapshots', () => {
       }),
     );
   });
+
+  it('reads canonical taskSummary.todos when input preview items are truncated or omitted', () => {
+    const truncated = {
+      id: 'call_truncated',
+      type: 'component' as const,
+      data: {
+        category: 'Tool' as const,
+        toolset: 'todoListMiddleware',
+        tool: 'write_todos' as const,
+        title: 'write_todos',
+        created_date: '2026-12-10T01:14:58.020Z',
+        status: 'running' as const,
+        toolPresentation: 'redacted',
+        input: { todos: [{}, {}] },
+        taskSummary: {
+          version: 1 as const,
+          todos: {
+            componentId: 'call_truncated',
+            title: 'write_todos',
+            items: [
+              {
+                id: ' step-a ',
+                content: ' Inspect queue ',
+                status: 'in_progress' as const,
+              },
+              {
+                id: 'step-b',
+                content: 'Collect resumes',
+                status: 'pending' as const,
+              },
+            ],
+            updatedAt: '2026-12-10T01:14:58.020Z',
+          },
+        },
+      },
+    };
+
+    expect(isWriteTodosMessageComponent(truncated)).toBe(true);
+    expect(createTodoListSnapshot(truncated).items).toEqual([
+      { id: 'step-a', content: 'Inspect queue', status: 'in_progress' },
+      { id: 'step-b', content: 'Collect resumes', status: 'pending' },
+    ]);
+
+    const withoutInput = { ...truncated.data };
+    Reflect.deleteProperty(withoutInput, 'input');
+    expect(isWriteTodosMessageComponentData(withoutInput)).toBe(true);
+  });
+
+  it('reads _meta taskSummary contributions and falls through non-todo direct taskSummary', () => {
+    const component = {
+      id: 'call_meta',
+      type: 'component' as const,
+      data: {
+        category: 'Tool' as const,
+        toolset: 'todoListMiddleware',
+        tool: 'write_todos' as const,
+        title: 'write_todos',
+        created_date: '2026-12-10T01:14:58.020Z',
+        status: 'running' as const,
+        input: { todos: [{}] },
+        taskSummary: { version: 1 as const, fileChanges: [] },
+        _meta: {
+          'xpertai/taskSummary': {
+            version: 1 as const,
+            todos: {
+              componentId: 'call_meta',
+              items: [
+                {
+                  id: 'todo-1',
+                  content: 'Meta step',
+                  status: 'completed' as const,
+                },
+              ],
+            },
+          },
+        },
+      },
+    };
+
+    expect(isWriteTodosMessageComponent(component)).toBe(true);
+    expect(createTodoListSnapshot(component).items).toEqual([
+      { id: 'todo-1', content: 'Meta step', status: 'completed' },
+    ]);
+  });
+
+  it('prefers canonical taskSummary.todos over legacy input.todos and supports explicit clears', () => {
+    const base = createWriteTodosComponent();
+    const withBoth = {
+      ...base,
+      data: {
+        ...base.data,
+        taskSummary: {
+          version: 1 as const,
+          todos: {
+            componentId: base.id,
+            items: [
+              {
+                id: 'canonical-1',
+                content: 'Canonical step',
+                status: 'completed' as const,
+              },
+            ],
+          },
+        },
+      },
+    };
+    expect(createTodoListSnapshot(withBoth).items).toEqual([
+      { id: 'canonical-1', content: 'Canonical step', status: 'completed' },
+    ]);
+
+    const cleared = {
+      id: 'call_clear',
+      type: 'component' as const,
+      data: {
+        category: 'Tool' as const,
+        toolset: 'todoListMiddleware',
+        tool: 'write_todos' as const,
+        title: 'write_todos',
+        created_date: '2026-12-10T01:16:00.000Z',
+        status: 'running' as const,
+        input: { todos: [{}] },
+        taskSummary: {
+          version: 1 as const,
+          todos: {
+            componentId: 'call_clear',
+            items: [],
+          },
+        },
+      },
+    };
+    expect(resolveTodoListSnapshotFromMessageComponent(cleared, null)).toEqual({
+      matched: true,
+      snapshot: expect.objectContaining({
+        componentId: 'call_clear',
+        items: [],
+      }),
+    });
+  });
+
+  it('rejects malformed taskSummary.todos payloads when input preview is truncated', () => {
+    const baseData = {
+      category: 'Tool',
+      toolset: 'todoListMiddleware',
+      tool: 'write_todos',
+      title: 'write_todos',
+      created_date: '2026-12-10T01:14:58.020Z',
+      status: 'running',
+      input: { todos: [{}] },
+    };
+
+    for (const taskSummary of [
+      undefined,
+      { version: 2, todos: { componentId: 'c1', items: [] } },
+      { version: 1, todos: { componentId: '   ', items: [] } },
+      {
+        version: 1,
+        todos: {
+          componentId: 'c1',
+          items: [{ id: 'todo-1', content: 'Bad status', status: 'doing' }],
+        },
+      },
+      {
+        version: 1,
+        todos: {
+          componentId: 'c1',
+          items: [{ id: ' ', content: 'Blank id', status: 'pending' }],
+        },
+      },
+      {
+        version: 1,
+        todos: {
+          componentId: 'c1',
+          items: [{ id: 'todo-1', content: '   ', status: 'pending' }],
+        },
+      },
+    ]) {
+      expect(
+        isWriteTodosMessageComponentData({ ...baseData, taskSummary }),
+      ).toBe(false);
+    }
+  });
 });

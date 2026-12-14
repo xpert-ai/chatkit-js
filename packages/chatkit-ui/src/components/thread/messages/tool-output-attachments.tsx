@@ -112,11 +112,13 @@ function ToolOutputImageAttachmentCard({
   index,
   toolCallId,
   executionId,
+  onInteract,
 }: {
   attachment: ToolOutputImageAttachment;
   index: number;
   toolCallId?: string;
   executionId?: string;
+  onInteract?: () => void;
 }) {
   const { t } = useChatkitTranslation();
   const theme = useTheme({ optional: true });
@@ -173,7 +175,10 @@ function ToolOutputImageAttachmentCard({
           variant="ghost"
           size="sm"
           className="pointer-coarse:min-h-11"
-          onClick={retry}
+          onClick={() => {
+            onInteract?.();
+            retry();
+          }}
         >
           <RefreshCw className="h-3 w-3" aria-hidden="true" />
           {t('message.toolGroup.attachments.retry')}
@@ -183,7 +188,13 @@ function ToolOutputImageAttachmentCard({
   }
 
   return (
-    <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+    <Dialog
+      open={previewOpen}
+      onOpenChange={(open) => {
+        if (open) onInteract?.();
+        setPreviewOpen(open);
+      }}
+    >
       <DialogTrigger asChild>
         <button
           type="button"
@@ -218,10 +229,12 @@ export function ToolOutputAttachments({
   presentation,
   toolCallId,
   executionId,
+  onInteract,
 }: {
   presentation: ToolOutputPresentation;
   toolCallId?: string;
   executionId?: string;
+  onInteract?: () => void;
 }) {
   return (
     <div
@@ -235,6 +248,7 @@ export function ToolOutputAttachments({
           index={index}
           toolCallId={toolCallId}
           executionId={executionId}
+          onInteract={onInteract}
         />
       ))}
     </div>

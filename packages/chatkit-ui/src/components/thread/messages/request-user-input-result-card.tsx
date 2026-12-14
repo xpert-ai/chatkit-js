@@ -17,6 +17,7 @@ import {
 
 import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
 import { cn } from '../../../lib/utils';
+import { MarkdownContent } from '../markdown-text';
 
 type RecordLike = Record<string, unknown>;
 
@@ -279,11 +280,11 @@ export function RequestUserInputResultCard({
             key={`${answer.id}-${index}`}
             className="rounded-chat-item bg-background/70 px-2.5 py-2"
           >
-            <div className="text-xs font-medium leading-5 text-muted-foreground">
-              {answer.question}
+            <div className="markdown-content max-h-[40vh] overflow-auto break-words text-xs leading-5 text-muted-foreground [&_h1]:text-base [&_h2]:text-sm [&_h3]:text-sm [&_p]:my-2 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0">
+              <MarkdownContent>{answer.question}</MarkdownContent>
             </div>
             <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-1.5">
-              <span className="min-w-0 wrap-break-word text-sm font-semibold text-foreground">
+              <span className="min-w-0 whitespace-pre-wrap wrap-break-word text-sm font-semibold text-foreground">
                 {answer.label ?? answer.value}
               </span>
               <span className="rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">

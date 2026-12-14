@@ -23,9 +23,12 @@ export function ToolFileLink({
     [],
     stream?.conversationId ?? undefined,
   );
+  // A closing Radix portal still listens for tooltip opens. Control the state
+  // so a quick refocus can't dismiss its own tooltip during the exit animation.
+  const [tooltipOpen, setTooltipOpen] = React.useState(false);
   const name = fileName(path.replace(/\\/g, '/'));
   return (
-    <Tooltip>
+    <Tooltip open={tooltipOpen} onOpenChange={setTooltipOpen}>
       <TooltipTrigger asChild>
         <button
           type="button"

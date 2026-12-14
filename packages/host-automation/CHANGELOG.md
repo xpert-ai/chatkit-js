@@ -1,5 +1,13 @@
 # @xpert-ai/chatkit-host-automation
 
+## 0.31.0
+
+### Patch Changes
+
+- Updated dependencies [b063d93]
+  - @xpert-ai/chatkit-types@0.31.0
+  - @xpert-ai/chatkit-web-shared@0.31.0
+
 ## 0.30.0
 
 ### Patch Changes

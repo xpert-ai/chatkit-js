@@ -32,6 +32,7 @@ export default defineConfig({
     select: 'src/components/ui/select.tsx',
     textarea: 'src/components/ui/textarea.tsx',
     input: 'src/components/ui/input.tsx',
+    'input-group': 'src/components/ui/input-group.tsx',
   },
   format: ['esm', 'cjs'],
   dts: true,

@@ -48,6 +48,40 @@ describe('request_user_input normalization', () => {
     ).toEqual(validParams);
   });
 
+  it('preserves ordinary clarification and never infers Plan approval from the question id', () => {
+    const ordinary = {
+      schemaVersion: 1 as const,
+      mode: 'blocking' as const,
+      purpose: 'clarification' as const,
+      questions: [{ ...validParams.questions[0], id: 'implement_plan' }],
+    };
+    expect(normalizeRequestUserInputParams(ordinary)).toEqual(ordinary);
+    expect(getRequestUserInputResultPurpose(ordinary)).toBe('clarification');
+    for (const invalid of [
+      { ...ordinary, schemaVersion: 2 },
+      { ...ordinary, mode: 'non_blocking' },
+      { ...ordinary, purpose: 'implementation_confirmation' },
+      { ...ordinary, fields: [] },
+      {
+        ...ordinary,
+        questions: [...ordinary.questions, ...ordinary.questions],
+      },
+      {
+        ...ordinary,
+        questions: [
+          {
+            ...ordinary.questions[0],
+            options: [
+              { label: 'Same', description: '' },
+              { label: 'Same', description: '' },
+            ],
+          },
+        ],
+      },
+    ])
+      expect(normalizeRequestUserInputParams(invalid)).toBeNull();
+  });
+
   it('rejects missing or malformed questions', () => {
     expect(normalizeRequestUserInputParams({})).toBeNull();
     expect(normalizeRequestUserInputParams({ questions: [] })).toBeNull();

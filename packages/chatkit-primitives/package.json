@@ -1,6 +1,6 @@
 {
   "name": "@xpert-ai/chatkit-primitives",
-  "version": "0.30.2",
+  "version": "0.31.0",
   "description": "Shared shadcn/Radix controls and surface themes for ChatKit and A2UI.",
   "type": "module",
   "license": "Apache-2.0",
@@ -158,6 +158,11 @@
       "types": "./dist/textarea.d.ts",
       "import": "./dist/textarea.js",
       "require": "./dist/textarea.cjs"
+    },
+    "./input-group": {
+      "types": "./dist/input-group.d.ts",
+      "import": "./dist/input-group.js",
+      "require": "./dist/input-group.cjs"
     },
     "./input": {
       "types": "./dist/input.d.ts",

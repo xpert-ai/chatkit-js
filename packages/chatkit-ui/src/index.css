@@ -32,6 +32,8 @@
   --accent: oklch(0.9619 0.0179 272.314);
   --accent-foreground: oklch(0.5106 0.2301 276.966);
   --destructive: oklch(0.577 0.245 27.325);
+  --success: var(--color-green-700);
+  --success-foreground: var(--color-white);
   --border: oklch(0.92 0.004 286.32);
   --input: var(--border);
   --input-background: var(--background);
@@ -53,6 +55,8 @@
 }
 
 .dark {
+  --success: var(--color-green-400);
+  --success-foreground: var(--color-green-950);
   --background: oklch(0.141 0 0);
   --foreground: oklch(0.985 0 0);
   --chat-foreground: var(--foreground);

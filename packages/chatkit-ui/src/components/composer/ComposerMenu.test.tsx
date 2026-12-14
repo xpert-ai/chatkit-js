@@ -102,7 +102,9 @@ describe('ComposerMenu', () => {
     render(<ComposerMenu />);
 
     const trigger = screen.getByRole('button', { name: 'Open menu' });
-    expect(trigger.querySelector('[data-icon-name="Plus"]')).toBeInTheDocument();
+    expect(
+      trigger.querySelector('[data-icon-name="Plus"]'),
+    ).toBeInTheDocument();
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
     trigger.focus();
@@ -113,8 +115,13 @@ describe('ComposerMenu', () => {
       'rotate-45',
       'duration-300',
     );
-    expect(closeTrigger.querySelector('[data-icon-name="X"]')).not.toBeInTheDocument();
-    expect(closeTrigger).toHaveClass('rounded-chat-item', 'aria-expanded:bg-foreground/10');
+    expect(
+      closeTrigger.querySelector('[data-icon-name="X"]'),
+    ).not.toBeInTheDocument();
+    expect(closeTrigger).toHaveClass(
+      'rounded-chat-item',
+      'aria-expanded:bg-foreground/10',
+    );
     expect(closeTrigger).toHaveAttribute('aria-expanded', 'true');
 
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
@@ -169,7 +176,9 @@ describe('ComposerMenu', () => {
 
     fireEvent.click(screen.getByRole('menuitem', { name: 'Goals' }));
     const targetItems = screen.getAllByRole('switch');
-    expect(targetItems[0]?.parentElement).toHaveClass('p-(--composer-row-padding)');
+    expect(targetItems[0]?.parentElement).toHaveClass(
+      'p-(--composer-row-padding)',
+    );
     for (const item of targetItems) {
       expect(item).toHaveClass('text-sm', 'rounded-chat-item');
     }
@@ -177,7 +186,11 @@ describe('ComposerMenu', () => {
 
   it('keeps theme radius on the panel and expanded close button', () => {
     themeMock.radius = 'pill';
-    render(<PrimitiveThemeProvider theme={{ radius: themeMock.radius }}><ComposerMenu /></PrimitiveThemeProvider>);
+    render(
+      <PrimitiveThemeProvider theme={{ radius: themeMock.radius }}>
+        <ComposerMenu />
+      </PrimitiveThemeProvider>,
+    );
     openMenu();
 
     expect(
@@ -185,7 +198,7 @@ describe('ComposerMenu', () => {
     ).toHaveClass('rounded-chat-panel');
     expect(
       screen.getByRole('menu').style.getPropertyValue('--chat-panel-radius'),
-    ).toContain('+ 12px');
+    ).toContain('+ 22px');
     expect(screen.getByRole('button', { name: 'Close menu' })).toHaveClass(
       'rounded-chat-item',
     );
@@ -270,12 +283,14 @@ describe('ComposerMenu', () => {
       expect(menuContent).toHaveAttribute('data-layout', 'wide'),
     );
 
-    const primary = document.querySelector('[data-slot="composer-primary-panel"]');
+    const primary = document.querySelector(
+      '[data-slot="composer-primary-panel"]',
+    );
     expect(primary).toHaveClass('w-44');
     fireEvent.click(screen.getByRole('menuitem', { name: 'Goals' }));
-    expect(
-      document.querySelector('[data-slot="composer-primary-panel"]'),
-    ).toBe(primary);
+    expect(document.querySelector('[data-slot="composer-primary-panel"]')).toBe(
+      primary,
+    );
     expect(
       document.querySelector('[data-slot="composer-secondary-panel"]'),
     ).toHaveClass('flex-1');
