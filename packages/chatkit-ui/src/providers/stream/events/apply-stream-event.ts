@@ -73,6 +73,10 @@ import {
 } from '../messages/reducer';
 import type { ChatKitAIMessage, StateType } from '../types';
 import {
+  acknowledgeInputMessage,
+  type InputMessageAcknowledgement,
+} from '../messages/acknowledge-input';
+import {
   getStreamEventErrorMessage,
   isStreamCompletionMarker,
   parseEventData,
@@ -82,6 +86,7 @@ import {
 type StreamEventState = LangGraphEventState & {
   /** Message identity for deltas, including replay into already loaded history. */
   activeMessageId?: string;
+  acknowledgedInputs?: Map<string, InputMessageAcknowledgement>;
 };
 
 export function applyStreamEvent(
@@ -110,6 +115,14 @@ export function applyStreamEvent(
 ) {
   const parsed = parseEventData(chunk.data);
   if (parsed == null) return;
+  const preservedInputs = () => {
+    let messages = preservedMessages;
+    if (messages && langGraphEventState.acknowledgedInputs) {
+      for (const acknowledgement of langGraphEventState.acknowledgedInputs.values())
+        messages = acknowledgeInputMessage(messages, acknowledgement);
+    }
+    return messages;
+  };
 
   // Redis persists this transport marker after the last chat event. It is not
   // a ChatKit message and must never enter the display snapshot.
@@ -130,7 +143,7 @@ export function applyStreamEvent(
       ...prev,
       messages: mergePreservedMessages(
         normalizedMessages,
-        preservedMessages,
+        preservedInputs(),
         prev.messages ?? [],
       ),
     }));
@@ -281,23 +294,22 @@ export function applyStreamEvent(
         typeof acknowledged.id === 'string' &&
         typeof acknowledged.clientMessageId === 'string'
       ) {
-        const persistedId = acknowledged.id;
         const acknowledgedMeta = extractMessageMeta(acknowledged);
+        const acknowledgement: InputMessageAcknowledgement = {
+          id: acknowledged.id,
+          clientMessageId: acknowledged.clientMessageId,
+          createdAt: acknowledgedMeta.createdAt,
+          updatedAt: acknowledgedMeta.updatedAt,
+        };
+        (langGraphEventState.acknowledgedInputs ??= new Map()).set(
+          acknowledgement.clientMessageId,
+          acknowledgement,
+        );
         setValues((previous) => ({
           ...previous,
-          messages: (previous.messages ?? []).map((message) =>
-            message.id === acknowledged.clientMessageId
-              ? {
-                  ...message,
-                  id: persistedId,
-                  ...(acknowledgedMeta.createdAt
-                    ? { createdAt: acknowledgedMeta.createdAt }
-                    : {}),
-                  ...(acknowledgedMeta.updatedAt
-                    ? { updatedAt: acknowledgedMeta.updatedAt }
-                    : {}),
-                }
-              : message,
+          messages: acknowledgeInputMessage(
+            previous.messages ?? [],
+            acknowledgement,
           ),
         }));
       }
@@ -320,7 +332,7 @@ export function applyStreamEvent(
             ...prev,
             messages: mergePreservedMessages(
               normalizedMessages,
-              preservedMessages,
+              preservedInputs(),
               prev.messages ?? [],
             ),
           }));

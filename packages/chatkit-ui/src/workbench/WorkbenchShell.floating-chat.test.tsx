@@ -185,6 +185,13 @@ describe('Workbench floating main conversation', () => {
     expect(screen.getByRole('dialog')).toBe(dialog);
     fireEvent.click(screen.getByLabelText('Restore conversation: Review'));
     expect(draft).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Composer menu' }));
+    const menuOption = screen.getByRole('button', { name: 'Menu option' });
+    fireEvent.pointerDown(menuOption, { button: 0, pointerType: 'mouse' });
+    fireEvent.pointerUp(menuOption, { button: 0, pointerType: 'mouse' });
+    fireEvent.click(menuOption);
+    expect(screen.getByRole('dialog', { name: 'Views' })).toBe(dialog);
+    fireEvent.keyDown(menuOption, { key: 'Escape' });
     setObservedWidth(1200);
     expect(screen.getByLabelText('Draft')).toBe(draft);
   });

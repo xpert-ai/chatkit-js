@@ -1,4 +1,4 @@
-import type * as React from 'react';
+import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { WorkbenchLoadingIndicator } from './WorkbenchLoadingIndicator';
 import { WorkbenchNotifications } from './WorkbenchNotifications';
@@ -75,6 +75,12 @@ export function WorkbenchFrame({
 }: WorkbenchFrameProps) {
   const { t } = useChatkitTranslation();
   const floatingChat = useWorkbenchChat();
+  // Stable panel/chat portals live outside Sheet's React ancestry. Capture
+  // ownership across their nested portals without exempting unrelated overlays.
+  const panelPointerEvents = React.useRef(new WeakSet<Event>());
+  const capturePanelPointerDown = (event: React.PointerEvent) => {
+    panelPointerEvents.current.add(event.nativeEvent);
+  };
   return (
     <div
       ref={rootRef}
@@ -87,7 +93,10 @@ export function WorkbenchFrame({
       aria-busy={initialLoading}
     >
       <WorkbenchLoadingIndicator pending={initialLoading} />
-      <WorkbenchNotifications notification={notification} onClear={() => setNotification?.(null)} />
+      <WorkbenchNotifications
+        notification={notification}
+        onClear={() => setNotification?.(null)}
+      />
       {resizing && (
         <div
           aria-hidden="true"
@@ -142,6 +151,10 @@ export function WorkbenchFrame({
         }}
       >
         <SheetContent
+          onPointerDownOutside={(event) => {
+            if (panelPointerEvents.current.has(event.detail.originalEvent))
+              event.preventDefault();
+          }}
           onEscapeKeyDown={(event) => {
             if (
               event.target instanceof Element &&
@@ -172,8 +185,27 @@ export function WorkbenchFrame({
       </Sheet>
       {panelHost.container &&
         (open || keepPanelMounted) &&
-        createPortal(panel, panelHost.container)}
-      {chatHost.container && createPortal(chat, chatHost.container)}
+        createPortal(
+          <div
+            className="contents"
+            onPointerDownCapture={capturePanelPointerDown}
+          >
+            {panel}
+          </div>,
+          panelHost.container,
+        )}
+      {chatHost.container &&
+        createPortal(
+          <div
+            className="contents"
+            onPointerDownCapture={
+              mainChatInWorkbench ? capturePanelPointerDown : undefined
+            }
+          >
+            {chat}
+          </div>,
+          chatHost.container,
+        )}
       {children}
     </div>
   );
