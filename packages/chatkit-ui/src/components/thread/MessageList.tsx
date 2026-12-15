@@ -576,7 +576,7 @@ export function MessageList({
                           }
                         : {})}
                       className={cn(
-                        'max-w-full rounded-2xl',
+                        'max-w-full rounded-chat-panel',
                         // Actions and timestamps must not stretch short human bubbles.
                         isHumanMessage &&
                           (isSelf ? 'w-fit self-end' : 'w-fit self-start'),

@@ -1,0 +1,22 @@
+{
+  "resourceCard": {
+    "open": "開啟",
+    "moreImages": "更多圖片（{{count}}）",
+    "collapseImages": "收合圖片",
+    "viewTask": "查看任務",
+    "disabled": "目前的對話未啟用工作台。",
+    "unavailable": "此資源無法使用，或你已無權存取。",
+    "forbidden": "你沒有存取此資源的權限。"
+  },
+  "workbench": {
+    "open": "開啟檢視",
+    "close": "關閉檢視",
+    "loading": "正在載入檢視…",
+    "loadingView": "正在載入檢視…",
+    "files": {
+      "failed": "操作失敗，請重試。",
+      "download": "下載",
+      "retry": "重試"
+    }
+  }
+}

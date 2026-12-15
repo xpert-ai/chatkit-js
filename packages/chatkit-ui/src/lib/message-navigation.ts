@@ -18,6 +18,7 @@ import type {
 import { resolveLocalizedText } from '../i18n/localized-text';
 import { getReferenceLabel, normalizeReferences } from './references';
 import { isNonTranscriptMessageContent } from './message-content-presentation';
+import { isWorkbenchInvocation } from './agent-runs';
 import { widgetActionText } from './widget-action-text';
 import {
   buildAssistantRenderTree,
@@ -453,7 +454,8 @@ function buildMessageNavigationItemSummary(
       pushTag(draft, getAgentRunTitle(node.info));
       if (
         collectOptions.bubbles &&
-        node.info.invocationKind === 'external_assistant'
+        !message.historical &&
+        isWorkbenchInvocation(node.info)
       )
         return;
       node.entries.forEach(({ item }) =>

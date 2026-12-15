@@ -113,6 +113,24 @@ export function AssistantMessage({
   const rootReasoning = renderTree.hasAgentRuns
     ? renderTree.rootReasoning
     : message.reasoning;
+  const canOpenRuns =
+    workbench.externalAssistantsEnabled &&
+    !message.historical &&
+    workbench.openExternalAssistant;
+  const childIds = new Set(
+    (message as AssistantMessageWithAgentRuns).agentRuns
+      ?.filter((run) => run.invocationKind === 'sub_agent' && !run.isRoot)
+      .map((run) => run.id),
+  );
+  const deliveries =
+    canOpenRuns && childIds.size && Array.isArray(message.content)
+      ? {
+          ...message,
+          content: message.content.filter(
+            (part) => !part.executionId || !childIds.has(part.executionId),
+          ),
+        }
+      : message;
   const hasContent =
     hasRenderableMessageContent(message.content) ||
     renderTree.hasAgentRuns ||
@@ -141,10 +159,7 @@ export function AssistantMessage({
     collapseProcess,
     processPrefix,
     isStreaming,
-    onOpenExternalAssistant:
-      workbench.externalAssistantsEnabled && !message.historical
-        ? workbench.openExternalAssistant
-        : undefined,
+    onOpenExternalAssistant: canOpenRuns || undefined,
     isReasoning,
     isThreadRunning,
     isThreadPaused,
@@ -200,11 +215,11 @@ export function AssistantMessage({
   return (
     <div className={cn('space-y-3', streamingClass, className)}>
       {answerNode}
-      {!isStreaming && hasRenderableFileActivity(message) && (
-        <MessageFileActivity message={message} />
+      {!isStreaming && hasRenderableFileActivity(deliveries) && (
+        <MessageFileActivity message={deliveries} />
       )}
       <MessageResourceCards
-        message={message}
+        message={deliveries}
         mode={mode}
         isStreaming={isStreaming}
       />

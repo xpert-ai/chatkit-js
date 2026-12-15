@@ -213,7 +213,7 @@ describe('WorkbenchShell', () => {
     expect(result).not.toHaveProperty('threadId');
   });
 
-  it('moves only external output into a live native tab and reopens it without creating a thread', () => {
+  it('moves delegated output into a shared live native tab and reopens it without creating a thread', () => {
     mocks.stream.messages = externalMessages();
     const onContext = vi.fn();
     const tree = () => (
@@ -227,28 +227,44 @@ describe('WorkbenchShell', () => {
     );
     const { rerender } = render(tree());
     expect(screen.getByText('Main response')).toBeInTheDocument();
-    expect(screen.getByText('Unchanged sub-agent output')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Unchanged sub-agent output'),
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'View execution: Internal reviewer' }),
+    );
+    const runs = screen.getByRole('tabpanel', { name: 'Agent runs' });
+    expect(
+      within(runs).getByText('Unchanged sub-agent output'),
+    ).toBeInTheDocument();
+    expect(within(runs).queryByText('Main response')).not.toBeInTheDocument();
+    expect(
+      within(runs).queryByRole('button', { name: /Cancel execution/ }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(within(runs).getByRole('button', { name: 'Previous run' }));
+    expect(within(runs).getByText('External response')).toBeInTheDocument();
+    fireEvent.click(within(runs).getByRole('button', { name: 'Next run' }));
+    expect(
+      within(runs).getByText('Unchanged sub-agent output'),
+    ).toBeInTheDocument();
     expect(screen.queryByText('External response')).not.toBeInTheDocument();
     fireEvent.click(
       screen.getByRole('button', { name: 'View execution: External review' }),
     );
-    expect(
-      screen.getByRole('tab', { name: 'External assistants' }),
-    ).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Agent runs' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     expect(screen.getByText('External response')).toBeInTheDocument();
     expect(screen.getByText('model-review')).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole('button', { name: 'View execution: External review' }),
     );
-    expect(
-      screen.getAllByRole('tab', { name: 'External assistants' }),
-    ).toHaveLength(1);
+    expect(screen.getAllByRole('tab', { name: 'Agent runs' })).toHaveLength(1);
     mocks.stream.messages = externalMessages('External response updated');
     rerender(tree());
     expect(screen.getByText('External response updated')).toBeInTheDocument();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Close external assistants' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Close agent runs' }));
     expect(
       screen.queryByText('External response updated'),
     ).not.toBeInTheDocument();
@@ -262,7 +278,7 @@ describe('WorkbenchShell', () => {
     mocks.stream.messages = [];
     rerender(tree());
     expect(
-      screen.queryByRole('tab', { name: 'External assistants' }),
+      screen.queryByRole('tab', { name: 'Agent runs' }),
     ).not.toBeInTheDocument();
   });
 
@@ -291,11 +307,54 @@ describe('WorkbenchShell', () => {
     await act(async () => {
       rejectViews(new Error('Remote views failed'));
     });
-    expect(
-      screen.getByRole('tab', { name: 'External assistants' }),
-    ).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Agent runs' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     expect(screen.getByText('External response')).toBeInTheDocument();
     expect(screen.queryByText('Remote views failed')).not.toBeInTheDocument();
+  });
+
+  it('opens a sub-agent by execution ID and leaves copied history inline', async () => {
+    mocks.stream.messages = externalMessages();
+    const tree = () => (
+      <WorkbenchShell
+        options={{
+          ...baseOptions,
+          request: {
+            context: {
+              env: {
+                threadId: 'thread-1',
+                executionId: 'sub-1',
+              },
+            },
+          },
+        }}
+        locale="en-US"
+        onRequestContextChange={vi.fn()}
+      >
+        <ExternalTranscript />
+      </WorkbenchShell>
+    );
+    const view = render(tree());
+    const panel = await screen.findByRole('tabpanel', { name: 'Agent runs' });
+    expect(
+      within(panel).getByText('Unchanged sub-agent output'),
+    ).toBeInTheDocument();
+    expect(
+      within(panel).queryByText('External response'),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close agent runs' }));
+    mocks.stream.messages = externalMessages().map((message) => ({
+      ...message,
+      historical: true,
+    }));
+    view.rerender(tree());
+    expect(screen.getByText('Unchanged sub-agent output')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /View execution/ }),
+    ).not.toBeInTheDocument();
+    expect(mocks.submit).not.toHaveBeenCalled();
   });
 
   it('reopens a closed execution panel when the host requests the same attempt again', async () => {
@@ -322,17 +381,15 @@ describe('WorkbenchShell', () => {
       </WorkbenchShell>
     );
     const view = render(tree('navigation-1'));
-    await screen.findByRole('tabpanel', { name: 'External assistants' });
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Close external assistants' }),
-    );
+    await screen.findByRole('tabpanel', { name: 'Agent runs' });
+    fireEvent.click(screen.getByRole('button', { name: 'Close agent runs' }));
     view.rerender(tree('navigation-1'));
     expect(
-      screen.queryByRole('tabpanel', { name: 'External assistants' }),
+      screen.queryByRole('tabpanel', { name: 'Agent runs' }),
     ).not.toBeInTheDocument();
     view.rerender(tree('navigation-2'));
     const panel = await screen.findByRole('tabpanel', {
-      name: 'External assistants',
+      name: 'Agent runs',
     });
     expect(within(panel).getByText('External response')).toBeInTheDocument();
     expect(mocks.submit).not.toHaveBeenCalled();
@@ -358,7 +415,7 @@ describe('WorkbenchShell', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'View execution: External review' }),
     );
-    const panel = screen.getByRole('tabpanel', { name: 'External assistants' });
+    const panel = screen.getByRole('tabpanel', { name: 'Agent runs' });
     expect(within(panel).queryByRole('alert')).not.toBeInTheDocument();
     expect(within(panel).queryByText('null')).not.toBeInTheDocument();
     expect(within(panel).getByText('External response')).toBeInTheDocument();
@@ -385,7 +442,7 @@ describe('WorkbenchShell', () => {
     });
     expect(within(call).getByText('\u{1f4dd}')).toBeInTheDocument();
     fireEvent.click(call);
-    const panel = screen.getByRole('tabpanel', { name: 'External assistants' });
+    const panel = screen.getByRole('tabpanel', { name: 'Agent runs' });
     expect(within(panel).getByText('\u{1f4dd}')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Back to executions' }));
     const row = within(panel).getByRole('button', {
@@ -411,7 +468,7 @@ describe('WorkbenchShell', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'View execution: External review' }),
     );
-    const panel = screen.getByRole('tabpanel', { name: 'External assistants' });
+    const panel = screen.getByRole('tabpanel', { name: 'Agent runs' });
     const transcript = panel.querySelector(
       '[data-slot="chatkit-message-list"]',
     )! as HTMLElement;
@@ -456,6 +513,7 @@ describe('WorkbenchShell', () => {
       </WorkbenchShell>,
     );
     expect(screen.getByText('External response')).toBeInTheDocument();
+    expect(screen.getByText('Unchanged sub-agent output')).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'View execution: External review' }),
     ).not.toBeInTheDocument();

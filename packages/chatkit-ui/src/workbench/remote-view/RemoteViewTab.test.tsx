@@ -31,6 +31,32 @@ const view: XpertExtensionViewManifest = {
 };
 
 describe('remote editor tab presentation', () => {
+  it('updates the tab label when switching between Chinese scripts and English', () => {
+    const title = {
+      en_US: 'Delivery files',
+      zh_Hans: '交付文件',
+      zh_Hant: '交付檔案',
+    };
+    const tab = (locale: string) => (
+      <RemoteViewTab
+        view={{ ...view, title }}
+        locale={locale}
+        selected
+        onSelect={vi.fn()}
+      />
+    );
+    const { rerender } = render(tab('en-US'));
+    expect(screen.getByRole('tab')).toHaveAccessibleName('Delivery files');
+    rerender(tab('zh-Hans'));
+    expect(screen.getByRole('tab')).toHaveAccessibleName('交付文件');
+    for (const locale of ['zh-Hant', 'zh-TW', 'zh-HK']) {
+      rerender(tab(locale));
+      expect(screen.getByRole('tab')).toHaveAccessibleName('交付檔案');
+    }
+    rerender(tab('en-US'));
+    expect(screen.getByRole('tab')).toHaveAccessibleName('Delivery files');
+  });
+
   it('shows the document name and localized unsaved marker, keeping close available', () => {
     const editors = new EditorLifecycle();
     const remote = new RemoteEditor(

@@ -115,9 +115,10 @@ describe('external Assistant execution selection', () => {
       ],
     };
     const runs = collectExternalAssistantRuns([message]);
-    expect(runs.map((run) => run.id)).toEqual(['external-1', 'external-2']);
+    expect(runs.map((run) => run.id)).toEqual(['external-1', 'sub-1', 'external-2']);
     expect(runs[0].segments[0].node.children[0].id).toBe('sub-1');
-    expect(runs[1].segments[0].node.entries[0].item).toMatchObject({
+    expect(runs[1].segments[0].node.entries[0].item).toMatchObject({ text: 'Sub output' });
+    expect(runs[2].segments[0].node.entries[0].item).toMatchObject({
       text: 'Second call',
     });
     const next = collectExternalAssistantRuns([

@@ -12,7 +12,9 @@ import { Client, type Run } from '@xpert-ai/xpert-sdk';
 import { ExternalAssistantView } from './ExternalAssistantView';
 import type { ExternalAssistantRun } from './external-assistant-runs';
 
-vi.mock('../../hooks/useAssistantInfo', () => ({ useAssistantInfo: () => null }));
+vi.mock('../../hooks/useAssistantInfo', () => ({
+  useAssistantInfo: () => null,
+}));
 vi.mock('../../components/thread/MessageList', () => ({
   MessageList: () => null,
 }));
@@ -30,17 +32,32 @@ function fixture(selectedId: string | null = null) {
   const runs: ExternalAssistantRun[] = [
     {
       id: 'writer',
-      info: { id: 'writer', title: 'Writer', status: 'running' },
+      info: {
+        invocationKind: 'external_assistant',
+        id: 'writer',
+        title: 'Writer',
+        status: 'running',
+      },
       segments: [],
     },
     {
       id: 'images',
-      info: { id: 'images', title: 'Images', status: 'running' },
+      info: {
+        invocationKind: 'external_assistant',
+        id: 'images',
+        title: 'Images',
+        status: 'running',
+      },
       segments: [],
     },
     {
       id: 'done',
-      info: { id: 'done', title: 'Reviewer', status: 'success' },
+      info: {
+        invocationKind: 'external_assistant',
+        id: 'done',
+        title: 'Reviewer',
+        status: 'success',
+      },
       segments: [],
     },
   ];
@@ -65,6 +82,35 @@ function fixture(selectedId: string | null = null) {
 }
 
 describe('external assistant cancellation', () => {
+  it('never offers cancellation on a running sub-agent in the list or details', () => {
+    const f = fixture();
+    const runs: ExternalAssistantRun[] = [
+      {
+        id: 'child',
+        info: {
+          id: 'child',
+          invocationKind: 'sub_agent',
+          status: 'running',
+          title: 'Research',
+        },
+        segments: [],
+      },
+    ];
+    for (const selectedId of [null, 'child']) {
+      f.rerender(
+        <ExternalAssistantView
+          {...f.props}
+          runs={runs}
+          selectedId={selectedId}
+        />,
+      );
+      expect(
+        screen.queryByRole('button', { name: /Cancel execution/i }),
+      ).not.toBeInTheDocument();
+    }
+    expect(f.cancel).not.toHaveBeenCalled();
+  });
+
   it('cancels only the selected running execution without opening it or cancelling the parent', async () => {
     const f = fixture();
     let finish!: () => void;

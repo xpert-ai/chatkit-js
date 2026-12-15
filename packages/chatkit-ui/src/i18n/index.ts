@@ -1,23 +1,24 @@
+import { normalizeRequestLanguage } from '@xpert-ai/chatkit-types';
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
 import enUS from './locales/en-US.json';
 import zhCN from './locales/zh-CN.json';
+import zhHant from './locales/zh-Hant.json';
 import { floatingChatTranslations } from './floating-chat';
 
 const localeStorageKey = 'chatkit:locale';
 
-export const supportedLocales = ['en-US', 'zh-CN'] as const;
+export const supportedLocales = ['en-US', 'zh-CN', 'zh-Hant'] as const;
 export type SupportedLocale = (typeof supportedLocales)[number];
 
 const defaultLocale: SupportedLocale = 'en-US';
 
 function normalizeLocale(locale?: string | null): SupportedLocale {
-  if (!locale) return defaultLocale;
-  const normalized = locale.trim();
+  const normalized = normalizeRequestLanguage(locale);
   if (!normalized) return defaultLocale;
-  if (normalized === 'zh-CN' || normalized.startsWith('zh')) return 'zh-CN';
-  if (normalized === 'en-US' || normalized.startsWith('en')) return 'en-US';
+  if (normalized === 'zh-Hant') return 'zh-Hant';
+  if (normalized.startsWith('zh')) return 'zh-CN';
   return defaultLocale;
 }
 
@@ -62,9 +63,13 @@ export function initI18n() {
           },
         },
       },
+      'zh-Hant': { translation: zhHant },
     },
     lng: initialLocale,
-    fallbackLng: defaultLocale,
+    fallbackLng: {
+      'zh-Hant': ['zh-CN', defaultLocale],
+      default: [defaultLocale],
+    },
     interpolation: {
       escapeValue: false,
     },

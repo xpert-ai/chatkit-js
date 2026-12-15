@@ -49,35 +49,42 @@ describe('message navigation extraction', () => {
     expect(item?.tags).not.toContain('Tool call');
   });
 
-  it('keeps external assistant navigation sourced to its visible card', () => {
-    const item = buildMessageNavigationItem(
-      {
-        id: 'reply',
-        type: 'assistant',
-        executionId: 'root',
-        agentRuns: [
-          {
-            id: 'child',
-            parentId: 'root',
-            invocationKind: 'external_assistant',
-            xpertName: 'Reviewer',
-          },
-        ],
-        content: [
-          { type: 'text', text: 'Visible parent answer', executionId: 'root' },
-          {
-            type: 'text',
-            text: 'Hidden child transcript',
-            executionId: 'child',
-          },
-        ],
-      },
-      0,
-      { labels, mode: 'bubbles' },
-    );
-    expect(item?.preview).toBe('Visible parent answer');
-    expect(item?.tags).toEqual(['Reviewer']);
-  });
+  it.each(['external_assistant', 'sub_agent'] as const)(
+    'keeps %s navigation sourced to its visible card',
+    (invocationKind) => {
+      const item = buildMessageNavigationItem(
+        {
+          id: 'reply',
+          type: 'assistant',
+          executionId: 'root',
+          agentRuns: [
+            {
+              id: 'child',
+              parentId: 'root',
+              invocationKind,
+              xpertName: 'Reviewer',
+            },
+          ],
+          content: [
+            {
+              type: 'text',
+              text: 'Visible parent answer',
+              executionId: 'root',
+            },
+            {
+              type: 'text',
+              text: 'Hidden child transcript',
+              executionId: 'child',
+            },
+          ],
+        },
+        0,
+        { labels, mode: 'bubbles' },
+      );
+      expect(item?.preview).toBe('Visible parent answer');
+      expect(item?.tags).toEqual(['Reviewer']);
+    },
+  );
   it('uses visible bubble text and excludes hidden reasoning / tools from navigation', () => {
     const message = {
       id: 'a',
