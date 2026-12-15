@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { parseAgentExecutionOutcome } from './agent-execution-outcome';
 import type { TAgentExecutionOutcome } from '@xpert-ai/chatkit-types';
 import {
@@ -13,7 +14,34 @@ import {
   type ChatkitAvatarData,
 } from '../components/ui/chatkit-avatar';
 
+const workerSchema = z.object({
+  context: z.enum(['fork', 'task']),
+  returnMode: z.enum(['sync', 'async']),
+  notification: z
+    .enum(['running', 'waiting', 'pending', 'received', 'blocked', 'unknown'])
+    .optional(),
+  incomplete: z.boolean().optional(),
+  items: z
+    .array(
+      z.discriminatedUnion('kind', [
+        z.object({
+          id: z.string(),
+          kind: z.literal('tool'),
+          name: z.string(),
+          status: z.enum(['running', 'succeeded', 'failed', 'unknown']),
+        }),
+        z.object({
+          id: z.string(),
+          kind: z.literal('message'),
+          text: z.string(),
+        }),
+      ]),
+    )
+    .max(100)
+    .optional(),
+});
 export type AgentRunInfo = {
+  worker?: z.infer<typeof workerSchema>;
   businessOutcome?: TAgentExecutionOutcome;
   id: string;
   isRoot?: boolean;
@@ -199,6 +227,7 @@ export function normalizeAgentRunInfo(
     value.businessOutcome ?? metadata?.businessOutcome,
   );
   const invocationKind = value.invocationKind ?? metadata?.invocationKind;
+  const worker = workerSchema.safeParse(value.worker ?? metadata?.worker);
   const sourceToolCallId =
     readTrimmedString(value.sourceToolCallId) ??
     readTrimmedString(metadata?.sourceToolCallId);
@@ -217,6 +246,9 @@ export function normalizeAgentRunInfo(
     id,
     ...(businessOutcome ? { businessOutcome } : {}),
     ...(value.isRoot === true ? { isRoot: true } : {}),
+    ...(invocationKind === 'sub_agent' && worker.success
+      ? { worker: worker.data }
+      : {}),
     ...(sourceToolCallId ? { sourceToolCallId } : {}),
     ...(invocationKind === 'external_assistant' ||
     invocationKind === 'sub_agent'
@@ -243,11 +275,29 @@ export function normalizeAgentRunInfo(
   };
 }
 
+export function isWorkbenchInvocation(info: AgentRunInfo) {
+  return (
+    !info.isRoot &&
+    (info.invocationKind === 'sub_agent' ||
+      info.invocationKind === 'external_assistant')
+  );
+}
+
 export function mergeAgentRunInfo(
   previous: AgentRunInfo | undefined,
   incoming: AgentRunInfo,
 ): AgentRunInfo {
   if (!previous) return incoming;
+  // A replayed start can arrive after status reconciliation. An interrupted run may resume.
+  if (
+    previous.id === incoming.id &&
+    previous.invocationKind === 'sub_agent' &&
+    ['success', 'error', 'failed', 'cancelled', 'canceled'].includes(
+      previous.status ?? '',
+    ) &&
+    ['running', 'pending'].includes(incoming.status ?? '')
+  )
+    return previous;
 
   return {
     ...previous,
@@ -258,6 +308,9 @@ export function mergeAgentRunInfo(
     nodeType: incoming.nodeType ?? previous.nodeType,
     category: incoming.category ?? previous.category,
     invocationKind: incoming.invocationKind ?? previous.invocationKind,
+    worker: incoming.worker
+      ? { ...previous.worker, ...incoming.worker }
+      : previous.worker,
     sourceToolCallId: incoming.sourceToolCallId ?? previous.sourceToolCallId,
     agentKey: incoming.agentKey ?? previous.agentKey,
     xpertId: incoming.xpertId ?? previous.xpertId,

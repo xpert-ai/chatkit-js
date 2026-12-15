@@ -32,6 +32,13 @@
   display: none;
 }
 
+/* Execution transcripts tighten spacing without overriding message surfaces. */
+[data-agent-kind='sub_agent']
+  [data-slot='chatkit-message-list']
+  > :not(:last-child) {
+  margin-block-end: calc(0.625rem * var(--chat-density-scale, 1));
+}
+
 /* The bubble owns the outer surface; leaf content keeps its internal controls. */
 .chatkit-message-bubble > div > [data-slot='card'],
 .chatkit-message-bubble > [data-slot='card'],

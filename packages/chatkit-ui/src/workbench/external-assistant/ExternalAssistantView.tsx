@@ -6,6 +6,7 @@ import {
   normalizeChatkitAvatar,
 } from '../../components/ui/chatkit-avatar';
 import { ExternalAssistantCancelButton } from '../../components/thread/messages/external-assistant-cancel-button';
+import { ExecutionPath } from './ExecutionPath';
 import { useCancelExternalAssistant } from './useCancelExternalAssistant';
 import { useExternalAssistantRunSync } from './useExternalAssistantRunSync';
 import type { AgentRunInfo } from '../../lib/agent-runs';
@@ -29,6 +30,7 @@ import {
   isRunningRunStatus,
 } from '../../lib/agent-run-render-tree';
 import { isNearBottom } from '../../lib/scroll';
+import { cn } from '../../lib/utils';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import {
   toExternalAssistantMessages,
@@ -39,6 +41,7 @@ export function ExternalAssistantView({
   runs: sourceRuns,
   selectedId,
   onSelect,
+  onShowMessage,
   messages,
   organizationId,
   apiUrl,
@@ -58,6 +61,7 @@ export function ExternalAssistantView({
   runs: ExternalAssistantRun[];
   selectedId: string | null;
   onSelect: (id: string | null) => void;
+  onShowMessage?: (messageId: string) => void;
   messages: ChatkitMessage[];
   organizationId?: string;
   apiUrl?: string;
@@ -80,7 +84,19 @@ export function ExternalAssistantView({
   });
   const cancellation = useCancelExternalAssistant(client, threadId, refresh);
   const run = runs.find((item) => item.id === selectedId);
-  const assistant = useAssistantInfo(client, run?.info.xpertId);
+  const isExternal = run?.info.invocationKind === 'external_assistant';
+  const isChild = !conversation && run?.info.invocationKind === 'sub_agent';
+  const worker = isChild ? run.info.worker : undefined;
+  const viewTitle = t(
+    !conversation &&
+      runs.some((item) => item.info.invocationKind === 'sub_agent')
+      ? 'workbench.externalAssistants.runsTitle'
+      : 'workbench.externalAssistants.title',
+  );
+  const assistant = useAssistantInfo(
+    client,
+    isExternal ? run.info.xpertId : undefined,
+  );
   const presentation = resolveMessagePresentation(
     messagePresentation,
     readAssistantMessagePresentation(assistant?.config),
@@ -110,7 +126,7 @@ export function ExternalAssistantView({
     conversation?.title ??
     (run
       ? getAgentRunTitle(run.info, t('message.agentRun.defaultTitle'))
-      : t('workbench.externalAssistants.title'));
+      : viewTitle);
   const transcript = React.useMemo(
     () => (run ? toExternalAssistantMessages(run) : []),
     [run],
@@ -132,45 +148,108 @@ export function ExternalAssistantView({
     followRef.current = false;
   }, [conversation?.executionId, conversation?.messageId]);
   return (
-    <section
-      className="flex h-full min-h-0 flex-col"
-      aria-label={t('workbench.externalAssistants.title')}
-    >
-      <header className="flex min-h-10 shrink-0 items-center justify-between gap-3 border-b px-4 py-2">
-        <div className="flex min-w-0 items-center gap-2">
-          {selectedId && !conversation && (
-            <button
-              type="button"
-              onClick={() => onSelect(null)}
-              aria-label={t('workbench.externalAssistants.back')}
-              className="rounded-chat-item p-1.5 text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+    <section className="flex h-full min-h-0 flex-col" aria-label={viewTitle}>
+      <header
+        className={cn(
+          'shrink-0 border-b',
+          isChild &&
+            'px-[calc(0.75rem*var(--chat-density-scale,1))] py-[calc(0.375rem*var(--chat-density-scale,1))]',
+        )}
+      >
+        <div
+          className={cn(
+            'flex items-center justify-between',
+            isChild ? 'gap-[var(--density-gap)]' : 'min-h-10 gap-3 px-4 py-2',
+          )}
+        >
+          <div className="flex min-w-0 items-center gap-[var(--density-gap)]">
+            {selectedId && !conversation && (
+              <button
+                type="button"
+                onClick={() => onSelect(null)}
+                aria-label={t('workbench.externalAssistants.back')}
+                className="shrink-0 rounded-chat-item p-[calc(0.375rem*var(--chat-density-scale,1))] text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </button>
+            )}
+            {conversation ? (
+              <ChatkitAvatar
+                label={title ?? ''}
+                avatar={normalizeChatkitAvatar(conversation.avatar)}
+                className="size-6"
+              />
+            ) : run ? (
+              <ExternalAssistantAvatar info={run.info} />
+            ) : (
+              <Bot
+                className="size-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+            )}
+            <h2
+              className="truncate text-sm font-medium"
+              title={title ?? undefined}
             >
-              <ArrowLeft className="h-4 w-4" />
-            </button>
+              {title}
+            </h2>
+          </div>
+          {run?.info.model && (
+            <span
+              className="max-w-[40%] truncate text-xs text-muted-foreground"
+              title={run.info.model}
+            >
+              {run.info.model}
+            </span>
           )}
-          {conversation ? (
-            <ChatkitAvatar
-              label={title ?? ''}
-              avatar={normalizeChatkitAvatar(conversation.avatar)}
-              className="size-6"
-            />
-          ) : run ? (
-            <ExternalAssistantAvatar info={run.info} />
-          ) : (
-            <Bot
-              className="size-4 shrink-0 text-muted-foreground"
-              aria-hidden="true"
-            />
-          )}
-          <h2 className="truncate text-sm font-medium">{title}</h2>
         </div>
-        {run?.info.model && (
-          <span
-            className="max-w-[40%] truncate text-xs text-muted-foreground"
-            title={run.info.model}
+        {run && !conversation && (
+          <div
+            className={
+              isChild
+                ? 'flex flex-wrap items-center gap-x-[var(--density-gap)] gap-y-[calc(0.25rem*var(--chat-density-scale,1))] text-xs text-muted-foreground'
+                : 'border-t px-2 py-1 empty:hidden'
+            }
           >
-            {run.info.model}
-          </span>
+            <ExecutionPath
+              run={run}
+              runs={runs}
+              onSelect={onSelect}
+              onShowMessage={onShowMessage}
+            />
+            {worker && (
+              <div
+                className="flex flex-wrap items-center gap-x-[var(--density-gap)] gap-y-[calc(0.25rem*var(--chat-density-scale,1))]"
+                role="status"
+              >
+                <span>
+                  {t(`workbench.externalAssistants.worker.${worker.context}`)}
+                </span>
+                <span>
+                  {t(
+                    `workbench.externalAssistants.worker.${worker.returnMode}`,
+                  )}
+                </span>
+                {worker.notification && (
+                  <span className="font-medium text-foreground">
+                    {t(
+                      `workbench.externalAssistants.worker.${worker.notification}`,
+                    )}
+                  </span>
+                )}
+                {worker.incomplete && (
+                  <span>
+                    {t('workbench.externalAssistants.worker.incomplete')}
+                  </span>
+                )}
+              </div>
+            )}
+            {isChild && (
+              <div className="ml-auto flex">
+                <AgentRunStatus info={run.info} />
+              </div>
+            )}
+          </div>
         )}
       </header>
       <div
@@ -179,7 +258,10 @@ export function ExternalAssistantView({
           if (scrollRef.current)
             followRef.current = isNearBottom(scrollRef.current);
         }}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4"
+        className={cn(
+          'min-h-0 flex-1 overflow-y-auto overscroll-contain p-4',
+          isChild && 'pt-[calc(0.75rem*var(--chat-density-scale,1))]',
+        )}
       >
         {conversation ? (
           <div
@@ -218,24 +300,28 @@ export function ExternalAssistantView({
             ref={contentRef}
             className="mx-auto max-w-3xl space-y-4"
             data-external-assistant-execution={run.id}
+            data-agent-kind={run.info.invocationKind}
           >
-            <div className="flex items-center justify-between gap-2">
-              <AgentRunStatus info={run.info} />
-              {cancellation.available &&
-                isRunningRunStatus(run.info.status) && (
-                  <ExternalAssistantCancelButton
-                    name={title ?? ''}
-                    onCancel={() => {
-                      void cancellation.cancel(run.info);
-                    }}
-                    pending={cancellation.request(run.id)?.pending}
-                    requested={Boolean(
-                      cancellation.request(run.id) &&
-                      !cancellation.request(run.id)?.error,
-                    )}
-                  />
-                )}
-            </div>
+            {!isChild && (
+              <div className="flex items-center justify-between gap-2">
+                <AgentRunStatus info={run.info} />
+                {isExternal &&
+                  cancellation.available &&
+                  isRunningRunStatus(run.info.status) && (
+                    <ExternalAssistantCancelButton
+                      name={title ?? ''}
+                      onCancel={() => {
+                        void cancellation.cancel(run.info);
+                      }}
+                      pending={cancellation.request(run.id)?.pending}
+                      requested={Boolean(
+                        cancellation.request(run.id) &&
+                        !cancellation.request(run.id)?.error,
+                      )}
+                    />
+                  )}
+              </div>
+            )}
             {cancellation.request(run.id)?.error && (
               <p role="alert" className="text-sm text-destructive">
                 {cancellation.request(run.id)?.error}
@@ -251,12 +337,22 @@ export function ExternalAssistantView({
                   : JSON.stringify(run.info.error)}
               </pre>
             )}
-            {!isRunningRunStatus(run.info.status) &&
-              run.segments.every(
-                ({ node }) => !node.entries.length && !node.children.length,
+            {(isChild || !isRunningRunStatus(run.info.status)) &&
+              !transcript.some(
+                (message) =>
+                  message.type === 'assistant' &&
+                  (message.content?.length ||
+                    message.reasoning?.length ||
+                    message.agentRuns?.length),
               ) && (
                 <p className="text-sm text-muted-foreground">
-                  {t('workbench.externalAssistants.noMessages')}
+                  {t(
+                    isChild
+                      ? isRunningRunStatus(run.info.status)
+                        ? 'workbench.externalAssistants.waitingSteps'
+                        : 'workbench.externalAssistants.noSteps'
+                      : 'workbench.externalAssistants.noMessages',
+                  )}
                 </p>
               )}
             <MessageList
@@ -292,7 +388,8 @@ export function ExternalAssistantView({
                   info={item.info}
                   onOpen={onSelect}
                   onCancel={
-                    cancellation.available
+                    cancellation.available &&
+                    item.info.invocationKind === 'external_assistant'
                       ? () => {
                           void cancellation.cancel(item.info);
                         }
@@ -321,7 +418,7 @@ export function ExternalAssistantView({
                 type="button"
                 disabled={loadingMore}
                 onClick={onLoadMore}
-                className="rounded-md border px-3 py-2 text-sm hover:bg-muted disabled:opacity-50"
+                className="rounded-chat-item border px-3 py-2 text-sm hover:bg-muted disabled:opacity-50"
               >
                 {t(
                   loadingMore

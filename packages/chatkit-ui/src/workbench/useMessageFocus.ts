@@ -107,8 +107,8 @@ export function useMessageFocus(input: MessageFocusOptions) {
       });
       return;
     }
-    if (!input.historyReady || input.history?.threadId !== input.threadId)
-      return;
+    // A live reply already has a DOM anchor before the first history page is available.
+    if (input.history && input.history.threadId !== input.threadId) return;
     const anchor = Array.from(
       input.rootRef.current?.querySelectorAll<HTMLElement>(
         '[data-message-navigation-id], [data-message-id]',
@@ -132,7 +132,13 @@ export function useMessageFocus(input: MessageFocusOptions) {
       finish({ success: true, status: 'opened' });
       return;
     }
-    if (input.history.isLoadingMore || loading.current) return;
+    if (
+      !input.historyReady ||
+      !input.history ||
+      input.history.isLoadingMore ||
+      loading.current
+    )
+      return;
     const pageKey = `${active.threadId}:${input.history.loadedCount}`;
     if (!input.history.hasMore || page.current === pageKey) {
       finish({

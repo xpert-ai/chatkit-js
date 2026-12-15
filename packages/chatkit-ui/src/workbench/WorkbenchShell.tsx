@@ -34,6 +34,7 @@ import type { WorkbenchPreview } from './preview/types';
 import type { WorkbenchContextValue } from './context';
 import { useOutputResourceActions } from './artifact-preview/useOutputResourceActions';
 import {
+  agentRunScope,
   collectExternalAssistantRuns,
   EXTERNAL_ASSISTANTS_VIEW_KEY,
   toWorkbenchMessages,
@@ -109,18 +110,16 @@ function WorkbenchContent({
     () => toWorkbenchMessages(stream.messages ?? []),
     [stream.messages],
   );
-
   const externalRuns = React.useMemo(
     () => collectExternalAssistantRuns(workbenchMessages),
     [workbenchMessages],
   );
-
   const hasExternalRuns =
     externalAssistantsEnabled &&
     (externalRuns.length > 0 || !!groupRecord.target);
   const enabled =
     remoteViewsEnabled || sideChatEnabled || hasExternalRuns || !!stream.group;
-  const externalScope = `${stream.assistantId}:${stream.threadId ?? stream.conversationId ?? ''}`;
+  const externalScope = agentRunScope(stream);
   const [externalSession, setExternalSession] = React.useState<{
     scope: string;
     selectedId: string | null;
@@ -451,11 +450,7 @@ function WorkbenchContent({
 
   const executionFocusOptions = {
     threadId: stream.threadId,
-    scope: JSON.stringify([
-      stream.apiUrl,
-      stream.organizationId,
-      externalScope,
-    ]),
+    scope: externalScope,
     externalRuns: externalAssistantsEnabled ? externalRuns : [],
     messages: workbenchMessages,
     history: stream.historyMessagePagination,
@@ -712,7 +707,7 @@ function WorkbenchContent({
       sideChatEnabled,
       askInSideChat,
       sideChats: sideChatActions,
-      externalAssistantsEnabled,
+      externalAssistantsEnabled: externalAssistantsEnabled && !stream.group,
       openExternalAssistant,
       openGroupAssistant: stream.group
         ? (target) => {
@@ -908,6 +903,7 @@ function WorkbenchContent({
       sideChats={sideChatActions}
       externalViewOpen={externalViewOpen}
       externalRuns={externalRuns}
+      onFocusMessage={openMessage}
       groupRecord={stream.group ? groupRecord : undefined}
       workbenchMessages={workbenchMessages}
       selectedExternalId={

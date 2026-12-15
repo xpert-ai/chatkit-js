@@ -583,7 +583,7 @@ export type ChatKitWorkbenchOptions = {
   onNavigationChange?: (
     navigation: ChatKitWorkbenchNavigation,
   ) => void | Promise<void>;
-  /** Show external Assistant executions in a native workbench tab. Enabled by default. */
+  /** Show sub-agent and external Assistant executions in a native Workbench tab. Enabled by default. */
   externalAssistants?: { enabled?: boolean };
   /**
    * Enables the right-side Xpert Remote Views workbench.

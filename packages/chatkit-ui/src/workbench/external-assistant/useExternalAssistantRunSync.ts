@@ -11,6 +11,15 @@ import {
 } from '../../lib/agent-run-render-tree';
 import type { ExternalAssistantRun } from './external-assistant-runs';
 
+function needsRefresh(info: AgentRunInfo) {
+  if (info.worker?.returnMode !== 'async')
+    return isRunningRunStatus(info.status);
+  const state = info.worker.notification;
+  return (
+    !state || state === 'running' || state === 'waiting' || state === 'pending'
+  );
+}
+
 /** A cancel receipt is not an end event. Reconcile with persisted executions when SSE is delayed or lost. */
 export function useExternalAssistantRunSync({
   client,
@@ -33,25 +42,32 @@ export function useExternalAssistantRunSync({
   current.current = { scope, runs, onRunUpdate };
   const mounted = React.useRef(true);
   const pending = React.useRef(new Map<string, Promise<void>>());
+  const cacheScope = React.useRef(scope);
   const legacyStatus = React.useRef(false);
   React.useEffect(() => {
     legacyStatus.current = false;
-  }, [client]);
+    if (cacheScope.current !== scope) {
+      cacheScope.current = scope;
+      setConfirmed({});
+      pending.current.clear();
+    }
+  }, [scope]);
   const keyFor = (id: string) => `${threadId}:${id}`;
   const reconciled = runs.map((run) => {
-    const snapshot = confirmed[keyFor(run.id)];
-    return snapshot && isRunningRunStatus(run.info.status)
+    const snapshot =
+      cacheScope.current === scope ? confirmed[keyFor(run.id)] : undefined;
+    return snapshot &&
+      (isRunningRunStatus(run.info.status) ||
+        run.info.worker?.returnMode === 'async')
       ? { ...run, info: mergeAgentRunInfo(run.info, snapshot) }
       : run;
   });
   const runningIds = JSON.stringify(
-    reconciled
-      .filter((run) => isRunningRunStatus(run.info.status))
-      .map((run) => run.id),
+    reconciled.filter((run) => needsRefresh(run.info)).map((run) => run.id),
   );
   const idsRef = React.useRef<string[]>([]);
   idsRef.current = reconciled
-    .filter((run) => isRunningRunStatus(run.info.status))
+    .filter((run) => needsRefresh(run.info))
     .map((run) => run.id);
 
   const refresh = React.useCallback(async () => {
@@ -67,8 +83,13 @@ export function useExternalAssistantRunSync({
         const key = `${threadId}:${id}`;
         const existing = pending.current.get(key);
         if (existing) return existing;
+        const background =
+          current.current.runs.find((run) => run.id === id)?.info.worker
+            ?.returnMode === 'async';
         const request = (
-          legacyStatus.current || typeof client.runs.getStatus !== 'function'
+          background ||
+          legacyStatus.current ||
+          typeof client.runs.getStatus !== 'function'
             ? client.runs.get(threadId, id)
             : client.runs.getStatus(threadId, id).catch((error: unknown) => {
                 if (
@@ -89,14 +110,22 @@ export function useExternalAssistantRunSync({
               current.current.scope !== scope ||
               snapshot.run_id !== id ||
               snapshot.thread_id !== threadId ||
-              isRunningRunStatus(snapshot.status)
+              (!background && isRunningRunStatus(snapshot.status))
             )
               return;
             const run = current.current.runs.find((item) => item.id === id);
             if (!run) return;
             const info = confirmedRunInfo(snapshot, run.info);
             setConfirmed((previous) => ({ ...previous, [key]: info }));
-            current.current.onRunUpdate?.(threadId, info);
+            // Keep private activity local to this view. Only the execution status repairs the thread.
+            if (!background) current.current.onRunUpdate?.(threadId, info);
+            else if (run.info.status !== info.status)
+              current.current.onRunUpdate?.(threadId, {
+                id,
+                status: info.status,
+                elapsedTime: info.elapsedTime,
+                updatedAt: info.updatedAt,
+              });
           })
           .finally(() => {
             if (pending.current.get(key) === request)

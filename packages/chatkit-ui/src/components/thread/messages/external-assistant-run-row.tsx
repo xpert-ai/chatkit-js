@@ -88,28 +88,38 @@ export function ExternalAssistantRunRow({
   const { t } = useChatkitTranslation();
   const title = getAgentRunTitle(info, t('message.agentRun.defaultTitle'));
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <div
+      className="flex min-w-0 items-center gap-2"
+      data-invocation-kind={info.invocationKind}
+    >
       <button
         type="button"
         onClick={() => onOpen(info.id)}
         aria-label={t('workbench.externalAssistants.openRun', { name: title })}
-        className="group flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="group flex min-w-0 flex-1 items-center gap-2 rounded-chat-item p-[calc(0.5rem*var(--chat-density-scale,1))] text-left text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <ExternalAssistantAvatar info={info} />
+        {info.invocationKind === 'sub_agent' && (
+          <span className="shrink-0 text-xs text-muted-foreground">
+            {t('workbench.externalAssistants.subAgent')}
+          </span>
+        )}
         <span className="min-w-0 flex-1 truncate text-sm font-medium">
           {title}
         </span>
         <AgentRunStatus info={info} />
         <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
       </button>
-      {onCancel && isRunningRunStatus(info.status) && (
-        <ExternalAssistantCancelButton
-          name={title ?? ''}
-          onCancel={onCancel}
-          pending={cancelPending}
-          requested={cancelRequested}
-        />
-      )}
+      {onCancel &&
+        info.invocationKind === 'external_assistant' &&
+        isRunningRunStatus(info.status) && (
+          <ExternalAssistantCancelButton
+            name={title ?? ''}
+            onCancel={onCancel}
+            pending={cancelPending}
+            requested={cancelRequested}
+          />
+        )}
     </div>
   );
 }

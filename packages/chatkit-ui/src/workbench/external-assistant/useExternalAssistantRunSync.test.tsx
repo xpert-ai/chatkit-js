@@ -52,6 +52,73 @@ describe('persisted external assistant status reconciliation', () => {
     return { ...hook, props, get, onRunUpdate };
   }
 
+  it('loads background steps after the parent ended and polls until delivery is confirmed', async () => {
+    const client = new Client({ apiUrl: 'https://example.test' });
+    const props = {
+      client,
+      threadId: 'thread',
+      runs: [
+        {
+          ...runs[0],
+          info: {
+            ...runs[0].info,
+            invocationKind: 'sub_agent' as const,
+            status: 'success',
+            worker: { context: 'task' as const, returnMode: 'async' as const },
+          },
+        },
+      ],
+      active: true,
+      onRunUpdate: vi.fn(),
+    };
+    const snapshot = (notification: string): Run => ({
+      ...response('success'),
+      metadata: {
+        agentRun: {
+          id: 'writer',
+          invocationKind: 'sub_agent',
+          status: 'success',
+          worker: {
+            context: 'task',
+            returnMode: 'async',
+            notification,
+            items: [
+              {
+                id: 'action',
+                kind: 'tool',
+                name: 'Review',
+                status: 'succeeded',
+                input: 'secret',
+              },
+              { id: 'answer', kind: 'message', text: '**Approved**' },
+            ],
+          },
+        },
+      },
+    });
+    const get = vi
+      .spyOn(client.runs, 'get')
+      .mockResolvedValueOnce(snapshot('pending'))
+      .mockResolvedValue(snapshot('received'));
+    const hook = renderHook(() => useExternalAssistantRunSync(props));
+    await act(async () => {});
+    expect(hook.result.current.runs[0].info.worker?.notification).toBe(
+      'pending',
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    const worker = hook.result.current.runs[0].info.worker;
+    expect(worker?.notification).toBe('received');
+    expect(worker?.items).toHaveLength(2);
+    expect(JSON.stringify(worker)).not.toContain('secret');
+    expect(props.onRunUpdate).not.toHaveBeenCalled();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10000);
+    });
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
   it('repairs a missed end event on the next tick, then stops polling the finished execution', async () => {
     const f = fixture();
     await act(async () => {});
