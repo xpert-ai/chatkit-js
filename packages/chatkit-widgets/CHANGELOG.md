@@ -1,5 +1,11 @@
 # @xpert-ai/a2ui-react
 
+## 0.18.3
+
+### Patch Changes
+
+- f7ed101: Show a loading indicator on the button that submitted a widget action. Keep the form disabled until the action and any requested thread refresh finish.
+
 ## 0.18.2
 
 ### Patch Changes

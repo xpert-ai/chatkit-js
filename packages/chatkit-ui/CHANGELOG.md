@@ -1,5 +1,14 @@
 # @xpert-ai/chatkit-ui
 
+## 0.31.3
+
+### Patch Changes
+
+- 3a20aec: Open sub-agent executions in Workbench from the main transcript. Follow live tool steps, switch between related runs, and return to the original message. Copied history and hosts that disable the execution view keep inline groups.
+- f7ed101: Show a loading indicator on the button that submitted a widget action. Keep the form disabled until the action and any requested thread refresh finish.
+- Updated dependencies [f7ed101]
+  - @xpert-ai/a2ui-react@0.18.3
+
 ## 0.31.2
 
 ### Patch Changes
