@@ -5,7 +5,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { A2UIProvider, useA2UI } from '@xpert-ai/a2ui-react';
+import { A2UIProvider, useA2UI, type Types } from '@xpert-ai/a2ui-react';
 import { describe, expect, it, vi } from 'vitest';
 import { StreamContext } from '../../../providers/stream/context';
 import type { StreamContextType } from '../../../providers/stream/types';
@@ -38,6 +38,31 @@ function Buttons() {
       ))}
     </>
   );
+}
+
+// Two distinct controls intentionally submit the same server action.
+function choice(
+  id: string,
+  label: string,
+  primary: boolean,
+): Types.ComponentInstance[] {
+  const child = id + '-label';
+  return [
+    { id: child, component: { Text: { text: { literalString: label } } } },
+    {
+      id,
+      component: {
+        Button: {
+          child,
+          primary,
+          action: {
+            name: 'review',
+            context: [{ key: 'choice', value: { literalString: label } }],
+          },
+        },
+      },
+    },
+  ];
 }
 
 function setup(
@@ -77,6 +102,7 @@ function setup(
                 widgets: [
                   {
                     name: 'form',
+                    serverActions: ['review'],
                     agentActions: ['submit_form'],
                     requiresIdleThread: true,
                     messages: [
@@ -95,7 +121,12 @@ function setup(
                               component: {
                                 Column: {
                                   children: {
-                                    explicitList: ['field', 'submit'],
+                                    explicitList: [
+                                      'field',
+                                      'cancel',
+                                      'approve',
+                                      'submit',
+                                    ],
                                   },
                                 },
                               },
@@ -109,6 +140,8 @@ function setup(
                                 },
                               },
                             },
+                            ...choice('cancel', 'Cancel', false),
+                            ...choice('approve', 'Approve', true),
                             {
                               id: 'label',
                               component: {
@@ -161,6 +194,60 @@ function setup(
 }
 
 describe('Widget action destinations', () => {
+  it('shows loading only on the clicked button until the requested refresh completes', async () => {
+    const { submit, loadThread, host } = setup(undefined, true);
+    let finish!: () => void;
+    loadThread.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const cancel = await screen.findByRole('button', { name: 'Cancel' });
+    const approve = screen.getByRole('button', { name: 'Approve' });
+    fireEvent.click(cancel);
+    expect(cancel).toHaveAttribute('aria-busy', 'true');
+    expect(cancel.querySelector('svg[aria-hidden="true"]')).toBeInTheDocument();
+    expect(approve).not.toHaveAttribute('aria-busy');
+    expect(approve.querySelector('svg')).toBeNull();
+    expect(approve).toBeDisabled();
+    expect(screen.getByRole('textbox')).toBeDisabled();
+    fireEvent.click(approve);
+    await waitFor(() => expect(loadThread).toHaveBeenCalledWith('original'));
+    expect(submit).toHaveBeenCalledExactlyOnceWith('original', {
+      messageId: 'message',
+      widgetId: 'widget',
+      action: 'review',
+      context: { choice: 'Cancel' },
+    });
+    expect(host).not.toHaveBeenCalled();
+    expect(cancel).toHaveAccessibleName('Cancel');
+    expect(cancel).toHaveAttribute('aria-busy', 'true');
+    await act(async () => finish());
+    expect(cancel).not.toHaveAttribute('aria-busy');
+    expect(cancel.querySelector('svg')).toBeNull();
+    expect(approve).toBeEnabled();
+  });
+
+  it('clears a failed action and moves loading to the retry target', async () => {
+    const { submit } = setup(undefined, true);
+    submit
+      .mockRejectedValueOnce(new Error('Try again'))
+      .mockResolvedValueOnce({});
+    const approve = await screen.findByRole('button', { name: 'Approve' });
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    fireEvent.click(approve);
+    expect(approve).toHaveAttribute('aria-busy', 'true');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try again');
+    expect(approve).not.toHaveAttribute('aria-busy');
+    expect(cancel).toBeEnabled();
+    fireEvent.click(cancel);
+    expect(cancel).toHaveAttribute('aria-busy', 'true');
+    expect(approve).not.toHaveAttribute('aria-busy');
+    await waitFor(() => expect(cancel).toBeEnabled());
+    expect(cancel).not.toHaveAttribute('aria-busy');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('recognizes persisted submissions and shows values without internal routing fields', async () => {
     const action = {
       name: 'submit_form',
@@ -206,8 +293,12 @@ describe('Widget action destinations', () => {
           };
         }),
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Submit form' }));
+    const button = await screen.findByRole('button', { name: 'Submit form' });
+    fireEvent.click(button);
+    expect(button).toHaveAttribute('aria-busy', 'true');
     view.rerender(tree('other'));
+    const next = screen.getByRole('button', { name: 'Submit form' });
+    expect(next).not.toHaveAttribute('aria-busy');
     await act(async () => accept?.());
     expect(screen.getByRole('button', { name: 'Submit form' })).toBeEnabled();
     expect(agentSubmit).toHaveBeenCalledWith(
@@ -227,6 +318,7 @@ describe('Widget action destinations', () => {
     fireEvent.click(button);
     fireEvent.click(button);
     await waitFor(() => expect(button).toBeDisabled());
+    expect(button).not.toHaveAttribute('aria-busy');
     expect(agentSubmit).toHaveBeenCalledTimes(1);
     expect(agentSubmit).toHaveBeenCalledWith(
       { input: { input: expect.stringContaining('"context":{"name":"Ada"}') } },

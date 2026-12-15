@@ -21,15 +21,21 @@ import React, {
   useCallback,
   useMemo,
   type ReactNode,
-} from "react";
-import { Data, Types } from "@a2ui/lit/0.8";
-import type { A2UIActionEvent, SendActionCallback } from "../types/index.js";
+} from 'react';
+import { Data, Types } from '@a2ui/lit/0.8';
+import type { A2UIActionEvent, SendActionCallback } from '../types/index.js';
+
+interface ButtonActions {
+  pendingId?: string;
+  dispatch: (action: A2UIActionEvent, buttonId: string) => void;
+}
 
 interface A2UIContextValue {
   processor: Types.MessageProcessor;
   surfaces: ReadonlyMap<string, Types.Surface>;
   processMessages: (messages: Types.ServerToClientMessage[]) => void;
   sendAction: SendActionCallback;
+  buttonActions?: ButtonActions;
   refresh: () => void;
 }
 
@@ -38,12 +44,16 @@ const A2UIContext = createContext<A2UIContextValue | null>(null);
 export interface A2UIProviderProps {
   children: ReactNode;
   onAction?: SendActionCallback;
+  /** Optional per-button feedback. The instance ID stays outside the action payload. */
+  buttonActions?: ButtonActions;
 }
 
-export function A2UIProvider({ children, onAction }: A2UIProviderProps) {
-  const [processor] = useState(
-    () => new Data.A2uiMessageProcessor()
-  );
+export function A2UIProvider({
+  children,
+  onAction,
+  buttonActions,
+}: A2UIProviderProps) {
+  const [processor] = useState(() => new Data.A2uiMessageProcessor());
 
   const [version, setVersion] = useState(0);
 
@@ -52,14 +62,14 @@ export function A2UIProvider({ children, onAction }: A2UIProviderProps) {
       processor.processMessages(messages);
       setVersion((v) => v + 1);
     },
-    [processor]
+    [processor],
   );
 
   const sendAction = useCallback(
     (action: A2UIActionEvent) => {
       onAction?.(action);
     },
-    [onAction]
+    [onAction],
   );
 
   const refresh = useCallback(() => {
@@ -72,15 +82,14 @@ export function A2UIProvider({ children, onAction }: A2UIProviderProps) {
       surfaces: processor.getSurfaces(),
       processMessages,
       sendAction,
+      buttonActions,
       refresh,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [processor, processMessages, sendAction, refresh, version]
+    [processor, processMessages, sendAction, buttonActions, refresh, version],
   );
 
-  return (
-    <A2UIContext.Provider value={value}>{children}</A2UIContext.Provider>
-  );
+  return <A2UIContext.Provider value={value}>{children}</A2UIContext.Provider>;
 }
 
 export function useSurfaceStyles(surfaceId: string) {
@@ -90,7 +99,7 @@ export function useSurfaceStyles(surfaceId: string) {
 export function useA2UIContext(): A2UIContextValue {
   const context = useContext(A2UIContext);
   if (!context) {
-    throw new Error("useA2UIContext must be used within an A2UIProvider");
+    throw new Error('useA2UIContext must be used within an A2UIProvider');
   }
   return context;
 }

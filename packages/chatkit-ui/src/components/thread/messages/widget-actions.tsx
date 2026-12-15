@@ -45,7 +45,10 @@ export function WidgetActions({
   const { sendAction } = useA2UI();
   const { t } = useChatkitTranslation();
   const [error, setError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [submission, setSubmission] = useState<{ buttonId?: string } | null>(
+    null,
+  );
+  const submitting = submission !== null;
   const [sent, setSent] = useState(false);
   const pending = useRef(false);
   const threadId = stream?.threadId;
@@ -64,15 +67,15 @@ export function WidgetActions({
   useLayoutEffect(() => {
     scope.current = {};
     pending.current = false;
-    setSubmitting(false);
+    setSubmission(null);
     setSent(false);
     setError('');
     return () => {
       scope.current = null;
     };
-  }, [threadId, messageId, widgetId, widgetName]);
+  }, [threadId, messageId, widgetId, widgetName, surfaceId]);
 
-  async function dispatch(action: A2UIActionEvent) {
+  async function dispatch(action: A2UIActionEvent, buttonId?: string) {
     const toServer = serverActions.includes(action.actionId);
     const toAgent = !toServer && agentActions.includes(action.actionId);
     if (!toServer && !toAgent) {
@@ -89,8 +92,10 @@ export function WidgetActions({
     )
       return;
     const origin = scope.current;
+    // The ref blocks a second click before React renders the disabled fieldset.
+    // Keep the clicked button busy through any server-requested thread refresh.
     pending.current = true;
-    setSubmitting(true);
+    setSubmission({ buttonId });
     setError('');
     try {
       if (toAgent) {
@@ -131,13 +136,16 @@ export function WidgetActions({
     } finally {
       if (origin === scope.current) {
         pending.current = false;
-        setSubmitting(false);
+        setSubmission(null);
       }
     }
   }
 
   return (
-    <A2UIProvider onAction={dispatch}>
+    <A2UIProvider
+      onAction={dispatch}
+      buttonActions={{ pendingId: submission?.buttonId, dispatch }}
+    >
       <Fieldset
         disabled={
           !threadId || !widgetId || waitForIdle || submitting || submitted
