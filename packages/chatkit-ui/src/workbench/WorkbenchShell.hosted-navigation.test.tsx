@@ -29,6 +29,10 @@ const view = (id: string, section = 'authoring') => ({
   },
 });
 const onContext = () => {};
+function remoteView() {
+  if (!mocks.remoteViewProps) throw new Error('Remote View is not mounted');
+  return mocks.remoteViewProps;
+}
 function shell(
   navigation: ChatKitWorkbenchNavigation,
   onNavigationChange = vi.fn(),
@@ -50,6 +54,39 @@ function shell(
 
 describe('host-routed ChatKit Workbench', () => {
   setupWorkbenchTests();
+
+  it('clears a closed maximized View address when the Chat tab stays open', async () => {
+    mocks.listSlotViews.mockResolvedValue([
+      {
+        ...manifest,
+        workbench: { ...manifest.workbench, openMode: 'on-demand' },
+      },
+    ]);
+    const onChange = vi.fn();
+    const { rerender } = render(
+      shell(
+        {
+          projectId: 'project-1',
+          view: { viewKey: manifest.key, layout: 'maximized' },
+        },
+        onChange,
+      ),
+    );
+    await screen.findByLabelText('Restore panel');
+    expect(onChange).not.toHaveBeenCalled();
+    act(() =>
+      screen.getByRole('button', { name: 'Close views: Documents' }).click(),
+    );
+    const dismissed = { projectId: 'project-1', view: null };
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith(dismissed));
+    rerender(shell(dismissed, onChange));
+    expect(screen.getByRole('tab', { name: 'Chat' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.queryByRole('tab', { name: 'Documents' })).toBeNull();
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
 
   it('refocuses the same maximized view on a new host request after visiting a native tab', async () => {
     mocks.listSlotViews.mockResolvedValue([manifest]);
@@ -134,7 +171,7 @@ describe('host-routed ChatKit Workbench', () => {
     };
     let receipt;
     await act(async () => {
-      receipt = await mocks.remoteViewProps!.onClientCommand(
+      receipt = await remoteView().onClientCommand(
         'workbench.navigation.open',
         payload,
         embedded,
@@ -147,7 +184,7 @@ describe('host-routed ChatKit Workbench', () => {
     expect(onChange).not.toHaveBeenCalled();
     forward.mockResolvedValueOnce({ success: false, code: 'forbidden' });
     await act(async () => {
-      receipt = await mocks.remoteViewProps!.onClientCommand(
+      receipt = await remoteView().onClientCommand(
         'workbench.navigation.open',
         payload,
         embedded,
@@ -268,7 +305,7 @@ describe('host-routed ChatKit Workbench', () => {
       expect(mocks.remoteViewProps?.initialQuery?.selectionId).toBe('bid-a'),
     );
     await act(async () => {
-      await mocks.remoteViewProps!.onClientCommand(
+      await remoteView().onClientCommand(
         'workbench.browser.open',
         {
           deploymentUrl: 'https://preview.example/evidence',
@@ -350,7 +387,7 @@ describe('host-routed ChatKit Workbench', () => {
       );
       let result!: Promise<unknown>;
       act(() => {
-        result = mocks.remoteViewProps!.onClientCommand(
+        result = remoteView().onClientCommand(
           'workbench.navigation.open',
           {
             target: 'assistant.project',

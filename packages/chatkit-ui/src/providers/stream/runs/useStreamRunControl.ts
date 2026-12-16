@@ -82,14 +82,19 @@ export function useStreamRunControl({
   );
 
   const stop = useCallback(
-    async (runId?: string) => {
+    async (runId?: string, action?: 'force') => {
       const target = activeThreadIdRef.current ?? threadId;
       const previousRunId = lastExecutionIdRef.current;
       const activeRunId = runId ?? previousRunId;
       if (!target || !activeRunId) return;
       // Cancellation must also work after reloading a paused thread, with no SSE.
       // Keep the live connection until the server accepts; failures remain retryable.
-      await client.runs.cancel(target, activeRunId, true);
+      if (action === 'force') {
+        if (!runId || threadId !== target) throw new Error('Stale run control');
+        await client.runs.cancel(target, runId, true, 'force');
+      } else {
+        await client.runs.cancel(target, activeRunId, true);
+      }
       if (
         activeThreadIdRef.current !== target ||
         lastExecutionIdRef.current !== previousRunId

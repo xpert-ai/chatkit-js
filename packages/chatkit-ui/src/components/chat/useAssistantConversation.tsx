@@ -512,12 +512,20 @@ export function useAssistantConversation({
           ? session.stream.error.message
           : undefined;
 
+  const recoveredTurn =
+    !streamErrorMessage &&
+    historyState.currentThread?.status === 'error' &&
+    runControl.controlView?.threadId === session.stream.threadId &&
+    runControl.controlView?.state === 'stopped' &&
+    runControl.controlView.actions.canSend &&
+    !session.stream.isLoading;
   const threadErrorMessage = React.useMemo(() => {
+    if (recoveredTurn) return undefined;
     if (streamErrorMessage?.trim()) return streamErrorMessage.trim();
     if (historyState.currentThread?.status !== 'error') return undefined;
     const message = historyState.currentThread.error?.trim();
     return message || session.t('thread.errorToast');
-  }, [historyState.currentThread, streamErrorMessage, session.t]);
+  }, [historyState.currentThread, recoveredTurn, streamErrorMessage, session.t]);
 
   const errorMessage = threadErrorMessage ? undefined : streamErrorMessage;
   const currentThreadIsRunning =
@@ -818,6 +826,11 @@ export function useAssistantConversation({
         {runControl.runControlError?.threadId === session.stream.threadId && (
           <p role="alert" className="text-xs text-destructive">
             {runControl.runControlError.message}
+          </p>
+        )}
+        {recoveredTurn && (
+          <p role="status" className="mb-2 px-2 text-xs text-muted-foreground">
+            {session.t('threadControl.recovered')}
           </p>
         )}
         {threadErrorMessage && (

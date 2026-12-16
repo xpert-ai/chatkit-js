@@ -1395,6 +1395,13 @@
         }
     },
     "threadControl": {
+        "recovered": "本轮已中断，可以继续对话。已完成的操作不会撤销。",
+        "recoverChat": "恢复对话",
+        "forceStop": "强制结束",
+        "recoverChatDescription": "原执行进程已失联。恢复后可以继续发送消息，已生成的内容会保留。外部任务可能仍在运行，已执行的操作不会撤销。",
+        "forceStopDescription": "停止请求已超过 10 秒。强制结束本轮后会保留已生成的内容。外部任务可能仍在运行，已执行的操作不会撤销。",
+        "cancelRecovery": "取消",
+        "recoveryUnconfirmed": "暂时无法确认关联任务已结束。请稍后重试，或新建对话继续。外部任务可能仍在运行。",
         "terminate": "结束执行",
         "branch": "历史分支",
         "branchNumber": "分支 {{number}}",

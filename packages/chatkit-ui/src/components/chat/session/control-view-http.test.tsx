@@ -107,6 +107,9 @@ it.skipIf(!endpoint)(
       );
       await act(async () => {
         screen.getByText('停止').click();
+        // A pending button is optimistic. Simulate a reload after durable HTTP acknowledgement.
+        expect(stop).toHaveBeenCalledTimes(1);
+        await stop.mock.results[0]!.value;
       });
       await waitFor(() =>
         expect(screen.getByTestId('state')).toHaveTextContent('stopping'),

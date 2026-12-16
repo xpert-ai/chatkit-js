@@ -1398,6 +1398,13 @@
         }
     },
     "threadControl": {
+        "recovered": "This run was interrupted. You can continue chatting. Completed actions were not undone.",
+        "recoverChat": "Recover chat",
+        "forceStop": "Force stop",
+        "recoverChatDescription": "The original process is unreachable. Recover this chat to keep the existing output and send messages again. External tasks may still be running. Completed actions cannot be undone.",
+        "forceStopDescription": "The stop request has been pending for over 10 seconds. Force stopping keeps existing output. External tasks may still be running. Completed actions cannot be undone.",
+        "cancelRecovery": "Cancel",
+        "recoveryUnconfirmed": "Could not confirm that linked tasks stopped. Try again later or start a new chat. External tasks may still be running.",
         "terminate": "End run",
         "branch": "Conversation branch",
         "branchNumber": "Branch {{number}}",

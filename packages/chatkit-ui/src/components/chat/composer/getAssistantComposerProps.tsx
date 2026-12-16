@@ -1,4 +1,5 @@
 import { Button } from '../../ui/button';
+import { StopRecovery } from './StopRecovery';
 import { ThreadControlStatus } from '../../thread/ThreadControlStatus';
 import type { ChatKitOptions, ProjectSelection } from '@xpert-ai/chatkit-types';
 import type { XpertProjectTypeRef } from '@xpert-ai/xpert-sdk';
@@ -93,6 +94,7 @@ type AssistantComposerProps = Pick<
   Pick<
     ReturnType<typeof useChatRunControl>,
     | 'controlStatus'
+    | 'stopRecovery'
     | 'canResumeRun'
     | 'isPauseActive'
     | 'canPauseRun'
@@ -192,6 +194,7 @@ export function getAssistantComposerProps({
   handleModelSelect,
   isSendDisabled,
   controlStatus,
+  stopRecovery,
   canResumeRun,
   isPauseActive,
   canPauseRun,
@@ -327,15 +330,25 @@ export function getAssistantComposerProps({
           </Button>
         )}
 
-        <ThreadControlStatus
-          state={controlStatus ?? (isRunPausing ? 'pausing' : undefined)}
-        />
+        {stopRecovery ? (
+          <StopRecovery
+            key={stopRecovery.runId}
+            mode={stopRecovery.mode}
+            disabled={isChangingBranch || stopRecovery.pending}
+            onConfirm={() => void handleComposerRunControl('force')}
+          />
+        ) : (
+          <ThreadControlStatus
+            state={controlStatus ?? (isRunPausing ? 'pausing' : undefined)}
+          />
+        )}
       </>
     ),
     send: {
       disabled: isSendDisabled,
       isLoading: isRunActive,
       showStop:
+        !stopRecovery &&
         !isPauseActive &&
         (isRunActive || canPauseRun) &&
         (!hasComposerInput || hasPendingInteractiveRequest),
