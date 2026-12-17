@@ -18,9 +18,12 @@ type ChatComposerAttachmentsProps = Pick<
   | 'referencedWorkspaceFiles'
   | 'setReferencedWorkspaceFiles'
 > &
-  Pick<ReturnType<typeof useChatEnvironment>, 'composer' | 't'>;
+  Pick<ReturnType<typeof useChatEnvironment>, 'composer' | 't'> & {
+    floating?: boolean;
+  };
 
 export function ChatComposerAttachments({
+  floating,
   attachmentsRef,
   acceptMimes,
   composer,
@@ -38,6 +41,7 @@ export function ChatComposerAttachments({
     <>
       <ChatAttachments
         ref={attachmentsRef}
+        collectReady={floating}
         accept={acceptMimes}
         maxCount={composer?.attachments?.maxCount ?? 10}
         maxSize={composer?.attachments?.maxSize ?? 100 * 1024 * 1024}
@@ -48,7 +52,10 @@ export function ChatComposerAttachments({
         onStateChange={setAttachmentState}
       />
       {references.length > 0 && (
-        <div className="mb-3 flex flex-wrap gap-2">
+        <div
+          data-slot="composer-references"
+          className="mb-3 flex flex-wrap gap-2"
+        >
           {references.map((reference) => (
             <ReferenceChip
               key={getReferenceKey(reference)}
@@ -67,7 +74,7 @@ export function ChatComposerAttachments({
           ))}
         </div>
       )}
-      {referencedWorkspaceFiles.length > 0 && (
+      {!floating && referencedWorkspaceFiles.length > 0 && (
         <div className="mb-3 flex flex-wrap gap-2">
           {referencedWorkspaceFiles.map((file) => {
             const id =

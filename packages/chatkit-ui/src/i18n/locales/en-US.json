@@ -54,6 +54,25 @@
         "Continue": "Continue"
     },
     "workbench": {
+        "composer": {
+            "shortcuts": "Shortcuts",
+            "search": "Search commands or examples",
+            "commands": "Prompts",
+            "resources": "Resources",
+            "examples": "Examples",
+            "noResults": "No matches",
+            "replace": "Replace the current draft with this example?",
+            "keep": "Keep draft",
+            "useExample": "Use example",
+            "files": "Files ({{total}})",
+            "viewFile": "View {{name}}",
+            "removeFile": "Remove {{name}}",
+            "file": "File",
+            "expand": "Expand editor",
+            "collapse": "Collapse editor",
+            "readMore": "Show full draft",
+            "viewAll": "View all files ({{total}})"
+        },
         "projectRecovery": {
             "resourceUnavailable": "This resource or version is unavailable. Check the project and your access, then retry.",
             "unavailable": "This view cannot be opened in the current project. Check the project type and access, or select another project.",

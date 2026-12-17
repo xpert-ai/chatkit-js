@@ -49,6 +49,36 @@ beforeEach(async () => {
   await i18next.changeLanguage('zh-CN');
 });
 
+it('collects only ready uploads for the floating strip and preserves the submission identity and removal path', async () => {
+  const ref = React.createRef<ChatAttachmentsHandle>();
+  const onStateChange = vi.fn();
+  const deleteFile = vi.fn().mockResolvedValue(undefined);
+  render(
+    <ChatAttachments
+      ref={ref}
+      collectReady
+      retryUploadLabel="Retry"
+      uploadFile={vi
+        .fn()
+        .mockResolvedValueOnce(ready)
+        .mockRejectedValueOnce(new Error('upload failed'))}
+      getFileStatus={vi.fn()}
+      deleteFile={deleteFile}
+      onStateChange={onStateChange}
+    />,
+  );
+  await queue(ref);
+  await queue(ref);
+  expect(screen.getByRole('alert')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
+  const state = onStateChange.mock.calls.at(-1)?.[0];
+  expect(state.readyUploads).toHaveLength(1);
+  expect(state.uploadedFiles).toMatchObject([{ id: 'asset', fileId: 'asset' }]);
+  await act(async () => state.readyUploads[0].remove());
+  expect(deleteFile).toHaveBeenCalledWith('stored');
+  expect(onStateChange.mock.calls.at(-1)?.[0].readyUploads).toHaveLength(0);
+});
+
 describe('attachment failure explanations', () => {
   it('shows localized quota reason inline, and clears it when retry succeeds', async () => {
     const uploadFile = vi
@@ -103,21 +133,17 @@ describe('attachment failure explanations', () => {
   });
   it('shows a parse failure reason after polling', async () => {
     const { ref } = setup(
-      vi
-        .fn()
-        .mockResolvedValue({
-          ...ready,
-          status: 'parsing',
-          parseStatus: 'parsing',
-        }),
-      vi
-        .fn()
-        .mockResolvedValue({
-          ...ready,
-          status: 'failed',
-          parseStatus: 'failed',
-          error: '文档已加密，无法解析',
-        }),
+      vi.fn().mockResolvedValue({
+        ...ready,
+        status: 'parsing',
+        parseStatus: 'parsing',
+      }),
+      vi.fn().mockResolvedValue({
+        ...ready,
+        status: 'failed',
+        parseStatus: 'failed',
+        error: '文档已加密，无法解析',
+      }),
     );
     await queue(ref);
     expect(await screen.findByRole('alert')).toHaveTextContent(

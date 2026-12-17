@@ -18,6 +18,25 @@
     "forbidden": "你沒有存取此資源的權限。"
   },
   "workbench": {
+    "composer": {
+      "shortcuts": "快捷指令",
+      "search": "搜尋指令或範例",
+      "commands": "提示詞",
+      "resources": "資源",
+      "examples": "範例",
+      "noResults": "沒有符合的指令或範例",
+      "replace": "使用此範例會取代目前的草稿，是否繼續？",
+      "keep": "保留草稿",
+      "useExample": "使用範例",
+      "files": "{{total}} 個檔案",
+      "viewFile": "查看 {{name}}",
+      "removeFile": "移除 {{name}}",
+      "file": "檔案",
+      "expand": "展開編輯",
+      "collapse": "收合編輯",
+      "readMore": "展開全文",
+      "viewAll": "查看全部檔案（{{total}}）"
+    },
     "projectRecovery": {
       "resourceUnavailable": "無法存取指定的資源或版本。請確認所在專案和存取權限後重試。",
       "unavailable": "此專案無法開啟此檢視，請確認專案類型和存取權限，或切換專案後重試。",

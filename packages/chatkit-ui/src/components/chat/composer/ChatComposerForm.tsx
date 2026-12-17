@@ -16,6 +16,7 @@ export type ChatComposerFormProps = Omit<
   ComponentProps<typeof ChatComposerFormFrame>,
   'children' | 'actions'
 > & {
+  floating?: { expanded: boolean; files?: ReactNode; shortcuts?: ReactNode };
   menu?: ComposerMenuProps;
   context?: ComposerContextProps;
   editor: ComponentProps<typeof ChatComposerEditor>;
@@ -28,6 +29,7 @@ export type ChatComposerFormProps = Omit<
 /** The existing Chat composer, with conversation-specific actions and input handlers. */
 export function ChatComposerForm({
   editor,
+  floating,
   menu,
   context,
   leadingActions,
@@ -57,6 +59,7 @@ export function ChatComposerForm({
                 <ComposerMenu {...menu} />
               </div>
             )}
+            {floating?.expanded && floating.shortcuts}
             {leadingActions}
           </div>
           <div
@@ -74,7 +77,7 @@ export function ChatComposerForm({
       {beforeEditor && (
         <div data-slot="composer-before-editor">{beforeEditor}</div>
       )}
-      <ChatComposerEditor {...editor} />
+      <ChatComposerEditor {...editor} floating={floating} />
     </ChatComposerFormFrame>
   );
 }

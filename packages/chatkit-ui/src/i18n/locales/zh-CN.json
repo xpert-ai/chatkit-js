@@ -54,6 +54,25 @@
         "Continue": "继续"
     },
     "workbench": {
+        "composer": {
+            "shortcuts": "快捷指令",
+            "search": "搜索指令或示例",
+            "commands": "提示词",
+            "resources": "资源",
+            "examples": "示例",
+            "noResults": "没有匹配的指令或示例",
+            "replace": "使用此示例会替换当前草稿，是否继续？",
+            "keep": "保留草稿",
+            "useExample": "使用示例",
+            "files": "{{total}} 个文件",
+            "viewFile": "查看 {{name}}",
+            "removeFile": "移除 {{name}}",
+            "file": "文件",
+            "expand": "展开编辑",
+            "collapse": "收起编辑",
+            "readMore": "展开全文",
+            "viewAll": "查看全部文件（{{total}}）"
+        },
         "projectRecovery": {
             "resourceUnavailable": "无法访问指定的资源或版本。请确认所在项目和访问权限后重试。",
             "unavailable": "当前项目无法打开此视图，请确认项目类型和访问权限，或切换项目重试。",
