@@ -466,7 +466,7 @@ export function useWorkbenchClientCommands({
           if (currentContext.current !== context) return false;
           if (!views.some((view) => view.key === viewKey)) return false;
           setViewQueries((current) => ({ ...current, [key]: query }));
-          selectView(key);
+          selectView(key, resourceCard ? undefined : manifest.key);
           setOpen(true);
           // Resource cards already persist after their verified navigation receipt.
           if (!resourceCard)

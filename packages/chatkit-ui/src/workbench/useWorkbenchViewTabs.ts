@@ -62,8 +62,18 @@ export function useWorkbenchViewTabs(options: {
       ),
     [views, opened, scope],
   );
+  // Per-resource navigation belongs to the current project tab session.
+  // Restored tabs and direct links have no implicit opener.
+  const openers = React.useRef(new Map<string, string>());
+  React.useLayoutEffect(() => {
+    openers.current.clear();
+  }, [scope]);
+
   const selectView = React.useCallback(
-    (key: string) => {
+    (key: string, openedBy?: string) => {
+      if (openedBy && openedBy !== key && contentViewKey(key) !== key) {
+        openers.current.set(key, openedBy);
+      }
       setOpened((current) => ({
         scope,
         closed:
@@ -112,6 +122,11 @@ export function useWorkbenchViewTabs(options: {
   // Closing a tab does not revoke access; it can be opened again from the guide.
   const closeView = React.useCallback(
     (key: string) => {
+      const opener = openers.current.get(key);
+      openers.current.delete(key);
+      for (const [tab, source] of openers.current) {
+        if (source === key) openers.current.delete(tab);
+      }
       setOpened((current) => ({
         scope,
         keys:
@@ -120,8 +135,11 @@ export function useWorkbenchViewTabs(options: {
             : [],
         closed: [...(current.scope === scope ? current.closed : []), key],
       }));
+      return opener && scopedViews.some((view) => view.key === opener)
+        ? opener
+        : null;
     },
-    [scope],
+    [scope, scopedViews],
   );
 
   return { scopedViews, selectView, closeView };
