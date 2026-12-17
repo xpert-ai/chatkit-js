@@ -204,22 +204,21 @@ function WorkbenchContent({
     visitPreview,
   } = useWorkbenchPages(startPageScope, requestScope);
 
-  const { views, menuViews, viewsScope, loading, showLoading, error } =
-    useWorkbenchViews({
-      client: viewHosts,
-      hostId: stream.assistantId,
-      scopeKey: viewScopeKey,
-      retentionKey: layoutKey ?? '',
-      runtimeScope,
-      enabled:
-        remoteViewsEnabled &&
-        authenticated &&
-        Boolean(stream.assistantId.trim()),
-      ready: stream.runtimeScopeReady !== false,
-      locale,
-      revision: reloadVersion,
-    });
+  const discovery = useWorkbenchViews({
+    client: viewHosts,
+    hostId: stream.assistantId,
+    scopeKey: viewScopeKey,
+    retentionKey: layoutKey ?? '',
+    runtimeScope,
+    enabled:
+      remoteViewsEnabled && authenticated && Boolean(stream.assistantId.trim()),
+    ready: stream.runtimeScopeReady !== false,
+    locale,
+    revision: reloadVersion,
+  });
 
+  const { views, menuViews, viewsScope, loading, showLoading, error } =
+    discovery;
   const initialLoading = useInitialLoading(
     layoutKey,
     initializing ||
@@ -357,17 +356,18 @@ function WorkbenchContent({
 
   React.useEffect(() => {
     if (views.length === 0) {
-      // An empty recommendation list must not erase address-bar navigation.
-      const unavailable = Boolean(error);
-      if (unavailable) clearPreviews();
-      setViewQueries({});
-      setActiveViewKey((current) =>
-        isNativeView(current) ||
-        isWorkbenchNewTab(current) ||
-        (!unavailable && current?.startsWith('chatkit.preview.'))
+      // Revoke content immediately, but keep the tab and its query together
+      // until discovery succeeds. Scope changes clear navigation separately.
+      if (error) clearPreviews();
+      if (!error && !loading) setViewQueries({});
+      setActiveViewKey((current) => {
+        if (current?.startsWith('chatkit.preview.'))
+          return error ? null : current;
+        if (loading || error) return current;
+        return isNativeView(current) || isWorkbenchNewTab(current)
           ? current
-          : null,
-      );
+          : null;
+      });
       contextsRef.current.clear();
       onRequestContextChange({});
       return;
@@ -384,6 +384,7 @@ function WorkbenchContent({
   }, [
     views,
     scopedViews,
+    loading,
     viewsScope,
     viewScopeKey,
     onRequestContextChange,
@@ -934,6 +935,7 @@ function WorkbenchContent({
       hostEvent={hostEvent}
       viewHosts={viewHosts}
       error={error}
+      projectAccessDenied={discovery.projectAccessDenied}
       loading={loading}
       startPageLoading={showLoading}
       expanded={expanded}

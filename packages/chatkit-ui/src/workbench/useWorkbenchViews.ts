@@ -1,3 +1,4 @@
+import { viewAccessStatus } from './remote-view/recovery';
 import { useEffect, useMemo, useState } from 'react';
 import type {
   Client,
@@ -15,6 +16,7 @@ type ViewState = {
   loading: boolean;
   settledRevision: number | null;
   error: string | null;
+  projectAccessDenied?: boolean;
 };
 const emptyState: ViewState = {
   settledScope: null,
@@ -62,6 +64,7 @@ export function useWorkbenchViews({
       ...(previous.retentionKey === retentionKey ? previous : emptyState),
       retentionKey,
       loading: true,
+      projectAccessDenied: false,
       error: null,
     }));
     void client
@@ -101,17 +104,16 @@ export function useWorkbenchViews({
           error instanceof Error && error.message.trim()
             ? error.message
             : failureMessage;
-        const unavailable =
-          error instanceof Error &&
-          'status' in error &&
-          (error.status === 401 ||
-            error.status === 403 ||
-            error.status === 404);
+        const status = viewAccessStatus(error);
+        const unavailable = status !== undefined;
+        const projectAccessDenied =
+          Boolean(runtimeScope.projectId) && (status === 403 || status === 404);
         setState((previous) => ({
           ...(unavailable ? { ...emptyState, retentionKey } : previous),
           settledScope: scopeKey,
           loading: false,
           settledRevision: revision,
+          projectAccessDenied,
           error: message,
         }));
       });
@@ -141,6 +143,7 @@ export function useWorkbenchViews({
   );
   return {
     views: current.views,
+    projectAccessDenied: current.projectAccessDenied,
     menuViews,
     viewsScope: current.viewsScope,
     loading,

@@ -55,6 +55,7 @@
     },
     "workbench": {
         "projectRecovery": {
+            "resourceUnavailable": "无法访问指定的资源或版本。请确认所在项目和访问权限后重试。",
             "unavailable": "当前项目无法打开此视图，请确认项目类型和访问权限，或切换项目重试。",
             "required": "请选择项目以打开此视图。",
             "description": "请选择一个可用项目继续。",

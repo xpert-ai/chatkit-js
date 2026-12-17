@@ -17,6 +17,32 @@ export function viewProjectType(manifest: XpertExtensionViewManifest) {
   return parsed.success ? parsed.data.projectType : undefined;
 }
 
+const retryClassName =
+  'rounded-chat-item border border-border bg-background px-[var(--density-padding)] py-[var(--density-gap)] text-sm text-foreground hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring';
+
+export function ViewRecoveryNotice({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry?: () => void;
+}) {
+  const { t } = useChatkitTranslation();
+  return (
+    <div
+      role="alert"
+      className="flex h-full flex-col items-center justify-center gap-[var(--density-gap)] p-[var(--density-padding)] text-center text-sm text-destructive"
+    >
+      <p>{message}</p>
+      {onRetry && (
+        <button type="button" onClick={onRetry} className={retryClassName}>
+          {t('workbench.retry')}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function ProjectViewRecovery({
   client,
   hostId,
@@ -45,7 +71,7 @@ export function ProjectViewRecovery({
     };
   }, []);
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+    <div className="flex h-full flex-col items-center justify-center gap-[var(--density-gap)] p-[var(--density-padding)] text-center">
       <p
         role={denied ? 'alert' : 'status'}
         className={
@@ -95,11 +121,7 @@ export function ProjectViewRecovery({
         </p>
       )}
       {denied && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="rounded-chat-item border border-border px-3 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground"
-        >
+        <button type="button" onClick={onRetry} className={retryClassName}>
           {t('workbench.retry')}
         </button>
       )}

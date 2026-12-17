@@ -18,6 +18,16 @@
     "forbidden": "你沒有存取此資源的權限。"
   },
   "workbench": {
+    "projectRecovery": {
+      "resourceUnavailable": "無法存取指定的資源或版本。請確認所在專案和存取權限後重試。",
+      "unavailable": "此專案無法開啟此檢視，請確認專案類型和存取權限，或切換專案後重試。",
+      "required": "請選擇專案以開啟此檢視。",
+      "description": "請選擇可用的專案以繼續。",
+      "switchFailed": "無法切換專案，請重試。"
+    },
+    "loadFailed": "檢視載入失敗。",
+    "entryUnavailable": "無法載入檢視，請稍後重試。",
+    "retry": "重試",
     "open": "開啟檢視",
     "close": "關閉檢視",
     "loading": "正在載入檢視…",

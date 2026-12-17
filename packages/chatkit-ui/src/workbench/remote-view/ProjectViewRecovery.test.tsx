@@ -5,6 +5,7 @@ import {
   Client,
   HTTPError,
   type XpertExtensionViewManifest,
+  type XpertViewQuery,
 } from '@xpert-ai/xpert-sdk';
 import { ThemeProvider } from '../../providers/Theme';
 import { RemoteViewFrame } from './RemoteViewFrame';
@@ -74,12 +75,24 @@ function fixture() {
     );
   return { client, entry };
 }
-function Frame({ client, projectId }: { client: Client; projectId?: string }) {
+function Frame({
+  client,
+  projectId,
+  query,
+  onRetry,
+}: {
+  client: Client;
+  projectId?: string;
+  query?: XpertViewQuery;
+  onRetry?: () => void;
+}) {
   return (
     <RemoteViewFrame
       manifest={manifest}
       hostId="assistant"
       runtimeScope={{ projectId }}
+      initialQuery={query}
+      onRetry={onRetry}
       locale="en-US"
       title="Spaces"
       hostEvent={null}
@@ -93,40 +106,47 @@ function Frame({ client, projectId }: { client: Client; projectId?: string }) {
   );
 }
 describe('Project View recovery', () => {
-  it('removes already loaded content when a data refresh loses project access', async () => {
-    const { client, entry } = fixture();
-    entry.mockResolvedValue(
-      '<html><body>Private project content</body></html>',
-    );
-    vi.spyOn(client.viewHosts, 'getData').mockRejectedValue(
-      new HTTPError(403, 'Revoked'),
-    );
-    render(<Frame client={client} projectId="available" />, {
-      wrapper: ThemeProvider,
-    });
-    const iframe = await screen.findByTitle<HTMLIFrameElement>('Spaces');
-    const post = vi.spyOn(iframe.contentWindow!, 'postMessage');
-    fireEvent.load(iframe);
-    await waitFor(() => expect(post).toHaveBeenCalled());
-    const init = post.mock.calls.find(
-      ([message]) => message.type === 'init',
-    )?.[0];
-    const event = new MessageEvent('message', {
-      data: {
-        channel: 'xpertai.remote_component',
-        protocolVersion: 1,
-        type: 'requestData',
-        instanceId: init.instanceId,
-        scopeRevision: init.scopeRevision,
-        requestId: 'refresh',
-        query: {},
-      },
-    });
-    Object.defineProperty(event, 'source', { value: iframe.contentWindow });
-    window.dispatchEvent(event);
-    await screen.findByText('Recover denied project');
-    expect(screen.queryByTitle('Spaces')).not.toBeInTheDocument();
-  });
+  it.each([401, 403, 404])(
+    'removes already loaded project content after HTTP %i',
+    async (status) => {
+      const { client, entry } = fixture();
+      entry.mockResolvedValue(
+        '<html><body>Private project content</body></html>',
+      );
+      vi.spyOn(client.viewHosts, 'getData').mockRejectedValue(
+        new HTTPError(status, 'Revoked'),
+      );
+      render(<Frame client={client} projectId="available" />, {
+        wrapper: ThemeProvider,
+      });
+      const iframe = await screen.findByTitle<HTMLIFrameElement>('Spaces');
+      const post = vi.spyOn(iframe.contentWindow!, 'postMessage');
+      fireEvent.load(iframe);
+      await waitFor(() => expect(post).toHaveBeenCalled());
+      const init = post.mock.calls.find(
+        ([message]) => message.type === 'init',
+      )?.[0];
+      const event = new MessageEvent('message', {
+        data: {
+          channel: 'xpertai.remote_component',
+          protocolVersion: 1,
+          type: 'requestData',
+          instanceId: init.instanceId,
+          scopeRevision: init.scopeRevision,
+          requestId: 'refresh',
+          query: {},
+        },
+      });
+      Object.defineProperty(event, 'source', { value: iframe.contentWindow });
+      window.dispatchEvent(event);
+      await screen.findByText(
+        status === 401
+          ? 'workbench.entryUnavailable'
+          : 'Recover denied project',
+      );
+      expect(screen.queryByTitle('Spaces')).not.toBeInTheDocument();
+    },
+  );
   it('replaces a denied entry with recovery and remounts content after the project changes', async () => {
     const { client, entry } = fixture();
     const view = render(<Frame client={client} projectId="general" />, {
@@ -205,4 +225,64 @@ describe('Project View recovery', () => {
       screen.getByRole('button', { name: 'composer.projects.select' }),
     ).toBeEnabled();
   });
+  it.each([
+    { status: 503, query: undefined, label: 'workbench.entryUnavailable' },
+    {
+      status: 403,
+      query: { selectionId: 'report' },
+      label: 'workbench.projectRecovery.resourceUnavailable',
+    },
+    {
+      status: 404,
+      query: { parameters: { versionId: 'v2' } },
+      label: 'workbench.projectRecovery.resourceUnavailable',
+    },
+  ])(
+    'offers retry without switching projects on entry error $status',
+    async ({ status, query, label }) => {
+      const { client, entry } = fixture();
+      const retry = vi.fn();
+      entry.mockRejectedValue(new HTTPError(status, 'Unavailable'));
+      const content = (
+        <Frame
+          client={client}
+          projectId="available"
+          query={query}
+          onRetry={retry}
+        />
+      );
+      const { rerender } = render(
+        <ThemeProvider
+          theme={{ colorScheme: 'light', density: 'compact', radius: 'sharp' }}
+        >
+          {content}
+        </ThemeProvider>,
+      );
+      const notice = await screen.findByRole('alert');
+      expect(notice).toHaveTextContent(label);
+      expect(
+        screen.queryByText('Recover denied project'),
+      ).not.toBeInTheDocument();
+      const retryButton = screen.getByRole('button', {
+        name: 'workbench.retry',
+      });
+      expect(retryButton).toHaveClass('rounded-chat-item');
+      expect(
+        notice.parentElement?.style.getPropertyValue('--chat-density-scale'),
+      ).toBe('0.75');
+      rerender(
+        <ThemeProvider
+          theme={{ colorScheme: 'dark', density: 'spacious', radius: 'round' }}
+        >
+          {content}
+        </ThemeProvider>,
+      );
+      expect(
+        notice.parentElement?.style.getPropertyValue('--chat-density-scale'),
+      ).toBe('1.25');
+      expect(document.documentElement).toHaveClass('dark');
+      fireEvent.click(retryButton);
+      expect(retry).toHaveBeenCalledOnce();
+    },
+  );
 });
