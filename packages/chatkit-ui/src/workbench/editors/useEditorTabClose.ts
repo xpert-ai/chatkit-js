@@ -12,7 +12,7 @@ export function useEditorTabClose({
   onError,
 }: {
   editors: EditorLifecycle;
-  closeView: (key: string) => void;
+  closeView: (key: string) => string | null;
   forget: (key: string) => void;
   adjacent: (key: string) => string | null;
   activeKey: string | null;
@@ -48,9 +48,9 @@ export function useEditorTabClose({
           closeWorkbench,
         } = current.current;
         forget(key);
-        closeView(key);
+        const opener = closeView(key);
         if (activeKey === key) {
-          const next = adjacent(key);
+          const next = opener ?? adjacent(key);
           select(next);
           if (!next) closeWorkbench();
         }
