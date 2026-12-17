@@ -28,6 +28,7 @@ import {
 import type { PresentationWorkbenchPreview } from './preview/types';
 
 export type WorkbenchContextValue = {
+  bindComposerDraft?: React.RefObject<((threadId: string) => void) | null>;
   openScheduleForm?: (threadId: string, title: string) => void;
   /** Resolve a conversation-scoped resource afresh; metadata never bypasses its native authorization. */
   openResource?: (

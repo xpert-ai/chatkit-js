@@ -30,7 +30,6 @@ import * as React from 'react';
 import { useParentMessenger } from '../hooks/useParentMessenger';
 import { useChatkitTranslation } from '../i18n/useChatkitTranslation';
 import { useStreamContext } from '../providers/Stream';
-import type { WorkbenchPreview } from './preview/types';
 import type { WorkbenchContextValue } from './context';
 import { useOutputResourceActions } from './artifact-preview/useOutputResourceActions';
 import {
@@ -61,7 +60,6 @@ import { useWorkbenchResize } from './useWorkbenchResize';
 import { useWorkbenchViews } from './useWorkbenchViews';
 import { useWorkbenchViewTabs } from './useWorkbenchViewTabs';
 import { MAIN_CHAT_VIEW_KEY, WorkbenchPanel } from './WorkbenchPanel';
-import { sideChatViewKey } from './side-chat/types';
 import { WorkbenchChatProvider } from './floating-chat/context';
 import { useWorkbenchClientCommands } from './shell/commands/useWorkbenchClientCommands';
 import { WorkbenchShellLayout } from './shell/layout/WorkbenchShellLayout';
@@ -560,29 +558,30 @@ function WorkbenchContent({
       setNotification({ level: 'error', message: t('contentReview.Unsaved') }),
   });
 
-  const { executeClientCommand, reviewPanel } = useWorkbenchClientCommands({
-    editors,
-    viewQueries,
-    closeView: closeEditorView,
-    rememberViewNavigation: rememberResourceCard,
-    onRequestContextChange,
-    contextsRef,
-    t,
-    options,
-    stream,
-    setNotification,
-    views,
-    setViewQueries,
-    selectView,
-    setOpen,
-    openPreview,
-    setExpanded,
-    isNarrow,
-    parentMessenger,
-    onNavigate,
-    openExecution,
-    openMessage,
-  });
+  const { executeClientCommand, reviewPanel, bindComposerDraft } =
+    useWorkbenchClientCommands({
+      editors,
+      viewQueries,
+      closeView: closeEditorView,
+      rememberViewNavigation: rememberResourceCard,
+      onRequestContextChange,
+      contextsRef,
+      t,
+      options,
+      stream,
+      setNotification,
+      views,
+      setViewQueries,
+      selectView,
+      setOpen,
+      openPreview,
+      setExpanded,
+      isNarrow,
+      parentMessenger,
+      onNavigate,
+      openExecution,
+      openMessage,
+    });
 
   const openScheduleForm = useWorkbenchEntryNavigation({
     scheduleEnabled:
@@ -686,6 +685,7 @@ function WorkbenchContent({
 
   const contextValue = React.useMemo<WorkbenchContextValue>(
     () => ({
+      bindComposerDraft,
       storageScope: workbenchStorageScope(stream, options),
       searchUrlTemplate: options?.workbench?.searchUrlTemplate,
       enabled,
@@ -759,6 +759,7 @@ function WorkbenchContent({
       },
     }),
     [
+      bindComposerDraft,
       options?.workbench?.preferencesKey,
       options?.workbench?.searchUrlTemplate,
       options?.sessionKey,

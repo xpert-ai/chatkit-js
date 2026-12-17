@@ -211,6 +211,39 @@ for (const dark of [false, true]) {
   });
 }
 
+test('a recovered draft remains editable while reading older messages', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 520, height: 640 });
+  const items = Array.from({ length: 16 }, (_, index) => ({
+    id: String(index),
+    role: index % 2 ? 'ai' : 'human',
+    content: `Message ${index}`,
+  }));
+  await page.route('**/conversations/conversation/messages/search', (route) =>
+    route.fulfill({ json: { items, total: items.length } }),
+  );
+  const surface = page.frameLocator('xpertai-chatkit iframe');
+  const input = surface.getByRole('textbox');
+  await page.goto(origin + '/host');
+  await input.fill('Unsent draft');
+  await page.reload();
+  await expect(input).toHaveText('Unsent draft');
+  await expect(
+    surface.locator('[data-slot="composer-before-editor"]'),
+  ).toBeVisible();
+  await page.mouse.move(260, 210);
+  await page.mouse.wheel(0, -600);
+  await expect(
+    surface.locator('[data-slot="composer-input-shell"]'),
+  ).toHaveAttribute('data-layout', 'compact');
+  await expect(input).toBeVisible();
+  await input.click();
+  await input.press('End');
+  await page.keyboard.insertText(' edited');
+  await expect(input).toHaveText('Unsent draft edited');
+});
+
 const read = 'sandbox.service.read';
 const stop = 'sandbox.service.stop';
 const service = {

@@ -77,6 +77,40 @@ describe('local composer drafts', () => {
     expect(fresh.result.current.draft).toBe('');
   });
 
+  it('keeps unsent text and references when a Workbench message creates this thread', () => {
+    const hook = mount({ ...scope, threadId: null });
+    const quote = { type: 'quote' as const, text: 'Not part of the request' };
+    act(() => {
+      hook.result.current.setComposerText('first');
+      hook.result.current.setDraftReferences([quote]);
+    });
+    const bind = hook.result.current.bindDraftThread;
+    act(() => hook.result.current.setComposerText(multiline));
+    expect(localStorage.length).toBe(0);
+    act(() => bind('branch-a'));
+    hook.rerender({ draftContext: scope });
+    expect(hook.result.current.draft).toBe(multiline);
+    expect(hook.result.current.draftReferences).toEqual([quote]);
+    expect(readDraft(draftStorageKey(scope))?.pending).toEqual([]);
+    hook.unmount();
+    const restored = mount();
+    expect(restored.result.current.draft).toBe(multiline);
+    expect(restored.result.current.draftReferences).toEqual([quote]);
+  });
+
+  it('ignores a late Workbench resolution after moving away and back', () => {
+    const blank = { ...scope, threadId: null };
+    const hook = mount(blank);
+    const bind = hook.result.current.bindDraftThread;
+    hook.rerender({ draftContext: { ...scope, threadId: 'other' } });
+    hook.rerender({ draftContext: blank });
+    act(() => hook.result.current.setComposerText('unrelated'));
+    act(() => bind('branch-a'));
+    expect(readDraft(draftStorageKey(scope))).toBeNull();
+    hook.rerender({ draftContext: scope });
+    expect(hook.result.current.draft).toBe('');
+  });
+
   it('moves a newly resolved submission and new input to its real branch', () => {
     const hook = mount({ ...scope, threadId: null });
     act(() => hook.result.current.setComposerText('submitted'));

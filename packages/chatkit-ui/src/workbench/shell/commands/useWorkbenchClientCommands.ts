@@ -103,6 +103,9 @@ export function useWorkbenchClientCommands({
     scope: string;
     session: ReviewSession;
   } | null>(null);
+  const bindComposerDraft = React.useRef<((threadId: string) => void) | null>(
+    null,
+  );
   const queriesRef = React.useRef(viewQueries);
   queriesRef.current = viewQueries;
   const contextKey = JSON.stringify([
@@ -321,6 +324,12 @@ export function useWorkbenchClientCommands({
           stream.isLoading && !message.newThread
             ? (message.followUpMode ?? 'queue')
             : undefined;
+        // Capture this blank conversation's composer only. An explicit new
+        // chat or a late response after navigation must not inherit its draft.
+        const bindDraft =
+          !stream.threadId && !message.newThread && !followUpMode
+            ? bindComposerDraft.current
+            : null;
         void stream
           .submit(
             {
@@ -330,6 +339,14 @@ export function useWorkbenchClientCommands({
             },
             {
               ...(message.newThread ? { newThread: true } : {}),
+              ...(bindDraft
+                ? {
+                    onThreadResolved: (threadId: string) => {
+                      if (mounted.current && currentContext.current === context)
+                        bindDraft(threadId);
+                    },
+                  }
+                : {}),
               ...(followUpMode ? { followUpMode } : {}),
               ...(requestOptions.context
                 ? { context: requestOptions.context }
@@ -585,5 +602,5 @@ export function useWorkbenchClientCommands({
           },
         })
       : null;
-  return { executeClientCommand, reviewPanel };
+  return { executeClientCommand, reviewPanel, bindComposerDraft };
 }

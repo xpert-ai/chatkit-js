@@ -154,6 +154,11 @@ export function useAssistantConversation({
       threadId: session.stream.threadId,
     },
   });
+  React.useImperativeHandle(
+    surface === 'main' ? workbench.bindComposerDraft : null,
+    () => draft.bindDraftThread,
+    [draft.bindDraftThread],
+  );
   const goal = useChatGoal({
     ...session,
     ...feedback,

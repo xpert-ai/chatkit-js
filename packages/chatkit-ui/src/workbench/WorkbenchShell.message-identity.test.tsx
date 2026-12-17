@@ -2,7 +2,7 @@ import {
   ChatMessageEventTypeEnum,
   ChatMessageTypeEnum,
 } from '@xpert-ai/chatkit-types';
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 import { createLangGraphEventState } from '../providers/langGraphEventMapper';
 import { applyStreamEvent } from '../providers/stream/events/apply-stream-event';
 import { applyOptimisticValues } from '../providers/stream/messages/reducer';
@@ -25,24 +25,27 @@ const {
   setObservedWidth,
 } = fixture;
 
-async function openView() {
+async function openView(children?: React.ReactNode) {
   mocks.listSlotViews.mockResolvedValue([manifest]);
   mocks.submit.mockResolvedValue(undefined);
-  render(
+  const view = () => (
     <WorkbenchShell
       options={{ ...baseOptions, workbench: { enabled: true } }}
       locale="en-US"
       onRequestContextChange={vi.fn()}
     >
       <WorkbenchToggleButton />
-    </WorkbenchShell>,
+      {children}
+    </WorkbenchShell>
   );
+  const { rerender } = render(view());
   setObservedWidth(1200);
   await waitFor(() =>
     expect(screen.getByLabelText('Open views')).toBeEnabled(),
   );
   fireEvent.click(screen.getByLabelText('Open views'));
   await screen.findByTestId('remote-view');
+  return () => rerender(view());
 }
 
 async function sendMessage(payload: {
@@ -64,6 +67,40 @@ describe('Workbench message identity', () => {
   setupWorkbenchTests();
 
   it.each([
+    { mode: 'same blank chat', binds: true },
+    { mode: 'explicit new chat', binds: false },
+    { mode: 'existing thread', binds: false },
+    { mode: 'queued follow-up', binds: false },
+    { mode: 'project switched during creation', binds: false },
+  ])('protects the composer draft for $mode', async ({ mode, binds }) => {
+    if (mode !== 'existing thread') {
+      mocks.stream.threadId = null;
+      mocks.stream.conversationId = null;
+    }
+    mocks.stream.isLoading = mode === 'queued follow-up';
+    const bind = vi.fn();
+    function Composer() {
+      const workbench = fixture.useWorkbench();
+      React.useImperativeHandle(workbench.bindComposerDraft, () => bind);
+      return null;
+    }
+    const rerender = await openView(<Composer />);
+    await sendMessage({
+      text: 'Rewrite the selection',
+      newThread: mode === 'explicit new chat',
+    });
+    const [request, options] = mocks.submit.mock.calls[0];
+    expect(request.input).toEqual({ input: 'Rewrite the selection' });
+    if (mode === 'project switched during creation') {
+      mocks.stream.projectId = 'project-2';
+      await act(async () => rerender());
+    }
+    options.onThreadResolved?.('created');
+    if (binds) expect(bind).toHaveBeenCalledExactlyOnceWith('created');
+    else expect(bind).not.toHaveBeenCalled();
+  });
+
+  it.each([
     { label: 'active thread', newThread: false },
     { label: 'new thread', newThread: true },
     { label: 'caller-provided identity', clientMessageId: 'review-request' },
@@ -82,9 +119,10 @@ describe('Workbench message identity', () => {
         expect(request.id).toBe(payload.clientMessageId);
       }
       expect(options.optimisticValues).toEqual(expect.any(Function));
+      assert.isDefined(options.optimisticValues);
       let state = applyOptimisticValues(
         { messages: [] },
-        options.optimisticValues!,
+        options.optimisticValues,
       );
       expect(state.messages).toEqual([
         expect.objectContaining({
