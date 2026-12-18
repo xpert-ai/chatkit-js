@@ -1,5 +1,11 @@
 # @xpert-ai/chatkit-ui
 
+## 0.32.1
+
+### Patch Changes
+
+- 4450108: Keep active and background Workbench views loaded when resizing between the desktop layout and the narrow drawer. Preserve the selected tab, maximized state, unsaved input, and live connections.
+
 ## 0.32.0
 
 ### Minor Changes
