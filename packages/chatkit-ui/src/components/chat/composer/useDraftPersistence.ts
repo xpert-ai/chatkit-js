@@ -104,6 +104,34 @@ export function useDraftPersistence(
     writeDraft(entry.key, entry.value);
   }, []);
 
+  // A workbench request submits its own input. Bind the existing entry without
+  // marking the user's draft as sent, including edits made during creation.
+  const bindDraftThread = React.useCallback(
+    (threadId: string) => {
+      const entry = active.current?.entry;
+      if (
+        !scope ||
+        scope.threadId ||
+        !threadId ||
+        !mounted.current ||
+        !entry ||
+        entry.id !== contextId ||
+        entry.key
+      )
+        return;
+      const resolvedScope = { ...scope, threadId };
+      const resolvedId = JSON.stringify([
+        draftNamespaceKey(resolvedScope),
+        threadId,
+      ]);
+      entry.key = draftStorageKey(resolvedScope);
+      entries.current.delete(scopeId);
+      entries.current.set(resolvedId, entry);
+      writeDraft(entry.key, entry.value);
+    },
+    [scope, scopeId, contextId],
+  );
+
   const beginSubmission = React.useCallback(() => {
     const entry = active.current?.entry ?? loadEntry(key);
     const id = createMessageId();
@@ -122,15 +150,7 @@ export function useDraftPersistence(
     return {
       onThreadResolved(threadId: string) {
         if (scope?.threadId || !scope || !isCurrent()) return;
-        const resolvedScope = { ...scope, threadId };
-        const resolvedId = JSON.stringify([
-          draftNamespaceKey(resolvedScope),
-          threadId,
-        ]);
-        entry.key = draftStorageKey(resolvedScope);
-        entries.current.delete(scopeId);
-        entries.current.set(resolvedId, entry);
-        writeDraft(entry.key, entry.value);
+        bindDraftThread(threadId);
       },
       accept() {
         if (settled) return;
@@ -174,7 +194,14 @@ export function useDraftPersistence(
         return true;
       },
     };
-  }, [scope, scopeId, key]); // Capture the submitting scope, never a later navigation.
+  }, [scope, scopeId, key, bindDraftThread]); // Capture the submitting scope, never a later navigation.
 
-  return { save, saveReferences, beginSubmission, recovered, contextId };
+  return {
+    save,
+    saveReferences,
+    beginSubmission,
+    bindDraftThread,
+    recovered,
+    contextId,
+  };
 }

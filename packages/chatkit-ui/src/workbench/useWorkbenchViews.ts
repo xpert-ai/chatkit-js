@@ -1,3 +1,4 @@
+import { viewAccessStatus } from './remote-view/recovery';
 import { useEffect, useMemo, useState } from 'react';
 import type {
   Client,
@@ -7,20 +8,22 @@ import type {
 import { useChatkitTranslation } from '../i18n/useChatkitTranslation';
 
 type ViewState = {
-  scope: string | null;
+  // A failed request settles its own scope without authorizing retained views there.
+  settledScope: string | null;
+  viewsScope: string | null;
   retentionKey: string | null;
   views: XpertExtensionViewManifest[];
   loading: boolean;
-  loaded: boolean;
   settledRevision: number | null;
   error: string | null;
+  projectAccessDenied?: boolean;
 };
 const emptyState: ViewState = {
-  scope: null,
+  settledScope: null,
+  viewsScope: null,
   retentionKey: null,
   views: [],
   loading: false,
-  loaded: false,
   settledRevision: null,
   error: null,
 };
@@ -61,6 +64,7 @@ export function useWorkbenchViews({
       ...(previous.retentionKey === retentionKey ? previous : emptyState),
       retentionKey,
       loading: true,
+      projectAccessDenied: false,
       error: null,
     }));
     void client
@@ -85,11 +89,11 @@ export function useWorkbenchViews({
               left.key.localeCompare(right.key),
           );
         setState({
-          scope: scopeKey,
+          settledScope: scopeKey,
+          viewsScope: scopeKey,
           retentionKey,
           views,
           loading: false,
-          loaded: true,
           settledRevision: revision,
           error: null,
         });
@@ -100,18 +104,16 @@ export function useWorkbenchViews({
           error instanceof Error && error.message.trim()
             ? error.message
             : failureMessage;
-        const unavailable =
-          error instanceof Error &&
-          'status' in error &&
-          (error.status === 401 ||
-            error.status === 403 ||
-            error.status === 404);
+        const status = viewAccessStatus(error);
+        const unavailable = status !== undefined;
+        const projectAccessDenied =
+          Boolean(runtimeScope.projectId) && (status === 403 || status === 404);
         setState((previous) => ({
-          ...(unavailable
-            ? { ...emptyState, scope: scopeKey, retentionKey }
-            : previous),
+          ...(unavailable ? { ...emptyState, retentionKey } : previous),
+          settledScope: scopeKey,
           loading: false,
           settledRevision: revision,
+          projectAccessDenied,
           error: message,
         }));
       });
@@ -131,23 +133,26 @@ export function useWorkbenchViews({
 
   const current =
     enabled && state.retentionKey === retentionKey ? state : emptyState;
-  const loading =
-    enabled && (!ready || state.scope !== scopeKey || current.loading);
+  const settled = current.settledScope === scopeKey;
+  const error = settled ? current.error : null;
+  const loading = enabled && (!ready || !settled || current.loading);
   const menuViews = useMemo(
-    () => current.views.filter((view) => view.workbench?.menu?.enabled !== false),
+    () =>
+      current.views.filter((view) => view.workbench?.menu?.enabled !== false),
     [current.views],
   );
   return {
     views: current.views,
+    projectAccessDenied: current.projectAccessDenied,
     menuViews,
-    viewsScope: current.loaded ? current.scope : null,
+    viewsScope: current.viewsScope,
     loading,
     // Keep authorization pending without making retained discovery content jump.
     // Initial discovery and an explicit reload still provide loading feedback.
     showLoading:
       loading &&
-      !current.error &&
-      (!current.loaded || current.settledRevision !== revision),
-    error: current.error,
+      !error &&
+      (current.viewsScope === null || current.settledRevision !== revision),
+    error,
   };
 }

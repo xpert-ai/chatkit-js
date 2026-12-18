@@ -5,7 +5,11 @@ import {
 import { SideChatRenameDialog } from './side-chat/SideChatRenameDialog';
 import { useSideChatLifecycleActions } from './side-chat/useSideChatLifecycleActions';
 import { Pencil } from '@xpert-ai/chatkit-primitives/components/ui/icons';
-import { ProjectViewRecovery } from './remote-view/ProjectViewRecovery';
+import { hasViewTarget, recoverViewTarget } from './remote-view/recovery';
+import {
+  ProjectViewRecovery,
+  ViewRecoveryNotice,
+} from './remote-view/ProjectViewRecovery';
 import { contentViewKey } from './content/tab-identity';
 import { workspaceFileScope } from './native/files/workspace-file-access';
 import type { useGroupExecutionRecord } from './group/useGroupExecutionRecord';
@@ -51,7 +55,6 @@ import {
 } from './external-assistant/external-assistant-runs';
 import {
   Loader2,
-  RotateCcw,
   MessagesSquare,
   MessageSquare,
   Bot,
@@ -126,6 +129,7 @@ type WorkbenchPanelProps = {
   hostEvent: XpertRemoteViewHostEventMessage | null;
   viewHosts: WorkbenchViewHostsClient;
   error: string | null;
+  projectAccessDenied?: boolean;
   loading: boolean;
   startPageLoading?: boolean;
   expanded: boolean;
@@ -145,6 +149,7 @@ type WorkbenchPanelProps = {
 
 export function WorkbenchPanel({
   onOpenProject,
+  projectAccessDenied,
   tabOrder,
   mainChatHost,
   browserHistory = {},
@@ -202,6 +207,11 @@ export function WorkbenchPanel({
   onClientCommand,
 }: WorkbenchPanelProps) {
   const { t } = useChatkitTranslation();
+  const navigation = options?.workbench?.navigation;
+  const targeted =
+    hasViewTarget(activeViewKey ? viewQueries[activeViewKey] : undefined) ||
+    (navigation?.projectId === runtimeScope.projectId &&
+      hasViewTarget(navigation?.view));
   const { conversationId, threadId } = stream;
   const hasSubAgents =
     !groupRecord &&
@@ -478,15 +488,13 @@ export function WorkbenchPanel({
         !newTabs.includes(activeViewKey ?? '') && (
           <div
             role="alert"
-            className="flex items-center gap-2 border-b px-3 py-2 text-sm text-destructive"
+            className="flex items-center gap-[var(--density-gap)] border-b px-[var(--density-padding)] py-[var(--density-gap)] text-sm text-destructive"
           >
-            <span className="flex-1">
-              {t('workbench.projectRecovery.unavailable')}
-            </span>
+            <span className="flex-1">{t('workbench.loadFailed')}</span>
             <button
               type="button"
               onClick={onReload}
-              className="rounded-md px-2 py-1 hover:bg-muted"
+              className="rounded-chat-item p-[var(--density-gap)] hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
               {t('workbench.retry')}
             </button>
@@ -707,6 +715,7 @@ export function WorkbenchPanel({
               className="h-full min-h-0"
             >
               <RemoteViewFrame
+                onRetry={onReload}
                 preferenceScope={
                   options?.workbench?.preferencesKey
                     ? JSON.stringify([
@@ -735,17 +744,21 @@ export function WorkbenchPanel({
                             options?.composer?.projects?.createEnabled !== false
                           }
                           onRetry={onReload}
-                          onSelect={(projectId) =>
-                            onClientCommand(
-                              'workbench.navigation.open',
-                              {
-                                target: 'assistant.project',
-                                projectId,
-                                viewKey: contentViewKey(view.key),
-                              },
-                              view,
-                            )
-                          }
+                          onSelect={async (projectId) => {
+                            const target = recoverViewTarget(
+                              runtimeScope.projectId,
+                              projectId,
+                              contentViewKey(view.key),
+                              viewQueries[view.key],
+                            );
+                            return target
+                              ? onClientCommand(
+                                  'workbench.navigation.open',
+                                  target,
+                                  view,
+                                )
+                              : { success: false, code: 'different_project' };
+                          }}
                         />
                       )
                     : undefined
@@ -786,7 +799,11 @@ export function WorkbenchPanel({
             <Loader2 size={16} className="animate-spin" />
             {t('workbench.loading')}
           </div>
-        ) : error && onOpenProject ? (
+        ) : error &&
+          projectAccessDenied &&
+          runtimeScope.projectId &&
+          onOpenProject &&
+          !targeted ? (
           <ProjectViewRecovery
             key={JSON.stringify([hostId, runtimeScope.projectId])}
             client={stream.client}
@@ -797,17 +814,14 @@ export function WorkbenchPanel({
             onSelect={(projectId) => onOpenProject(projectId)}
           />
         ) : error ? (
-          <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-            <p className="text-sm text-destructive">{error}</p>
-            <button
-              type="button"
-              onClick={onReload}
-              className="inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm hover:bg-muted"
-            >
-              <RotateCcw size={15} />
-              {t('workbench.retry')}
-            </button>
-          </div>
+          <ViewRecoveryNotice
+            message={
+              projectAccessDenied && targeted
+                ? t('workbench.projectRecovery.resourceUnavailable')
+                : t('workbench.loadFailed')
+            }
+            onRetry={onReload}
+          />
         ) : (
           <div className="flex h-full items-center justify-center p-6 text-center text-sm text-muted-foreground">
             {t('workbench.empty')}

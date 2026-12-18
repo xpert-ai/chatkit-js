@@ -85,6 +85,40 @@ describe('authoritative controls and delayed acknowledgements', () => {
     expect(result.current.canSubmit).toBe(true);
     expect(value.stream.stop).not.toHaveBeenCalled();
   });
+  it.each(['force', 'recover'] as const)(
+    'only allows %s for the current confirmed stopping target',
+    async (mode) => {
+      const { value, view } = options('stopping', { canTerminate: true });
+      const { result, rerender } = renderHook(() => useChatRunControl(value));
+      expect(result.current.stopRecovery).toBeNull();
+      value.branchState.current!.runControl = {
+        state: 'terminating',
+        executionId: 'run',
+        recovery: mode,
+      };
+      value.branchState.controlUnavailable = true;
+      rerender();
+      await act(() => result.current.handleComposerRunControl('force'));
+      expect(value.stream.stop).not.toHaveBeenCalled();
+      value.branchState.controlUnavailable = false;
+      rerender();
+      expect(result.current.stopRecovery).toMatchObject({ mode, runId: 'run' });
+      expect(result.current.canSubmit).toBe(false);
+      await act(() => result.current.handleComposerRunControl('force'));
+      expect(value.stream.stop).toHaveBeenCalledWith('run', 'force');
+      expect(value.branchState.refresh).toHaveBeenCalledTimes(1);
+      value.branchState.current!.controlView = {
+        ...view,
+        state: 'stopped',
+        actions: { ...actions, canSend: true },
+      };
+      rerender();
+      expect(result.current.canSubmit).toBe(true);
+      expect(result.current.stopRecovery).toBeNull();
+      await act(() => result.current.handleComposerRunControl('force'));
+      expect(value.stream.stop).toHaveBeenCalledTimes(1);
+    },
+  );
   it('retains accepted stop through unavailable reads, and opens send only on confirmed settlement', async () => {
     const { value, view } = options('running', {
       canTerminate: true,
@@ -138,6 +172,47 @@ describe('authoritative controls and delayed acknowledgements', () => {
     const { result } = renderHook(() => useChatRunControl(value));
     await act(() => result.current.handleComposerRunControl('resume'));
     expect(value.stream.resumeRun).toHaveBeenCalledWith('run', 'current-token');
+  });
+  it('can recover despite a hung stop response and ignores its late acknowledgement', async () => {
+    const { value, view } = options('running', { canTerminate: true });
+    let release!: () => void;
+    value.stream.isLoading = true;
+    value.stream.stop = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            release = resolve;
+          }),
+      )
+      .mockResolvedValue(undefined);
+    const { result, rerender } = renderHook(() => useChatRunControl(value));
+    let pending!: Promise<void>;
+    act(() => {
+      pending = result.current.handleComposerRunControl('stop');
+    });
+    value.branchState.current!.controlView = { ...view, state: 'stopping' };
+    value.branchState.current!.runControl = {
+      state: 'terminating',
+      executionId: 'run',
+      recovery: 'force',
+    };
+    rerender();
+    await act(() => result.current.handleComposerRunControl('force'));
+    expect(value.stream.stop).toHaveBeenNthCalledWith(2, 'run', 'force');
+    value.branchState.current!.controlView = {
+      ...view,
+      state: 'stopped',
+      actions: { ...actions, canSend: true },
+    };
+    rerender();
+    expect(result.current.isRunActive).toBe(false);
+    expect(result.current.canSubmit).toBe(true);
+    await act(async () => {
+      release();
+      await pending;
+    });
+    expect(result.current.isStoppingRun).toBe(false);
   });
   it('ignores a late stop acknowledgement after switching threads', async () => {
     const { value } = options('running', { canTerminate: true });

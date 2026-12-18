@@ -1,3 +1,5 @@
+import { GroupRecord, type RecordActions } from './GroupRecord';
+import { useResourceCardActions } from '../../resource-cards/context';
 import { A2UIProvider } from '@xpert-ai/a2ui-react';
 import {
   ResourceCardContext,
@@ -14,15 +16,23 @@ import { Info } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 /** Snapshots never inherit source authority. Resource navigation must use the receiving group's explicit resolver. */
 export function GroupMessageDisplay({
   messageId,
+  recordActions,
   blocks,
   onOpenResourceCard,
 }: {
   messageId: string;
+  recordActions?: RecordActions;
   blocks: GroupDisplay[];
   onOpenResourceCard?: ResourceCardActions['openResourceCard'];
 }) {
   const { t } = useChatkitTranslation();
+  const { openResourceCard } = useResourceCardActions();
   if (!blocks.length) return null;
+  const records = blocks.filter(
+    (b) =>
+      b.kind === 'resource' &&
+      b.card.data.resource.namespace === 'group-record',
+  );
   return (
     <div
       className="w-full space-y-3 text-sm text-foreground"
@@ -31,7 +41,27 @@ export function GroupMessageDisplay({
       <ResourceCardContext.Provider value={unavailableResourceCardActions}>
         <A2UIProvider>
           {blocks.map((block) =>
-            block.kind === 'resource' ? (
+            block.kind === 'resource' &&
+            block.card.data.resource.namespace === 'group-record' &&
+            recordActions ? (
+              <GroupRecord
+                key={JSON.stringify([
+                  recordActions.group.id,
+                  recordActions.group.viewerParticipantId,
+                  messageId,
+                  block.id,
+                ])}
+                position={
+                  records.length > 1
+                    ? records.indexOf(block) + 1 + ' / ' + records.length
+                    : undefined
+                }
+                actions={recordActions}
+                messageId={messageId}
+                card={block.card}
+                open={openResourceCard}
+              />
+            ) : block.kind === 'resource' ? (
               <ResourceCardContext.Provider
                 key={block.id}
                 value={

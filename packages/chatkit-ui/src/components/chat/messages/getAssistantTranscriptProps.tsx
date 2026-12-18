@@ -67,6 +67,7 @@ type AssistantTranscriptProps = Pick<
     chatColumnStyle: React.CSSProperties | undefined;
     errorMessage: string | undefined;
     messages: ReturnType<typeof useStreamContext>['messages'];
+    floatingStart?: { hasDraft: boolean };
     selectStarterPrompt: (prompt: string) => void;
     isPromptEditDisabled: boolean;
     options: ChatKitOptions | null | undefined;
@@ -91,6 +92,7 @@ export function getAssistantTranscriptProps({
   loadThreadHistory,
   canLoadMoreMessages,
   startScreen,
+  floatingStart,
   selectStarterPrompt,
   isPromptEditDisabled,
   inlineApproval,
@@ -175,6 +177,7 @@ export function getAssistantTranscriptProps({
     empty:
       !stream.threadId && messages.length === 0 && !canLoadMoreMessages ? (
         <StartScreen
+          floating={floatingStart}
           startScreen={startScreen}
           onSelect={selectStarterPrompt}
           disabled={isPromptEditDisabled}

@@ -61,7 +61,7 @@ export function useHostedWorkbenchNavigation(input: {
       callbacks.current.onError(error);
       retryPublication();
     };
-    const complete = (restored: boolean | void) => {
+    const complete = (restored: unknown) => {
       if (!isCurrent() || restored !== false) return;
       pending.current = JSON.stringify(null);
       void Promise.resolve(callbacks.current.close()).catch(failed);
@@ -255,6 +255,31 @@ export function useWorkbenchViewNavigation(input: {
       void Promise.resolve(close()).catch(input.onError);
     },
   });
+  // An explicit editor close can select a native neighbour (including Chat)
+  // without closing the panel. Publish that dismissal once after the save gate.
+  // Simply visiting a native tab must preserve the routed view.
+  const [dismissedScope, setDismissedScope] = React.useState<string | null>(
+    null,
+  );
+  const forgetLocal = local.forget;
+  const forget = React.useCallback(
+    (key?: string) => {
+      forgetLocal(key);
+      const active = latest.current;
+      if (key && active.options?.navigation && active.activeViewKey === key) {
+        setDismissedScope(active.scopeKey);
+      }
+    },
+    [forgetLocal],
+  );
+  React.useEffect(() => {
+    if (
+      dismissedScope !== null &&
+      (input.ready || dismissedScope !== input.scopeKey)
+    ) {
+      setDismissedScope(null);
+    }
+  }, [dismissedScope, input.ready, input.scopeKey]);
   const navigation = input.options?.navigation;
   const requested = navigation?.view;
   const exact =
@@ -286,6 +311,7 @@ export function useWorkbenchViewNavigation(input: {
         : currentView,
     restore,
     canPublish:
+      dismissedScope === input.scopeKey ||
       !input.open ||
       !input.activeViewKey ||
       input.views.some(
@@ -302,5 +328,5 @@ export function useWorkbenchViewNavigation(input: {
         return close();
     },
   });
-  return local;
+  return { remember: local.remember, forget };
 }

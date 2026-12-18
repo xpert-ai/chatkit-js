@@ -104,6 +104,53 @@ describe('Workbench view loading', () => {
     );
   });
 
+  it('stops loading after the first discovery fails and waits for a successful retry before exposing views', async () => {
+    const { props, listSlotViews } = setup();
+    listSlotViews.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const { result, rerender } = renderHook(useWorkbenchViews, {
+      initialProps: props,
+    });
+    await waitFor(() => expect(result.current.error).toBe('Failed to fetch'));
+    expect(result.current.loading).toBe(false);
+    expect(result.current.showLoading).toBe(false);
+    expect(result.current.viewsScope).toBeNull();
+
+    const retry = deferred();
+    listSlotViews.mockReturnValueOnce(retry.promise);
+    rerender({ ...props, revision: 1 });
+    expect(result.current.error).toBeNull();
+    expect(result.current.loading).toBe(true);
+    expect(result.current.showLoading).toBe(true);
+    await act(async () => retry.resolve([manifest]));
+    expect(result.current.loading).toBe(false);
+    expect(result.current.viewsScope).toBe(props.scopeKey);
+  });
+
+  it('settles a failed project switch without granting the retained views to the new project', async () => {
+    const { props, listSlotViews } = setup();
+    const initial = { ...props, retentionKey: 'assistant-1' };
+    const { result, rerender } = renderHook(useWorkbenchViews, {
+      initialProps: initial,
+    });
+    await waitFor(() => expect(result.current.viewsScope).toBe('scope-1'));
+    listSlotViews.mockRejectedValueOnce(new Error('Project unavailable'));
+    rerender({
+      ...initial,
+      scopeKey: 'scope-2',
+      runtimeScope: { projectId: 'project-2', conversationId: null },
+    });
+    await waitFor(() =>
+      expect(result.current.error).toBe('Project unavailable'),
+    );
+    expect(result.current.loading).toBe(false);
+    expect(result.current.viewsScope).toBe('scope-1');
+    expect(result.current.views).toEqual([manifest]);
+
+    rerender({ ...initial, scopeKey: 'scope-3', ready: false });
+    expect(result.current.loading).toBe(true);
+    expect(result.current.error).toBeNull();
+  });
+
   it('preserves loaded views during same-scope refresh, failure and retry', async () => {
     const { props, listSlotViews } = setup();
     const { result, rerender } = renderHook(useWorkbenchViews, {

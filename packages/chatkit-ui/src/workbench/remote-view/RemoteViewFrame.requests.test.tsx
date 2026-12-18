@@ -6,7 +6,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { XpertExtensionViewManifest } from '@xpert-ai/xpert-sdk';
+import { HTTPError, type XpertExtensionViewManifest } from '@xpert-ai/xpert-sdk';
 import { ThemeProvider } from '../../providers/Theme';
 import { REMOTE_COMPONENT_CHANNEL } from '../protocol';
 import { RemoteViewFrame, type RemoteViewHostsClient } from './RemoteViewFrame';
@@ -249,10 +249,12 @@ describe('RemoteViewFrame request errors', () => {
 
   it('returns a transient lookup error to its caller without a banner and allows a retry', async () => {
     const f = await setup();
-    const message =
-      'HTTP 404: {"statusCode":404,"message":"capture_not_found"}';
+    const error = new HTTPError(
+      404,
+      '{"statusCode":404,"message":"capture_not_found"}',
+    );
     f.viewHosts.getData
-      .mockRejectedValueOnce(new Error(message))
+      .mockRejectedValueOnce(error)
       .mockResolvedValueOnce({ items: [{ id: 'meeting-1' }] });
     f.send({ type: 'requestData', requestId: 'lookup-1', query: {} });
     await waitFor(() =>
@@ -260,12 +262,13 @@ describe('RemoteViewFrame request errors', () => {
         expect.objectContaining({
           type: 'error',
           requestId: 'lookup-1',
-          message,
+          message: error.message,
         }),
         '*',
       ),
     );
     expect(f.onNotify).not.toHaveBeenCalled();
+    expect(screen.getByTitle('Documents')).toBeInTheDocument();
 
     f.send({ type: 'requestData', requestId: 'lookup-2', query: {} });
     await waitFor(() =>

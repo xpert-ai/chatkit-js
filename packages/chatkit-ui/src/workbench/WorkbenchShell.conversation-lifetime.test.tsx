@@ -260,6 +260,43 @@ describe('Workbench conversation lifetime', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('reopens the selected tab and version after a failed project revalidation', async () => {
+    const reports = {
+      ...manifest,
+      key: 'reports',
+      title: { en_US: 'Reports' },
+      order: 20,
+    };
+    const query = { selectionId: 'sales', parameters: { versionId: 'v2' } };
+    mocks.listSlotViews.mockResolvedValue([manifest, reports]);
+    const shell = openShell(null, 'project-1');
+    await screen.findByTestId('remote-view');
+    await act(async () => {
+      await mocks.remoteViewProps?.onClientCommand(
+        'workbench.navigation.open',
+        { target: 'workbench.view', viewKey: reports.key, ...query },
+        manifest,
+      );
+    });
+    const selected = () =>
+      screen.getByRole('tab', { name: 'Reports', selected: true });
+    expect(selected()).toBeVisible();
+    mocks.listSlotViews.mockRejectedValueOnce(
+      Object.assign(new Error('Forbidden'), { status: 403 }),
+    );
+    shell.transition('conversation-created');
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    expect(screen.queryByTestId('remote-view')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Select project' }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(retry);
+    const frame = await screen.findByTestId('remote-view');
+    expect(frame).toHaveTextContent('Reports');
+    expect(frame).toHaveAttribute('data-query', JSON.stringify(query));
+    expect(selected()).toBeVisible();
+  });
+
   it('removes retained views when the new conversation denies access', async () => {
     const destination = pendingViews();
     mocks.listSlotViews
@@ -277,14 +314,10 @@ describe('Workbench conversation lifetime', () => {
       ),
     );
     expect(frame).not.toBeInTheDocument();
+    expect(await screen.findByText('Views could not be loaded.')).toBeVisible();
     expect(
-      await screen.findByText(
-        'This view cannot be opened in the current project. Check the project type and access, or select another project.',
-      ),
-    ).toBeVisible();
-    expect(
-      screen.getByRole('button', { name: 'Select project' }),
-    ).toBeEnabled();
+      screen.queryByRole('button', { name: 'Select project' }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText('Forbidden')).not.toBeInTheDocument();
   });
 });

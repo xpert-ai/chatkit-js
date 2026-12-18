@@ -1,3 +1,4 @@
+import { useGroupQuotes, groupMessageText } from './useGroupQuotes';
 import { useGroupResourceNavigation } from './artifacts/useGroupResourceNavigation';
 import { useGroupResourceCardActions } from './artifacts/useGroupResourceCardActions';
 import { safeRandomUUID } from '@xpert-ai/chatkit-web-shared';
@@ -198,15 +199,30 @@ export function useGroupConversation(props: ChatProps): ChatViewModel {
         : undefined,
     activityKey: `${group?.revision ?? ''}:${group?.runs.map((run) => `${run.participantId}:${run.status}`).join(',') ?? ''}`,
   });
+  const quotes = useGroupQuotes(
+    group,
+    () => sendInFlight.current,
+    () => editor.current?.focus(),
+    () => {
+      pending.current = null;
+    },
+  );
+  const publicText = groupMessageText(text, quotes.items);
   const composerKey = JSON.stringify(composer.input);
   useEffect(() => {
     pending.current = null;
   }, [composerKey]);
   const continuation = useGroupProjectContinuation({
     groupId,
-    draftKey: JSON.stringify([text, boundMentions, reply?.id, recipients]),
+    draftKey: JSON.stringify([
+      publicText,
+      boundMentions,
+      reply?.id,
+      recipients,
+      quotes.stale,
+    ]),
     composer: composer.input,
-    blocked: composer.blocked,
+    blocked: composer.blocked || quotes.stale,
     sending,
     onSend: sendInput,
   });
@@ -304,14 +320,19 @@ export function useGroupConversation(props: ChatProps): ChatViewModel {
   });
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!group || !text.trim() || sending || composer.blocked) return;
-    if (hasUnboundMention(text, boundMentions)) {
+    if (!group || !text.trim() || sending || composer.blocked || quotes.stale)
+      return;
+    if (publicText.length > 32000) {
+      setError(t('group.quoteTooLong'));
+      return;
+    }
+    if (hasUnboundMention(publicText, boundMentions)) {
       setError(t('group.selectMention'));
       return;
     }
     const base = {
       ...(composer.input ? { composer: composer.input } : {}),
-      text,
+      text: publicText,
       mentions: boundMentions,
       clientMessageId: pending.current?.clientMessageId ?? safeRandomUUID(),
     };
@@ -332,6 +353,7 @@ export function useGroupConversation(props: ChatProps): ChatViewModel {
       await send(input);
       draft.setComposerText('');
       setMentions([]);
+      quotes.clear();
       composer.afterSend();
       setReply(null);
       pending.current = null;
@@ -485,6 +507,16 @@ export function useGroupConversation(props: ChatProps): ChatViewModel {
             client: client,
             onError: fail,
             onOpenResourceCard: openResourceCard,
+            recordActions: {
+              group,
+              execute: (request, options) => client.resourceCards.execute(request, options),
+              append: (content) => {
+                const prefix = text.trim() ? text + '\n' : '';
+                draft.setComposerText(prefix + '「' + content + '」 ');
+                editor.current?.focus();
+                pending.current = null;
+              },
+            },
             onOpenResource: workbench.openResource ? openResource : undefined,
             onOpenRuntime: workbench.openGroupAssistant
               ? (messageId, participantId) =>
@@ -591,11 +623,48 @@ export function useGroupConversation(props: ChatProps): ChatViewModel {
         </div>
       ),
       send: {
-        disabled: !group || !text.trim() || sending || composer.blocked,
+        disabled:
+          !group || !text.trim() || sending || composer.blocked || quotes.stale,
         sendLabel: t('group.send'),
       },
       beforeEditor: (
         <>
+          {quotes.content}
+          {quotes.items.length > 0 && !quotes.stale && (
+            <div
+              className="mb-2 flex max-w-full flex-wrap gap-1"
+              role="group"
+              aria-label={t('group.sendTo')}
+            >
+              {members
+                .filter(
+                  (member) =>
+                    member.active &&
+                    member.kind === 'assistant' &&
+                    member.id !== primary?.id,
+                )
+                .slice(0, 4)
+                .map((member) => {
+                  const selected = boundMentions.some(
+                    (m) => m.participantId === member.id,
+                  );
+                  return (
+                    <Button
+                      key={member.id}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      title={member.name}
+                      disabled={sending || selected}
+                      className="max-w-40 text-xs"
+                      onClick={() => selectMention(member.id)}
+                    >
+                      <span className="truncate">@{member.name}</span>
+                    </Button>
+                  );
+                })}
+            </div>
+          )}
           {composer.attachments}
           {reply && (
             <div className="mb-2 flex items-center justify-between gap-2 border-l-2 border-border px-2 py-1 text-xs text-muted-foreground">

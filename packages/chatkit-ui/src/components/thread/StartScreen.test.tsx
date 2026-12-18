@@ -24,6 +24,32 @@ const startScreen = {
 };
 
 describe('StartScreen', () => {
+  it('shows up to two floating examples only while the draft is empty', () => {
+    const onSelect = vi.fn();
+    const options = {
+      promptsLayout: 'list' as const,
+      prompts: ['One', 'Two', 'Three'].map((label) => ({
+        label,
+        prompt: label + ' prompt',
+      })),
+    };
+    const { rerender } = render(
+      <StartScreen
+        startScreen={options}
+        floating={{ hasDraft: false }}
+        onSelect={onSelect}
+      />,
+    );
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+    fireEvent.click(screen.getByText('Two'));
+    expect(onSelect).toHaveBeenCalledWith('Two prompt');
+    rerender(
+      <StartScreen startScreen={options} floating={{ hasDraft: true }} />,
+    );
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByRole('heading')).toBeVisible();
+  });
+
   it('does not reserve prompt spacing when prompts are absent', () => {
     render(<StartScreen startScreen={{ greeting: 'Hello' }} />);
 

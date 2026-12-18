@@ -1,3 +1,13 @@
+import {
+  parseResourceCardActions,
+  type ResourceCardActionDeclaration,
+} from './resource-card-action.js';
+export * from './resource-card-action.js';
+import {
+  readResourceSurface,
+  type ResourcePresentation,
+} from './resource-surface.js';
+export * from './resource-surface.js';
 import type { IconDefinition } from './message.js';
 import {
   parseResourceCardBlocks,
@@ -31,6 +41,9 @@ export type ResourceCardOpenTarget = {
 
 /** Presentation of a committed business resource; distinct from versioned file Artifacts. */
 export interface ConversationResourceCard {
+  presentation?: ResourcePresentation;
+  actions?: ResourceCardActionDeclaration[];
+  revision?: number;
   resource: {
     namespace: string;
     type: string;
@@ -192,7 +205,22 @@ export function parseResourceCard(
   }
   if ('description' in value && typeof value.description !== 'string')
     return null;
+  const actions =
+    'actions' in value ? parseResourceCardActions(value.actions) : undefined;
+  const revision = 'revision' in value ? value.revision : undefined;
+  if (
+    actions === null ||
+    (revision !== undefined &&
+      (typeof revision !== 'number' ||
+        !Number.isSafeInteger(revision) ||
+        revision < 0))
+  )
+    return null;
   // Migrate persisted image-only cards at this read boundary; producers use content.
+  const surface = readResourceSurface(
+    'presentation' in value ? value.presentation : undefined,
+    actions,
+  );
   const content = parseResourceCardBlocks(
     'content' in value
       ? value.content
@@ -234,6 +262,9 @@ export function parseResourceCard(
       ? { description: value.description as string }
       : {}),
     ...(icon ? { icon } : {}),
+    ...(surface ? { presentation: surface.presentation } : {}),
+    ...(actions ? { actions } : {}),
+    ...(revision !== undefined ? { revision } : {}),
     ...(content.length ? { content } : {}),
     open: target,
   };

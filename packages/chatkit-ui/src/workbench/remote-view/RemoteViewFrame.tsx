@@ -1,5 +1,6 @@
+import { hasViewTarget, viewAccessStatus } from './recovery';
 import { createLocalDraftBridge } from '@xpert-ai/xpert-sdk/workbench/browser';
-import { viewProjectType } from './ProjectViewRecovery';
+import { viewProjectType, ViewRecoveryNotice } from './ProjectViewRecovery';
 import { EditorLifecycleContext } from '../editors/context';
 import { RemoteEditor } from '../editors/remote-editor';
 import { safeRandomUUID } from '@xpert-ai/chatkit-web-shared';
@@ -51,6 +52,7 @@ export type RemoteViewHostsClient = Pick<
 >;
 
 type RemoteViewFrameProps = {
+  onRetry?: () => void;
   renderProjectRecovery?: (denied: boolean) => React.ReactNode;
   instanceKey?: string;
   visible?: boolean;
@@ -79,6 +81,7 @@ const REMOTE_DOWNLOAD_TIMEOUT_MS = 300_000;
 
 export function RemoteViewFrame({
   renderProjectRecovery,
+  onRetry,
   instanceKey,
   visible = true,
   manifest: incomingManifest,
@@ -106,6 +109,7 @@ export function RemoteViewFrame({
   const [manifest, setManifest] = React.useState(listedManifest);
   const [html, setHtml] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [denied, setDenied] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
   const instanceId = React.useMemo(
     () => `${manifest.key}:${safeRandomUUID()}`,
@@ -277,6 +281,7 @@ export function RemoteViewFrame({
     const controller = new AbortController();
     if (!contextReady) return;
     setError(null);
+    setDenied(false);
     setLoading(true);
     revokeSession();
     workbenchDebug.debug('entry.load.started', {
@@ -327,6 +332,9 @@ export function RemoteViewFrame({
           entryError,
           t('workbench.entryUnavailable'),
         );
+        setHtml(null);
+        const status = viewAccessStatus(entryError);
+        setDenied(status === 403 || status === 404);
         setError(message);
         workbenchDebug.error('entry.load.failed', {
           viewKey: listedManifest.key,
@@ -448,7 +456,6 @@ export function RemoteViewFrame({
     [hostId, manifest.key, runtimeScope, viewHosts],
   );
 
-  const canRecoverProject = Boolean(renderProjectRecovery);
   const runRequest = React.useCallback(
     async (
       message: RemoteComponentMessage,
@@ -503,15 +510,18 @@ export function RemoteViewFrame({
           requestId: message.requestId,
           message: requestMessage,
         });
-        // A denied data refresh must also remove previously rendered project content.
+        // A non-project lookup can return 404 while its view is still usable.
+        // Project access can be hidden behind a 404, so fail closed there.
+        const status = viewAccessStatus(requestError);
         if (
-          canRecoverProject &&
           responseType === 'data' &&
-          requestError instanceof Error &&
-          'status' in requestError &&
-          (requestError.status === 403 || requestError.status === 404)
+          (status === 401 ||
+            status === 403 ||
+            (status === 404 && runtimeScope?.projectId))
         ) {
           revokeSession();
+          setHtml(null);
+          setDenied(status !== 401);
           setError(requestMessage);
         }
         // The requesting view owns recovery and presentation; notify is explicit in the bridge protocol.
@@ -525,7 +535,14 @@ export function RemoteViewFrame({
         requestControllersRef.current.delete(controller);
       }
     },
-    [manifest.key, sendToFrame, t, revision, canRecoverProject, revokeSession],
+    [
+      manifest.key,
+      sendToFrame,
+      t,
+      revision,
+      revokeSession,
+      runtimeScope?.projectId,
+    ],
   );
 
   React.useLayoutEffect(() => {
@@ -886,11 +903,20 @@ export function RemoteViewFrame({
   }
 
   if (error || !html) {
-    if (renderProjectRecovery) return <>{renderProjectRecovery(true)}</>;
+    const projectDenied = denied && runtimeScope?.projectId;
+    const targeted = hasViewTarget(initialQuery);
+    if (projectDenied && renderProjectRecovery && !targeted)
+      return <>{renderProjectRecovery(true)}</>;
+    const message = renderProjectRecovery ? null : error;
     return (
-      <div className="m-4 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-        {error ?? t('workbench.entryUnavailable')}
-      </div>
+      <ViewRecoveryNotice
+        message={
+          projectDenied && targeted
+            ? t('workbench.projectRecovery.resourceUnavailable')
+            : (message ?? t('workbench.entryUnavailable'))
+        }
+        onRetry={onRetry}
+      />
     );
   }
 

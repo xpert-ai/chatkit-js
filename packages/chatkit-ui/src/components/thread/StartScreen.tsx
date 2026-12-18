@@ -1,5 +1,6 @@
 import * as React from 'react';
 import {
+  ArrowUpRight,
   BookOpen,
   Compass,
   Globe,
@@ -17,6 +18,7 @@ import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 type StartScreenOption = NonNullable<ChatKitOptions['startScreen']>;
 
 export type StartScreenProps = {
+  floating?: { hasDraft: boolean };
   startScreen?: StartScreenOption;
   onSelect?: (prompt: string) => void;
   disabled?: boolean;
@@ -41,6 +43,7 @@ function getIconComponent(icon?: IconName): React.ReactNode {
 }
 
 export function StartScreen({
+  floating,
   startScreen,
   onSelect,
   disabled = false,
@@ -49,6 +52,30 @@ export function StartScreen({
   const { t } = useChatkitTranslation();
   const greeting = startScreen?.greeting ?? t('startScreen.greeting');
   const prompts = startScreen?.prompts ?? [];
+  if (floating) {
+    return (
+      <div data-slot="floating-start">
+        <h2>{greeting}</h2>
+        {!floating.hasDraft && prompts.length > 0 && (
+          <div>
+            {prompts.slice(0, 2).map((item, index) => (
+              <button
+                key={index}
+                type="button"
+                className="rounded-chat-item"
+                disabled={disabled}
+                title={item.label}
+                onClick={() => onSelect?.(item.prompt)}
+              >
+                <span className="truncate">{item.label}</span>
+                <ArrowUpRight />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
   const hasPrompts =
     startScreen?.promptsLayout !== 'list' && prompts.length > 0;
 

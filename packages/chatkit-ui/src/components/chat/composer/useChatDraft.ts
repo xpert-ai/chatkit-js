@@ -130,8 +130,14 @@ export function useChatDraft({
     },
     [cancelComposerFocus],
   );
-  const { save, saveReferences, beginSubmission, recovered, contextId } =
-    useDraftPersistence(draftContext, restoreParts);
+  const {
+    save,
+    saveReferences,
+    beginSubmission,
+    bindDraftThread,
+    recovered,
+    contextId,
+  } = useDraftPersistence(draftContext, restoreParts);
 
   const setDraftReferences: React.Dispatch<
     React.SetStateAction<ChatKitReference[]>
@@ -288,6 +294,7 @@ export function useChatDraft({
     draftReferences,
     setDraftReferences,
     beginDraftSubmission: beginSubmission,
+    bindDraftThread,
     recoveredDraft: recovered,
     selectedTool,
     composerParts,

@@ -38,6 +38,12 @@ export type ChatAttachmentFile = Partial<AgentFile> & {
 // flags; upload queues, retry/remove UI, and parse-status polling stay here.
 export type ChatAttachmentsState = {
   uploadedFiles: ChatAttachmentFile[];
+  /** Presentation only. The upload queue still owns removal and rollback. */
+  readyUploads?: {
+    localId: string;
+    file: ChatAttachmentFile;
+    remove: () => void;
+  }[];
   hasUploadingFiles: boolean;
   hasParsingFiles: boolean;
 };
@@ -59,6 +65,7 @@ export type AttachmentFileStatus = Partial<AgentFile> & {
 };
 
 type ChatAttachmentsProps = {
+  collectReady?: boolean;
   accept?: string;
   maxCount?: number;
   maxSize?: number;
@@ -68,6 +75,12 @@ type ChatAttachmentsProps = {
   getFileStatus: (fileId: string) => Promise<AttachmentFileStatus | null>;
   onStateChange?: (state: ChatAttachmentsState) => void;
 };
+
+function readyForStrip(item: UploadingFile) {
+  if (item.status !== 'success' || !item.uploadedFile) return false;
+  const status = readParseStatus(item.uploadedFile);
+  return !status || status === 'ready';
+}
 
 function readParseStatus(
   file?: Partial<AgentFile>,
@@ -156,6 +169,7 @@ export const ChatAttachments = React.forwardRef<
 >(function ChatAttachments(
   {
     accept,
+    collectReady,
     maxCount = 10,
     maxSize = 100 * 1024 * 1024,
     retryUploadLabel,
@@ -332,12 +346,22 @@ export const ChatAttachments = React.forwardRef<
   React.useEffect(() => {
     onStateChange?.({
       uploadedFiles: toSubmittedFiles(attachments),
+      readyUploads: collectReady
+        ? attachments.filter(readyForStrip).map((item) => ({
+            localId: item.localId,
+            file: {
+              ...item.uploadedFile,
+              originalName: item.uploadedFile?.originalName ?? item.file.name,
+            },
+            remove: () => void removeAttachment(item.localId),
+          }))
+        : undefined,
       hasUploadingFiles: attachments.some(
         (item) => item.status === 'uploading',
       ),
       hasParsingFiles: attachments.some((item) => isPollingTarget(item)),
     });
-  }, [attachments, onStateChange]);
+  }, [attachments, collectReady, onStateChange, removeAttachment]);
 
   const hasPollingTargets = attachments.some(isPollingTarget);
   React.useEffect(() => {
@@ -447,8 +471,12 @@ export const ChatAttachments = React.forwardRef<
         onChange={handleFileChange}
         className="hidden"
       />
-      <div className="mb-3 flex flex-wrap gap-2">
+      <div
+        data-slot="composer-uploads"
+        className="mb-3 flex flex-wrap gap-2 empty:hidden"
+      >
         {attachments.map((item) => {
+          if (collectReady && readyForStrip(item)) return null;
           const parseStatus = readParseStatus(item.uploadedFile);
           const isParsing =
             item.status === 'success' && isActiveParseStatus(parseStatus);

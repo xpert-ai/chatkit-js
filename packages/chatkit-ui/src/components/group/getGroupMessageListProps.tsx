@@ -30,6 +30,7 @@ export function getGroupMessageListProps({
   onOpenRuntime,
   onOpenResource,
   onOpenResourceCard,
+  recordActions,
 }: {
   t: ReturnType<typeof useChatkitTranslation>['t'];
   group: ChatGroupSnapshot;
@@ -38,6 +39,7 @@ export function getGroupMessageListProps({
   onReply: (message: ChatGroupMessage) => void;
   onError: (error: unknown) => void;
   onOpenResource?: OpenGroupResource;
+  recordActions?: import('./GroupRecord').RecordActions;
   onOpenResourceCard?: ResourceCardActions['openResourceCard'];
   onOpenRuntime?: (messageId: string, participantId: string) => void;
 }) {
@@ -110,6 +112,7 @@ export function getGroupMessageListProps({
             <GroupMessageDisplay
               messageId={message.id}
               blocks={display}
+              recordActions={recordActions}
               onOpenResourceCard={onOpenResourceCard}
             />
           )}

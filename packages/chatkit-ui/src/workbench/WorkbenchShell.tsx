@@ -30,7 +30,6 @@ import * as React from 'react';
 import { useParentMessenger } from '../hooks/useParentMessenger';
 import { useChatkitTranslation } from '../i18n/useChatkitTranslation';
 import { useStreamContext } from '../providers/Stream';
-import type { WorkbenchPreview } from './preview/types';
 import type { WorkbenchContextValue } from './context';
 import { useOutputResourceActions } from './artifact-preview/useOutputResourceActions';
 import {
@@ -61,7 +60,6 @@ import { useWorkbenchResize } from './useWorkbenchResize';
 import { useWorkbenchViews } from './useWorkbenchViews';
 import { useWorkbenchViewTabs } from './useWorkbenchViewTabs';
 import { MAIN_CHAT_VIEW_KEY, WorkbenchPanel } from './WorkbenchPanel';
-import { sideChatViewKey } from './side-chat/types';
 import { WorkbenchChatProvider } from './floating-chat/context';
 import { useWorkbenchClientCommands } from './shell/commands/useWorkbenchClientCommands';
 import { WorkbenchShellLayout } from './shell/layout/WorkbenchShellLayout';
@@ -206,22 +204,21 @@ function WorkbenchContent({
     visitPreview,
   } = useWorkbenchPages(startPageScope, requestScope);
 
-  const { views, menuViews, viewsScope, loading, showLoading, error } =
-    useWorkbenchViews({
-      client: viewHosts,
-      hostId: stream.assistantId,
-      scopeKey: viewScopeKey,
-      retentionKey: layoutKey ?? '',
-      runtimeScope,
-      enabled:
-        remoteViewsEnabled &&
-        authenticated &&
-        Boolean(stream.assistantId.trim()),
-      ready: stream.runtimeScopeReady !== false,
-      locale,
-      revision: reloadVersion,
-    });
+  const discovery = useWorkbenchViews({
+    client: viewHosts,
+    hostId: stream.assistantId,
+    scopeKey: viewScopeKey,
+    retentionKey: layoutKey ?? '',
+    runtimeScope,
+    enabled:
+      remoteViewsEnabled && authenticated && Boolean(stream.assistantId.trim()),
+    ready: stream.runtimeScopeReady !== false,
+    locale,
+    revision: reloadVersion,
+  });
 
+  const { views, menuViews, viewsScope, loading, showLoading, error } =
+    discovery;
   const initialLoading = useInitialLoading(
     layoutKey,
     initializing ||
@@ -359,17 +356,18 @@ function WorkbenchContent({
 
   React.useEffect(() => {
     if (views.length === 0) {
-      // An empty recommendation list must not erase address-bar navigation.
-      const unavailable = Boolean(error);
-      if (unavailable) clearPreviews();
-      setViewQueries({});
-      setActiveViewKey((current) =>
-        isNativeView(current) ||
-        isWorkbenchNewTab(current) ||
-        (!unavailable && current?.startsWith('chatkit.preview.'))
+      // Revoke content immediately, but keep the tab and its query together
+      // until discovery succeeds. Scope changes clear navigation separately.
+      if (error) clearPreviews();
+      if (!error && !loading) setViewQueries({});
+      setActiveViewKey((current) => {
+        if (current?.startsWith('chatkit.preview.'))
+          return error ? null : current;
+        if (loading || error) return current;
+        return isNativeView(current) || isWorkbenchNewTab(current)
           ? current
-          : null,
-      );
+          : null;
+      });
       contextsRef.current.clear();
       onRequestContextChange({});
       return;
@@ -386,6 +384,7 @@ function WorkbenchContent({
   }, [
     views,
     scopedViews,
+    loading,
     viewsScope,
     viewScopeKey,
     onRequestContextChange,
@@ -560,29 +559,30 @@ function WorkbenchContent({
       setNotification({ level: 'error', message: t('contentReview.Unsaved') }),
   });
 
-  const { executeClientCommand, reviewPanel } = useWorkbenchClientCommands({
-    editors,
-    viewQueries,
-    closeView: closeEditorView,
-    rememberViewNavigation: rememberResourceCard,
-    onRequestContextChange,
-    contextsRef,
-    t,
-    options,
-    stream,
-    setNotification,
-    views,
-    setViewQueries,
-    selectView,
-    setOpen,
-    openPreview,
-    setExpanded,
-    isNarrow,
-    parentMessenger,
-    onNavigate,
-    openExecution,
-    openMessage,
-  });
+  const { executeClientCommand, reviewPanel, bindComposerDraft } =
+    useWorkbenchClientCommands({
+      editors,
+      viewQueries,
+      closeView: closeEditorView,
+      rememberViewNavigation: rememberResourceCard,
+      onRequestContextChange,
+      contextsRef,
+      t,
+      options,
+      stream,
+      setNotification,
+      views,
+      setViewQueries,
+      selectView,
+      setOpen,
+      openPreview,
+      setExpanded,
+      isNarrow,
+      parentMessenger,
+      onNavigate,
+      openExecution,
+      openMessage,
+    });
 
   const openScheduleForm = useWorkbenchEntryNavigation({
     scheduleEnabled:
@@ -686,6 +686,7 @@ function WorkbenchContent({
 
   const contextValue = React.useMemo<WorkbenchContextValue>(
     () => ({
+      bindComposerDraft,
       storageScope: workbenchStorageScope(stream, options),
       searchUrlTemplate: options?.workbench?.searchUrlTemplate,
       enabled,
@@ -759,6 +760,7 @@ function WorkbenchContent({
       },
     }),
     [
+      bindComposerDraft,
       options?.workbench?.preferencesKey,
       options?.workbench?.searchUrlTemplate,
       options?.sessionKey,
@@ -933,6 +935,7 @@ function WorkbenchContent({
       hostEvent={hostEvent}
       viewHosts={viewHosts}
       error={error}
+      projectAccessDenied={discovery.projectAccessDenied}
       loading={loading}
       startPageLoading={showLoading}
       expanded={expanded}

@@ -41,6 +41,15 @@
         "manageLinks": "管理我的全部分享"
     },
     "resourceCard": {
+        "actions": {
+            "success": "资源已刷新。",
+            "accepted": "复核请求已发出，等待同事回复。",
+            "forbidden": "当前无权访问此资源。",
+            "invalid": "此操作已不可用。",
+            "stale": "记录已变更，请先刷新再继续。",
+            "unknown": "操作结果尚未确认，请先核对状态，避免重复提交。",
+            "added": "已将引用添加到草稿。"
+        },
         "open": "打开",
         "moreImages": "更多图片（{{count}}）",
         "collapseImages": "收起图片",
@@ -54,7 +63,27 @@
         "Continue": "继续"
     },
     "workbench": {
+        "composer": {
+            "shortcuts": "快捷指令",
+            "search": "搜索指令或示例",
+            "commands": "提示词",
+            "resources": "资源",
+            "examples": "示例",
+            "noResults": "没有匹配的指令或示例",
+            "replace": "使用此示例会替换当前草稿，是否继续？",
+            "keep": "保留草稿",
+            "useExample": "使用示例",
+            "files": "{{total}} 个文件",
+            "viewFile": "查看 {{name}}",
+            "removeFile": "移除 {{name}}",
+            "file": "文件",
+            "expand": "展开编辑",
+            "collapse": "收起编辑",
+            "readMore": "展开全文",
+            "viewAll": "查看全部文件（{{total}}）"
+        },
         "projectRecovery": {
+            "resourceUnavailable": "无法访问指定的资源或版本。请确认所在项目和访问权限后重试。",
             "unavailable": "当前项目无法打开此视图，请确认项目类型和访问权限，或切换项目重试。",
             "required": "请选择项目以打开此视图。",
             "description": "请选择一个可用项目继续。",
@@ -1395,6 +1424,13 @@
         }
     },
     "threadControl": {
+        "recovered": "本轮已中断，可以继续对话。已完成的操作不会撤销。",
+        "recoverChat": "恢复对话",
+        "forceStop": "强制结束",
+        "recoverChatDescription": "原执行进程已失联。恢复后可以继续发送消息，已生成的内容会保留。外部任务可能仍在运行，已执行的操作不会撤销。",
+        "forceStopDescription": "停止请求已超过 10 秒。强制结束本轮后会保留已生成的内容。外部任务可能仍在运行，已执行的操作不会撤销。",
+        "cancelRecovery": "取消",
+        "recoveryUnconfirmed": "暂时无法确认关联任务已结束。请稍后重试，或新建对话继续。外部任务可能仍在运行。",
         "terminate": "结束执行",
         "branch": "历史分支",
         "branchNumber": "分支 {{number}}",
@@ -1511,6 +1547,10 @@
         "commandFailed": "通话操作未完成，请重试。"
     },
     "group": {
+        "quotePublic": "引用和回复对全群可见。用 @ 指定回答人。",
+        "quoteMembersChanged": "成员已变更，请移除引用并重新核对。",
+        "removeQuote": "移除引用",
+        "quoteTooLong": "含引用的消息过长，请缩短后发送。",
         "resourceCard": {
             "project": "项目资源",
             "shared": "共享资源 · 固定版本 · 只读"
@@ -1518,6 +1558,12 @@
         "resultSnapshotLabel": "结果快照",
         "resultSnapshot": "此内容为结果快照。打开资源时会校验你的群聊访问权限，并展示本群获授权的版本。",
         "snapshotResource": {
+            "record": "业务记录",
+            "hideSummary": "收起摘要",
+            "hint": "打开时核验资源权限，复核请求经你确认后发送到本群。",
+            "inspect": "打开原件",
+            "to": "向 {{name}} 发起复核",
+            "cancel": "取消",
             "open": "打开授权版本",
             "disabled": "此卡片为结果快照，暂不支持从这里打开原资源。",
             "unavailable": "本群没有该资源的可用授权。请在“共享资源”中确认已接受授权，且授权仍有效。",

@@ -84,6 +84,7 @@ export function groupDisplays(message: object): GroupDisplay[] {
   for (const value of message.display.slice(0, 32)) {
     const card = parseResourceCardContent(value);
     if (card) {
+      if (card.data.resource.type === 'observation' && card.data.resource.namespace !== 'group-record') continue;
       const { icon: _icon, ...data } = card.data;
       result.set(card.id, {
         kind: 'resource',

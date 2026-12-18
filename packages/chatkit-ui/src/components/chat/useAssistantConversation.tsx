@@ -1,5 +1,6 @@
+import { FloatingShortcuts } from '../../workbench/floating-chat/FloatingShortcuts';
+import { FloatingFiles } from '../../workbench/floating-chat/FloatingFiles';
 import { ConnectionStatus } from '../thread/ConnectionStatus';
-import { ResourceCommandShortcuts } from '../composer/ResourceCommandShortcuts';
 import { getAssistantModelSelectionError } from '../../lib/assistant-model-error';
 import { UnconfirmedRunError } from '../../providers/stream/transport/errors';
 import { useResourceCommands } from './useResourceCommands';
@@ -24,7 +25,7 @@ import { type ChatProps } from './types';
 import { useConversationSummaryEvent } from './useConversationSummaryEvent';
 import { usePetAutoState } from './usePetAutoState';
 import { useRuntimeResources } from './useRuntimeResources';
-import { PromptWorkflowShortcuts } from '../composer/PromptWorkflowShortcuts';
+import { ComposerCommandShortcuts } from './composer/ComposerCommandShortcuts';
 import { SlashPalette } from '../composer/SlashPalette';
 import { StarterPromptSuggestions } from '../composer/StarterPromptSuggestions';
 import { ThreadMentionPalette } from '../composer/ThreadMentionPalette';
@@ -154,6 +155,11 @@ export function useAssistantConversation({
       threadId: session.stream.threadId,
     },
   });
+  React.useImperativeHandle(
+    surface === 'main' ? workbench.bindComposerDraft : null,
+    () => draft.bindDraftThread,
+    [draft.bindDraftThread],
+  );
   const goal = useChatGoal({
     ...session,
     ...feedback,
@@ -408,6 +414,7 @@ export function useAssistantConversation({
   });
 
   const floatingChat = useWorkbenchChat();
+  const floating = surface === 'main' && floatingChat?.floating;
   const composerRunId = session.stream.isLoading
     ? session.stream.activeRunId
     : (runControl.controlView?.runId ??
@@ -484,6 +491,21 @@ export function useAssistantConversation({
     files.attachmentState.uploadedFiles.length,
   );
 
+  const hasDraft =
+    hasComposerInput ||
+    draft.composerParts.length > 0 ||
+    files.attachmentState.hasUploadingFiles ||
+    files.attachmentState.hasParsingFiles ||
+    capabilities.composerCapabilities.inline.length > 0 ||
+    capabilities.composerCapabilities.subAgents.length > 0 ||
+    !!draft.selectedTool;
+  const shortcuts = {
+    workflow: capabilities.promptWorkflow,
+    resources: resourceCommands.commands,
+    onResource: selectResourceCommand,
+    onWorkflow: () => runtime.setRuntimeCapabilityPalette(null),
+    disabled: isSubmissionBlocked,
+  };
   const isSendDisabled = !hasComposerInput || isSubmissionBlocked;
   const canUploadAttachments =
     session.composer?.attachments?.enabled === true && !isPromptEditDisabled;
@@ -512,12 +534,25 @@ export function useAssistantConversation({
           ? session.stream.error.message
           : undefined;
 
+  const recoveredTurn =
+    !streamErrorMessage &&
+    historyState.currentThread?.status === 'error' &&
+    runControl.controlView?.threadId === session.stream.threadId &&
+    runControl.controlView?.state === 'stopped' &&
+    runControl.controlView.actions.canSend &&
+    !session.stream.isLoading;
   const threadErrorMessage = React.useMemo(() => {
+    if (recoveredTurn) return undefined;
     if (streamErrorMessage?.trim()) return streamErrorMessage.trim();
     if (historyState.currentThread?.status !== 'error') return undefined;
     const message = historyState.currentThread.error?.trim();
     return message || session.t('thread.errorToast');
-  }, [historyState.currentThread, streamErrorMessage, session.t]);
+  }, [
+    historyState.currentThread,
+    recoveredTurn,
+    streamErrorMessage,
+    session.t,
+  ]);
 
   const errorMessage = threadErrorMessage ? undefined : streamErrorMessage;
   const currentThreadIsRunning =
@@ -740,6 +775,7 @@ export function useAssistantConversation({
       errorMessage: errorMessage,
       messages: messages,
       selectStarterPrompt,
+      floatingStart: floating ? { hasDraft } : undefined,
       isPromptEditDisabled: isPromptEditDisabled,
       options: options,
       currentThreadIsRunning: currentThreadIsRunning,
@@ -787,6 +823,34 @@ export function useAssistantConversation({
         showTerminateAction:
           surface === 'side' || options?.header?.enabled === false,
       }),
+      floating: floating
+        ? {
+            expanded: floatingChat.mode === 'expanded',
+            files: (files.referencedWorkspaceFiles.length > 0 ||
+              !!files.attachmentState.readyUploads?.length) && (
+              <FloatingFiles
+                files={files.referencedWorkspaceFiles}
+                uploads={files.attachmentState.readyUploads}
+                onRemove={(file) =>
+                  files.setReferencedWorkspaceFiles((current) =>
+                    current.filter((item) => item !== file),
+                  )
+                }
+              />
+            ),
+            shortcuts: (
+              <FloatingShortcuts
+                {...shortcuts}
+                starters={
+                  isInitialComposer ? session.startScreen?.prompts : undefined
+                }
+                onStarter={selectStarterPrompt}
+                hasDraft={hasDraft}
+                startersDisabled={isPromptEditDisabled}
+              />
+            ),
+          }
+        : undefined,
       overlay: compactComposer && (
         <div
           data-slot="scroll-to-bottom"
@@ -820,6 +884,11 @@ export function useAssistantConversation({
             {runControl.runControlError.message}
           </p>
         )}
+        {recoveredTurn && (
+          <p role="status" className="mb-2 px-2 text-xs text-muted-foreground">
+            {session.t('threadControl.recovered')}
+          </p>
+        )}
         {threadErrorMessage && (
           <div className="mb-3 rounded-chat-panel border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive overflow-auto">
             {threadErrorMessage}
@@ -837,36 +906,12 @@ export function useAssistantConversation({
           hasPendingFollowUps={hasPendingFollowUps}
           pendingFollowUps={pendingFollowUps}
         />
-        {isInitialComposer && (
-          <div className="contents" data-chat-auxiliary="">
-            <PromptWorkflowShortcuts
-              commands={capabilities.promptWorkflow.commands}
-              selected={capabilities.promptWorkflow.shortcutCommand}
-              disabled={isSubmissionBlocked}
-              onSelect={(command) => {
-                capabilities.promptWorkflow.selectShortcut(command);
-                runtime.setRuntimeCapabilityPalette(null);
-              }}
-              onScenario={capabilities.promptWorkflow.chooseScenario}
-              onBack={capabilities.promptWorkflow.showPrompts}
-            />
-          </div>
-        )}
-        {resourceCommands.error && (
-          <div role="alert" className="mb-2 text-sm text-destructive">
-            {resourceCommands.error}
-          </div>
-        )}
-        {isInitialComposer && (
-          <div className="contents" data-chat-auxiliary="">
-            <ResourceCommandShortcuts
-              commands={resourceCommands.commands}
-              disabled={isSubmissionBlocked}
-              onSelect={selectResourceCommand}
-            />
-          </div>
-        )}
-        <ChatComposerAttachments {...files} {...session} />
+        <ComposerCommandShortcuts
+          {...shortcuts}
+          visible={!floating && isInitialComposer}
+          error={resourceCommands.error}
+        />
+        <ChatComposerAttachments {...files} {...session} floating={floating} />
         {draft.threadMention && (
           <ThreadMentionPalette
             ref={draft.threadMentionPaletteRef}
@@ -910,13 +955,15 @@ export function useAssistantConversation({
     ),
     composerAfter: (
       <>
-        {isInitialComposer && session.startScreen?.promptsLayout === 'list' && (
-          <StarterPromptSuggestions
-            prompts={session.startScreen.prompts ?? []}
-            onSelect={selectStarterPrompt}
-            disabled={isPromptEditDisabled}
-          />
-        )}
+        {!floating &&
+          isInitialComposer &&
+          session.startScreen?.promptsLayout === 'list' && (
+            <StarterPromptSuggestions
+              prompts={session.startScreen.prompts ?? []}
+              onSelect={selectStarterPrompt}
+              disabled={isPromptEditDisabled}
+            />
+          )}
         {/* Disclaimer */}
         {session.disclaimer?.text && (
           <p

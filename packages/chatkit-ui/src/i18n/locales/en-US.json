@@ -41,6 +41,15 @@
         "manageLinks": "Manage all my shared links"
     },
     "resourceCard": {
+        "actions": {
+            "success": "Resource refreshed.",
+            "accepted": "Review requested. Waiting for a reply.",
+            "forbidden": "You no longer have access to this resource.",
+            "invalid": "The action is no longer available.",
+            "stale": "The record changed. Refresh before continuing.",
+            "unknown": "The result is unconfirmed. Verify its status before trying again.",
+            "added": "Reference added to draft."
+        },
         "open": "Open",
         "moreImages": "More images ({{count}})",
         "collapseImages": "Collapse images",
@@ -54,7 +63,27 @@
         "Continue": "Continue"
     },
     "workbench": {
+        "composer": {
+            "shortcuts": "Shortcuts",
+            "search": "Search commands or examples",
+            "commands": "Prompts",
+            "resources": "Resources",
+            "examples": "Examples",
+            "noResults": "No matches",
+            "replace": "Replace the current draft with this example?",
+            "keep": "Keep draft",
+            "useExample": "Use example",
+            "files": "Files ({{total}})",
+            "viewFile": "View {{name}}",
+            "removeFile": "Remove {{name}}",
+            "file": "File",
+            "expand": "Expand editor",
+            "collapse": "Collapse editor",
+            "readMore": "Show full draft",
+            "viewAll": "View all files ({{total}})"
+        },
         "projectRecovery": {
+            "resourceUnavailable": "This resource or version is unavailable. Check the project and your access, then retry.",
             "unavailable": "This view cannot be opened in the current project. Check the project type and access, or select another project.",
             "required": "Select a project to open this view.",
             "description": "Choose an available project to continue.",
@@ -1398,6 +1427,13 @@
         }
     },
     "threadControl": {
+        "recovered": "This run was interrupted. You can continue chatting. Completed actions were not undone.",
+        "recoverChat": "Recover chat",
+        "forceStop": "Force stop",
+        "recoverChatDescription": "The original process is unreachable. Recover this chat to keep the existing output and send messages again. External tasks may still be running. Completed actions cannot be undone.",
+        "forceStopDescription": "The stop request has been pending for over 10 seconds. Force stopping keeps existing output. External tasks may still be running. Completed actions cannot be undone.",
+        "cancelRecovery": "Cancel",
+        "recoveryUnconfirmed": "Could not confirm that linked tasks stopped. Try again later or start a new chat. External tasks may still be running.",
         "terminate": "End run",
         "branch": "Conversation branch",
         "branchNumber": "Branch {{number}}",
@@ -1514,6 +1550,10 @@
         "commandFailed": "Could not complete the call action. Please retry."
     },
     "group": {
+        "quotePublic": "Everyone in the group sees the quote and reply. Use @ to choose who answers.",
+        "quoteMembersChanged": "Membership changed. Remove the quotes and check the audience again.",
+        "removeQuote": "Remove quote",
+        "quoteTooLong": "Shorten the message or remove a quote before sending.",
         "resourceCard": {
             "project": "Project resource",
             "shared": "Shared resource · Fixed version · Read only"
@@ -1521,6 +1561,12 @@
         "resultSnapshotLabel": "Result snapshot",
         "resultSnapshot": "This is a result snapshot. Opening a resource checks your group access and shows the version authorized for this group.",
         "snapshotResource": {
+            "record": "Business record",
+            "hideSummary": "Hide summary",
+            "hint": "Access is checked when opened. Review requests are shared with this group after confirmation.",
+            "inspect": "Open record",
+            "to": "Request a review from {{name}}",
+            "cancel": "Cancel",
             "open": "Open authorized version",
             "disabled": "This card is a result snapshot. Opening the original resource from here is not supported yet.",
             "unavailable": "This group has no accessible authorization for this resource. Check Shared resources for an accepted, active grant.",

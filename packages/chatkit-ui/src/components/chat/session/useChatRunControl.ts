@@ -34,7 +34,7 @@ export function useChatRunControl({
   const connected =
     !stream.connectionState || stream.connectionState === 'connected';
   const [runControlRequest, setRunControlRequest] = React.useState<{
-    action: 'pause' | 'resume' | 'stop';
+    action: 'pause' | 'resume' | 'stop' | 'force';
     threadId: string;
     runId: string;
   } | null>(null);
@@ -106,13 +106,35 @@ export function useChatRunControl({
     ? controlView.state === 'paused'
     : branchState.current?.status === 'paused';
   const isPauseActive = isRunPausing || isRunPaused;
+  const confirmedStop =
+    controlsFresh &&
+    controlView?.state === 'stopped' &&
+    controlView.threadId === stream.threadId &&
+    !!controlView.runId;
   const isStoppingRun =
     (runControlRequest?.threadId === stream.threadId &&
-      runControlRequest.action === 'stop') ||
+      runControlRequest.action === 'stop' &&
+      !(confirmedStop && controlView.runId === runControlRequest.runId)) ||
     acceptedStop?.threadId === stream.threadId ||
     (controlView
       ? controlView.state === 'stopping'
       : currentRunControl?.state === 'terminating');
+  const stopRecovery =
+    controlsFresh &&
+    controlView?.state === 'stopping' &&
+    controlView.threadId === stream.threadId &&
+    controlView.actions.canTerminate &&
+    currentRunControl?.state === 'terminating' &&
+    currentRunControl.executionId === controlView.runId &&
+    currentRunControl.recovery
+      ? {
+          runId: currentRunControl.executionId,
+          mode: currentRunControl.recovery,
+          pending:
+            runControlRequest?.threadId === stream.threadId &&
+            runControlRequest.action === 'force',
+        }
+      : null;
   const canStopRun =
     !isStoppingRun &&
     targetMatches &&
@@ -130,25 +152,30 @@ export function useChatRunControl({
     runControlRequest?.threadId === stream.threadId &&
     runControlRequest.action === 'resume';
 
+  const outputPending =
+    stream.isLoading &&
+    !(confirmedStop && controlView.runId === stream.activeRunId);
   const isVisibleStreaming =
-    connected && stream.isLoading && !stream.isThreadInterrupted;
+    connected && outputPending && !stream.isThreadInterrupted;
   // Output consumers reconnect independently of the admitted execution.
   const isRunActive =
-    stream.isLoading ||
+    outputPending ||
     (controlView
       ? targetMatches &&
         ['running', 'pausing', 'stopping'].includes(controlView.state)
       : ['busy', 'pausing'].includes(branchState.current?.status ?? '') ||
         ['running', 'terminating'].includes(currentRunControl?.state ?? ''));
   const handleComposerRunControl = async (
-    action: 'pause' | 'resume' | 'stop',
+    action: 'pause' | 'resume' | 'stop' | 'force',
   ) => {
     const sourceThreadId = stream.threadId;
     if (
       !sourceThreadId ||
       !pauseRunId ||
       isChangingBranch ||
-      isStoppingRun ||
+      (action === 'force'
+        ? !stopRecovery || activeBranchRef.current !== sourceThreadId
+        : isStoppingRun) ||
       isResumingRun
     )
       return;
@@ -163,10 +190,16 @@ export function useChatRunControl({
     if (action === 'pause' && (!canPauseRun || isRunPaused || isRunPausing))
       return;
     if (action === 'stop' && !canStopRun) return;
-    // Stopping remains available even while a pause HTTP request is pending.
+    // A durable stopping view can arrive before the first HTTP response.
+    const pending = runControlRequestRef.current;
     if (
       action !== 'stop' &&
-      runControlRequestRef.current?.threadId === sourceThreadId
+      pending?.threadId === sourceThreadId &&
+      !(
+        action === 'force' &&
+        pending.action === 'stop' &&
+        pending.runId === pauseRunId
+      )
     )
       return;
     const runId = pauseRunId;
@@ -180,7 +213,9 @@ export function useChatRunControl({
     clearRunControlError();
     const errorGeneration = errorGenerationRef.current;
     try {
-      if (action === 'stop') {
+      if (action === 'force') {
+        await stream.stop(request.runId, 'force');
+      } else if (action === 'stop') {
         await stream.stop(request.runId);
         if (
           activeBranchRef.current === sourceThreadId &&
@@ -207,7 +242,10 @@ export function useChatRunControl({
       ) {
         setRunControlError({
           threadId: sourceThreadId,
-          message: t('connection.actionUnconfirmed'),
+          message:
+            action === 'force'
+              ? t('threadControl.recoveryUnconfirmed')
+              : t('connection.actionUnconfirmed'),
         });
       }
     } finally {
@@ -239,6 +277,7 @@ export function useChatRunControl({
           (controlView.actions.canSend ||
             (controlView.actions.canQueue && stream.isLoading))
         : !isStoppingRun),
+    stopRecovery,
     controlStatus: isStoppingRun ? 'stopping' : controlView?.state,
     isResumingRun,
     isRunPausing,
