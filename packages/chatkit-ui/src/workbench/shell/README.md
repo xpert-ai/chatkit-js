@@ -10,9 +10,9 @@ state, composes the existing workbench hooks, and wires `WorkbenchPanel` callbac
 - `side-chat/` opens copied threads, reuses pending thread copies, and handles the
   close confirmation preference. Shared side-chat state stays in the shell because
   tab ordering, scope resets, and layout also use it.
-- `layout/` renders desktop panels, the narrow-screen sheet, resize controls,
-  notifications, and close dialogs. The shell still owns the persistent chat and
-  panel portal hosts so layout changes retain mounted content.
+- `layout/` renders the split and drawer in one connected panel, along with resize
+  controls, notifications, and close dialogs. Only the chat editor moves between
+  hosts. Reparenting the panel would reload its active and hidden iframe documents.
 - `types.ts` contains the shell props and assistant context contract, independently
   of the UI entry point.
 

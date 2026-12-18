@@ -812,7 +812,6 @@ function WorkbenchContent({
     setExpanded,
   });
 
-  const panelHost = useWorkbenchPanelHost();
   const chatHost = useWorkbenchPanelHost();
   const chat = (
     <div
@@ -982,8 +981,6 @@ function WorkbenchContent({
             setPanelWidth={setPanelWidth}
             setExpanded={setExpanded}
             swapSides={swapSides}
-            panelHost={panelHost}
-            setOpen={setOpen}
             closeWorkbench={closeWorkbench}
             panel={panel}
             native={native}

@@ -105,7 +105,7 @@ export function FloatingChat({
     };
     // Chat is portaled here from the frame, so its React event ancestry does
     // not include this surface. Listen on the DOM; external menu portals keep
-    // ownership of Escape, and the narrow Sheet handles it in capture first.
+    // ownership of Escape. The drawer leaves this layer to its own handler.
     layer.addEventListener('keydown', handleEscape);
     return () => layer.removeEventListener('keydown', handleEscape);
   }, [active, minimized, mode, setMode, position.boundsRef]);

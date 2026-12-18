@@ -43,7 +43,6 @@ async function openDrawer() {
   fireEvent.click(screen.getByRole('button', { name: 'New tab' }));
   await screen.findByRole('tab', { name: 'New tab' });
   const drawer = screen.getByRole('dialog', { name: 'Views' });
-  // Radix installs its document pointer listener on the next task.
   await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
   return drawer;
 }
@@ -122,7 +121,10 @@ describe('Workbench drawer menu interaction boundary', () => {
     async (menuOpen) => {
       await openDrawer();
       if (menuOpen) await openMenu();
-      pointerClick(screen.getByText('Outside workbench'));
+      const backdrop = document.querySelector('[data-workbench-backdrop]');
+      if (!(backdrop instanceof HTMLElement))
+        throw new Error('Missing backdrop');
+      pointerClick(backdrop);
       expect(
         screen.queryByRole('dialog', { name: 'Views' }),
       ).not.toBeInTheDocument();

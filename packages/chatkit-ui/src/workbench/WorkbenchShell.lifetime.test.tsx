@@ -177,7 +177,6 @@ describe('WorkbenchShell', () => {
     expect(
       screen.queryByLabelText('Swap left and right panes'),
     ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText('Open views'));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('Show or hide sidebar'));
     setObservedWidth(1200);
@@ -705,14 +704,16 @@ describe('WorkbenchShell', () => {
     fireEvent.click(screen.getByLabelText('Open views'));
     expect(await screen.findByRole('separator')).toBeInTheDocument();
 
-    setObservedWidth(800);
-    await waitFor(() =>
-      expect(screen.queryByTestId('remote-view')).not.toBeInTheDocument(),
-    );
-    fireEvent.click(screen.getByLabelText('Open views'));
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog).toBeInTheDocument();
-    expect(screen.getByTestId('remote-view')).toBeInTheDocument();
+    const original = screen.getByTestId('remote-view');
+    const surface = original.closest('aside');
+    for (const width of [960, 959, 960, 800]) {
+      setObservedWidth(width);
+      expect(screen.getByTestId('remote-view')).toBe(original);
+      expect(original.closest('aside')).toBe(surface);
+      expect(mocks.remoteUnmounts).toBe(0);
+      expect(screen.queryByRole('dialog')).toBe(width < 960 ? surface : null);
+    }
+    const dialog = screen.getByRole('dialog');
     expect(
       screen.queryByRole('separator', { name: 'Resize views panel' }),
     ).not.toBeInTheDocument();
@@ -740,6 +741,12 @@ describe('WorkbenchShell', () => {
     expect(draft).toHaveValue('Keep my draft');
     expect(screen.getByTestId('remote-view')).toBe(remoteView);
     fireEvent.click(screen.getByLabelText('Expand panel'));
+    for (const width of [960, 959, 1200, 720]) {
+      setObservedWidth(width);
+      expect(screen.getByTestId('remote-view')).toBe(original);
+      expect(screen.getByLabelText('Restore panel')).toBeInTheDocument();
+      expect(mocks.remoteUnmounts).toBe(0);
+    }
     fireEvent.click(screen.getByLabelText('Show or hide sidebar'));
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),

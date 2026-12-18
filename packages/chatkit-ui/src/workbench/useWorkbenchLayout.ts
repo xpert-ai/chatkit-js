@@ -22,9 +22,12 @@ export function useWorkbenchLayout(
   const initial = React.useMemo(() => readWorkbenchLayout(key), [key]);
   const [state, setState] = React.useState<LayoutState | null>(null);
   const saved = state?.key === key ? state.saved : initial;
+  // A live panel keeps its visibility and maximization across breakpoints.
+  // Only a cold start or a closed panel uses the destination's preferences.
   const current: LayoutState =
-    state?.key === key && state.narrow === narrow
-      ? state
+    state?.key === key &&
+    (state.narrow === narrow || (state.visible.open && !state.restoring))
+      ? { ...state, narrow }
       : {
           key,
           narrow,

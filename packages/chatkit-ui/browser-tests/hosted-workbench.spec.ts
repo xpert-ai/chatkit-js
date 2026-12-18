@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const origin = 'http://localhost';
@@ -53,6 +53,7 @@ post('ready');
 const host = `<!doctype html><html><body style="margin:0;height:100vh">
 <script src="/web-component.js"></script><script>
 const element=document.createElement('xpertai-chatkit');
+const dark=new URLSearchParams(location.search).has('dark');
 element.style.cssText='display:block;width:100vw;height:100vh';
 let state;
 function restore() {
@@ -68,6 +69,7 @@ function persist(next) {
  history.pushState(null,'','/host?'+query);apply();
 }
 function apply() { element.setOptions({frameUrl:location.origin+'/index.html',sessionKey:'navigation-test',
+ theme:dark?{colorScheme:'dark',radius:'sharp',density:'compact'}:{colorScheme:'light',radius:'round',density:'spacious'},
  api:{apiUrl:location.origin+'/api/ai',xpertId:'assistant',projectId:state.projectId,getClientSecret:async()=>({secret:'fixture-secret',organizationId:'fixture-org'})},
  initialThread:null,workbench:{enabled:true,viewRail:{enabled:true},navigation:state,onNavigationChange:persist,
  onClientCommand:async request=>{ const p=request.payload;
@@ -78,80 +80,164 @@ function apply() { element.setOptions({frameUrl:location.origin+'/index.html',se
 restore();document.body.append(element);addEventListener('popstate',restore);
 </script></body></html>`;
 
+async function installWorkbench(page: Page, withSecondView = false) {
+  const second = { ...manifest, key: 'notes', title: 'Notes' };
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const requests: string[] = [];
+  await page.route('**/*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    if (url.pathname === '/host')
+      return route.fulfill({ contentType: 'text/html', body: host });
+    if (url.pathname === '/web-component.js')
+      return route.fulfill({
+        contentType: 'application/javascript',
+        body: await readFile(
+          resolve(root, '../web-component/dist/xpert-chatkit.js'),
+        ),
+      });
+    if (url.pathname.includes('/api/')) {
+      requests.push(url.pathname);
+      if (url.pathname.endsWith('/views'))
+        return route.fulfill({
+          json: [
+            manifest,
+            ...(withSecondView ? [second] : []),
+            {
+              ...manifest,
+              key: 'other-plugin',
+              title: 'Outer plugin',
+              view: { type: 'raw_json' },
+              workbench: { openMode: 'auto' },
+            },
+          ],
+        });
+      if (url.pathname.endsWith('/manifest'))
+        return route.fulfill({
+          json: url.pathname.endsWith('/notes/manifest') ? second : manifest,
+        });
+      if (url.pathname.endsWith('/remote-component/entry'))
+        return route.fulfill({ contentType: 'text/html', body: remote });
+      if (url.pathname.endsWith('/assistants/assistant'))
+        return route.fulfill({
+          json: {
+            assistant_id: 'assistant',
+            name: 'Bid assistant',
+            config: {},
+          },
+        });
+      return route.fulfill({ json: { items: [], data: [], total: 0 } });
+    }
+    const file = resolve(
+      root,
+      'dist/app',
+      `.${decodeURIComponent(url.pathname)}`,
+    );
+    if (!file.startsWith(resolve(root, 'dist/app') + sep)) return route.abort();
+    try {
+      const mime: Record<string, string> = {
+        '.html': 'text/html',
+        '.js': 'application/javascript',
+        '.css': 'text/css',
+        '.woff2': 'font/woff2',
+        '.svg': 'image/svg+xml',
+      };
+      return route.fulfill({
+        contentType: mime[extname(file)] ?? 'application/octet-stream',
+        body: await readFile(file),
+      });
+    } catch {
+      return route.fulfill({
+        status: 404,
+        body: 'Fixture has no such resource',
+      });
+    }
+  });
+  return { errors, requests };
+}
+
+for (const dark of [false, true]) {
+  test(`preserves active and hidden View documents across the breakpoint (${dark ? 'compact dark' : 'spacious light'})`, async ({
+    page,
+  }) => {
+    const { errors, requests } = await installWorkbench(page, true);
+    await page.setViewportSize({ width: dark ? 740 : 1280, height: 850 });
+    await page.goto(origin + '/host' + (dark ? '?dark' : ''));
+
+    const chat = page.frameLocator('xpertai-chatkit iframe');
+    const first = chat
+      .frameLocator('iframe[title="Bid Studio"]')
+      .getByLabel('Draft');
+    const second = chat
+      .frameLocator('iframe[title="Notes"]')
+      .getByLabel('Draft');
+    await first.fill('Unsaved bid');
+    await chat.getByRole('tab', { name: 'Notes' }).click();
+    await second.fill('Unsaved notes');
+    const root = chat.locator('[data-chatkit-workbench-root]');
+    const entries = () =>
+      requests.filter((path) => path.endsWith('/remote-component/entry'))
+        .length;
+    expect(entries()).toBe(2);
+    const url = page.url();
+    const reloads: string[] = [];
+    page.on('framenavigated', (frame) => {
+      if (frame.url() === 'about:srcdoc') reloads.push(frame.url());
+    });
+    // srcDoc can reload without fetching an entry or replacing its iframe element.
+    // A fresh document cannot preserve these unsaved inputs.
+    for (const expanded of [false, true]) {
+      if (expanded)
+        await chat.getByLabel('Expand panel', { exact: true }).click();
+      await second.focus();
+      for (const width of [960, 959, 720, 960, 1150]) {
+        await page.setViewportSize({ width, height: 850 });
+        await expect
+          .poll(() => root.evaluate((el) => el.clientWidth))
+          .toBe(width);
+        await expect(chat.getByRole('dialog', { name: 'Views' })).toHaveCount(
+          width < 960 ? 1 : 0,
+        );
+        await expect(chat.getByRole('tab', { name: 'Notes' })).toHaveAttribute(
+          'aria-selected',
+          'true',
+        );
+        await expect(
+          chat.getByLabel(expanded ? 'Restore panel' : 'Expand panel', {
+            exact: true,
+          }),
+        ).toBeVisible();
+        expect(
+          await chat
+            .locator('aside')
+            .evaluate((el) =>
+              getComputedStyle(el)
+                .getPropertyValue('--chat-density-scale')
+                .trim(),
+            ),
+        ).toBe(dark ? '0.75' : '1.25');
+        await expect(first).toHaveValue('Unsaved bid');
+        await expect(second).toHaveValue('Unsaved notes');
+        await expect(second).toBeInViewport();
+        await expect(second).toBeFocused();
+        expect(entries()).toBe(2);
+        expect(page.url()).toBe(url);
+      }
+    }
+    await chat.getByRole('tab', { name: 'Bid Studio' }).click();
+    await expect(first).toBeVisible();
+    await expect(first).toHaveValue('Unsaved bid');
+    expect(reloads).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}
+
 for (const width of [1500, 760]) {
   test(`one embedded Workbench owns create, open, project switching, refresh and history at ${width}px`, async ({
     page,
   }, testInfo) => {
-    const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    const requests: string[] = [];
-    await page.route('**/*', async (route) => {
-      const url = new URL(route.request().url());
-      if (url.origin !== origin) return route.abort();
-      if (url.pathname === '/host')
-        return route.fulfill({ contentType: 'text/html', body: host });
-      if (url.pathname === '/web-component.js')
-        return route.fulfill({
-          contentType: 'application/javascript',
-          body: await readFile(
-            resolve(root, '../web-component/dist/xpert-chatkit.js'),
-          ),
-        });
-      if (url.pathname.includes('/api/')) {
-        requests.push(url.pathname);
-        if (url.pathname.endsWith('/views'))
-          return route.fulfill({
-            json: [
-              manifest,
-              {
-                ...manifest,
-                key: 'other-plugin',
-                title: 'Outer plugin',
-                view: { type: 'raw_json' },
-                workbench: { openMode: 'auto' },
-              },
-            ],
-          });
-        if (url.pathname.endsWith('/manifest'))
-          return route.fulfill({ json: manifest });
-        if (url.pathname.endsWith('/remote-component/entry'))
-          return route.fulfill({ contentType: 'text/html', body: remote });
-        if (url.pathname.endsWith('/assistants/assistant'))
-          return route.fulfill({
-            json: {
-              assistant_id: 'assistant',
-              name: 'Bid assistant',
-              config: {},
-            },
-          });
-        return route.fulfill({ json: { items: [], data: [], total: 0 } });
-      }
-      const file = resolve(
-        root,
-        'dist/app',
-        `.${decodeURIComponent(url.pathname)}`,
-      );
-      if (!file.startsWith(resolve(root, 'dist/app') + sep))
-        return route.abort();
-      try {
-        const mime: Record<string, string> = {
-          '.html': 'text/html',
-          '.js': 'application/javascript',
-          '.css': 'text/css',
-          '.woff2': 'font/woff2',
-          '.svg': 'image/svg+xml',
-        };
-        return route.fulfill({
-          contentType: mime[extname(file)] ?? 'application/octet-stream',
-          body: await readFile(file),
-        });
-      } catch {
-        return route.fulfill({
-          status: 404,
-          body: 'Fixture has no such resource',
-        });
-      }
-    });
+    const { errors, requests } = await installWorkbench(page);
     await page.setViewportSize({ width, height: 950 });
     await page.goto(`${origin}/host`);
     const chatkit = page.frameLocator('xpertai-chatkit iframe');
@@ -165,7 +251,9 @@ for (const width of [1500, 760]) {
     // Creating a project replaces the previous project's iframe. Start editing
     // only after the new project and its View have finished navigation.
     await expect(page).toHaveURL(/project=workspace-created/);
-    await expect(bid.locator('#selection')).toContainText('"selectionId":"created"');
+    await expect(bid.locator('#selection')).toContainText(
+      '"selectionId":"created"',
+    );
     await bid.getByRole('textbox', { name: 'Draft' }).fill('Keep this draft');
     await bid.getByRole('button', { name: 'Review', exact: true }).click();
     await expect(page).toHaveURL(/section=review/);

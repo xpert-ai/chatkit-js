@@ -621,19 +621,10 @@ describe('WorkbenchShell', () => {
     const draft = screen.getByLabelText('Draft message');
 
     setObservedWidth(720);
-    expect(
-      screen.queryByRole('dialog', { hidden: true }),
-    ).not.toBeInTheDocument();
-    expect(document.body.style.pointerEvents).not.toBe('none');
-    expect(draft.closest('[aria-hidden="true"]')).toBeNull();
-    draft.focus();
-    expect(draft).toHaveFocus();
-
-    fireEvent.click(screen.getByLabelText('Open views'));
-    expect(
-      within(await screen.findByRole('dialog')).getByText('External response'),
-    ).toBe(details);
-    expect(document.body.style.pointerEvents).toBe('none');
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('External response')).toBe(details);
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(draft.closest('[inert]')).not.toBeNull();
     fireEvent.click(screen.getByLabelText('Show or hide sidebar'));
     await waitFor(() =>
       expect(
@@ -643,9 +634,13 @@ describe('WorkbenchShell', () => {
     expect(document.body.style.pointerEvents).not.toBe('none');
     expect(draft.closest('[aria-hidden="true"]')).toBeNull();
     expect(draft).toHaveValue('Keep my draft');
+    expect(draft.closest('[inert]')).toBeNull();
+    draft.focus();
+    expect(draft).toHaveFocus();
 
     fireEvent.click(screen.getByLabelText('Open views'));
     setObservedWidth(1200);
+    expect(draft.closest('[inert]')).toBeNull();
     await waitFor(() =>
       expect(
         screen.queryByRole('dialog', { hidden: true }),
