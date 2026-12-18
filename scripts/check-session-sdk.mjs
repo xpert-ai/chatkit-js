@@ -80,6 +80,11 @@ export async function checkSessionSdk(
     'Installed SDK must include conversations.getToolDetail; install the paired tool-timeline SDK release',
   );
   assert.equal(
+    typeof client.resourceCards?.execute,
+    'function',
+    'Installed SDK must support resourceCards.execute. Install the paired resource card action release.',
+  );
+  assert.equal(
     typeof client.viewHosts.getLocalDraftBinding,
     'function',
     'Installed SDK must authorize local drafts through ViewHostsClient.getLocalDraftBinding',

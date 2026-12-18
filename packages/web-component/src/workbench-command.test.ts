@@ -29,6 +29,7 @@ const request: ChatKitWorkbenchClientCommandRequest = {
   hostType: 'agent',
   hostId: 'assistant',
   viewKey: 'view',
+  resourceCard: { messageId: 'persisted-message', id:'published-card' },
 };
 
 describe('Workbench host bridge', () => {

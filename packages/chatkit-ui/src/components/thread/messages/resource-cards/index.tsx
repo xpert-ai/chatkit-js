@@ -7,6 +7,7 @@ import {
   Loader2,
 } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import {
+  readResourceSurface,
   parseResourceCardContent,
   upsertResourceCardContent,
   type ChatkitMessage,
@@ -16,6 +17,11 @@ import { useResourceCardActions } from '../../../../resource-cards/context';
 import { useChatkitTranslation } from '../../../../i18n/useChatkitTranslation';
 import { IconDefinitionRenderer } from '../../../ui/icon-definition';
 import { Button } from '../../../ui/button';
+import {
+  usePersonalCardBinding,
+  type PersonalCardBinding,
+} from '../../../../resource-cards/usePersonalCardBinding';
+import { PersonalCardActions } from './actions';
 import { ResourceCardBlocks } from './content';
 import { ResourceCardLayout } from './layout';
 import { ResourceCardCover } from './cover';
@@ -34,17 +40,36 @@ export function messageResourceCards(
   );
 }
 
-function ResourceCard({
-  card,
-  messageId,
-  disabledReason,
-  openLabel: customOpenLabel,
-}: {
+type CardProps = {
   card: TMessageContentResourceCard;
   messageId: string;
   disabledReason?: string;
   openLabel?: string;
-}) {
+};
+
+// Only interactive cards subscribe to the stream. A scope change unmounts
+// the previous projection before replies or draft edits can reach another chat.
+function BoundResourceCard(props: CardProps) {
+  const binding = usePersonalCardBinding();
+  return (
+    <ResourceCard
+      key={JSON.stringify(binding?.scope)}
+      binding={binding}
+      {...props}
+    />
+  );
+}
+
+function ResourceCard({
+  card: source,
+  binding,
+  messageId,
+  disabledReason,
+  openLabel: customOpenLabel,
+}: CardProps & { binding?: PersonalCardBinding }) {
+  const [refreshed, setRefreshed] =
+    React.useState<TMessageContentResourceCard>();
+  const card = refreshed ?? source;
   const actions = useResourceCardActions();
   const { t } = useChatkitTranslation();
   const [busy, setBusy] = React.useState(false);
@@ -54,6 +79,9 @@ function ResourceCard({
   // This is a layout decision on the declared content kind and cardinality.
   // Do not infer file formats or plugin capabilities from titles or resource types.
   const blocks = card.data.content;
+  const surface =
+    !blocks?.some((block) => block.kind !== 'fields') &&
+    readResourceSurface(card.data.presentation, card.data.actions);
   const cover =
     blocks?.length === 2 &&
     blocks[0].kind === 'image-gallery' &&
@@ -86,7 +114,9 @@ function ResourceCard({
             },
           }
         : undefined;
-  const available = !!actions.openResourceCard;
+  const available =
+    !!actions.openResourceCard &&
+    (card.data.resource.type !== 'observation' || !!card.data.open.selectionId);
   const openLabel = customOpenLabel ?? t('resourceCard.open');
   const download = async () => {
     if (!file || !actions.downloadResourceCardFile || pendingDownload.current)
@@ -210,10 +240,19 @@ function ResourceCard({
         </div>
       }
     >
-      {!file && !!card.data.content?.length && (
+      {!surface && !file && !!card.data.content?.length && (
         <ResourceCardBlocks
           content={card.data.content}
           title={card.data.title}
+        />
+      )}
+      {(surface || (binding && !!card.data.actions?.length)) && (
+        <PersonalCardActions
+          surface={surface || null}
+          binding={binding}
+          card={card}
+          messageId={messageId}
+          onRefresh={setRefreshed}
         />
       )}
       {!available && (
@@ -232,6 +271,7 @@ function ResourceCard({
 
 export function MessageResourceCards({
   message,
+  isStreaming,
   disabledReason,
   openLabel,
 }: {
@@ -247,15 +287,24 @@ export function MessageResourceCards({
   if (!cards.length) return null;
   return (
     <div className="space-y-2">
-      {cards.map((card) => (
-        <ResourceCard
-          key={card.id}
-          disabledReason={disabledReason}
-          openLabel={openLabel}
-          card={card}
-          messageId={card.messageId ?? message.id}
-        />
-      ))}
+      {cards.map((card) => {
+        const messageId = card.messageId ?? message.id;
+        const props = { card, messageId, openLabel, disabledReason };
+        if (!disabledReason && !isStreaming && card.data.actions?.length) {
+          return (
+            <BoundResourceCard
+              key={JSON.stringify([
+                messageId,
+                card.id,
+                card.data.revision,
+                card.data.actions,
+              ])}
+              {...props}
+            />
+          );
+        }
+        return <ResourceCard key={card.id} {...props} />;
+      })}
     </div>
   );
 }

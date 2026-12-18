@@ -41,6 +41,15 @@
         "manageLinks": "Manage all my shared links"
     },
     "resourceCard": {
+        "actions": {
+            "success": "Resource refreshed.",
+            "accepted": "Review requested. Waiting for a reply.",
+            "forbidden": "You no longer have access to this resource.",
+            "invalid": "The action is no longer available.",
+            "stale": "The record changed. Refresh before continuing.",
+            "unknown": "The result is unconfirmed. Verify its status before trying again.",
+            "added": "Reference added to draft."
+        },
         "open": "Open",
         "moreImages": "More images ({{count}})",
         "collapseImages": "Collapse images",
@@ -1541,6 +1550,10 @@
         "commandFailed": "Could not complete the call action. Please retry."
     },
     "group": {
+        "quotePublic": "Everyone in the group sees the quote and reply. Use @ to choose who answers.",
+        "quoteMembersChanged": "Membership changed. Remove the quotes and check the audience again.",
+        "removeQuote": "Remove quote",
+        "quoteTooLong": "Shorten the message or remove a quote before sending.",
         "resourceCard": {
             "project": "Project resource",
             "shared": "Shared resource · Fixed version · Read only"
@@ -1548,6 +1561,12 @@
         "resultSnapshotLabel": "Result snapshot",
         "resultSnapshot": "This is a result snapshot. Opening a resource checks your group access and shows the version authorized for this group.",
         "snapshotResource": {
+            "record": "Business record",
+            "hideSummary": "Hide summary",
+            "hint": "Access is checked when opened. Review requests are shared with this group after confirmation.",
+            "inspect": "Open record",
+            "to": "Request a review from {{name}}",
+            "cancel": "Cancel",
             "open": "Open authorized version",
             "disabled": "This card is a result snapshot. Opening the original resource from here is not supported yet.",
             "unavailable": "This group has no accessible authorization for this resource. Check Shared resources for an accepted, active grant.",

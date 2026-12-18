@@ -1,4 +1,18 @@
 {
+  "group": {
+    "snapshotResource": {
+      "record": "業務記錄",
+      "hideSummary": "收合摘要",
+      "hint": "開啟時核實資源權限，覆核請求經你確認後傳送到本群。",
+      "inspect": "開啟原件",
+      "to": "向 {{name}} 發起覆核",
+      "cancel": "取消"
+    },
+    "quotePublic": "引用和回覆對全群可見。用 @ 指定回答人。",
+    "quoteMembersChanged": "成員已變更，請移除引用並重新核對。",
+    "removeQuote": "移除引用",
+    "quoteTooLong": "含引用的訊息過長，請縮短後傳送。"
+  },
   "threadControl": {
     "recovered": "本輪已中斷，可以繼續對話。已完成的操作不會撤銷。",
     "recoverChat": "恢復對話",
@@ -9,6 +23,15 @@
     "recoveryUnconfirmed": "暫時無法確認關聯任務已結束。請稍後重試，或建立新對話繼續。外部任務可能仍在執行。"
   },
   "resourceCard": {
+    "actions": {
+      "success": "資源已重新整理。",
+      "accepted": "覆核請求已送出，等待同事回覆。",
+      "forbidden": "目前無法存取此資源。",
+      "invalid": "此操作已不可用。",
+      "stale": "記錄已變更，請先重新整理再繼續。",
+      "unknown": "操作結果尚未確認，請先核對狀態，避免重複提交。",
+      "added": "已將引用加入草稿。"
+    },
     "open": "開啟",
     "moreImages": "更多圖片（{{count}}）",
     "collapseImages": "收合圖片",

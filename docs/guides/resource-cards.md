@@ -88,6 +88,56 @@ the download action. A missing/pending preview can be retried without disabling
 the original download. Both references are authorized independently; messages
 never grant access or supply browser URLs. File tabs close on a scope change.
 
+## Resource card server actions
+
+Use the paired Xpert SDK release that includes `Client.resourceCards.execute`.
+Run `corepack pnpm check:sdk` against the installed package before building.
+The authenticated SDK submits the action to `POST /api/ai/resource-cards/actions`.
+Widget actions still use the thread widget endpoint. Opening a Workbench view
+uses the navigation adapter.
+
+A persisted card carries a numeric `revision` and a list of `actions`. Each
+offer has a fully qualified ID, a localized title, a confirmation rule and
+optional scope requirements. For example, the following declaration allows
+the card renderer to offer a quote.
+
+```ts
+import type { ResourceCardActionDeclaration } from '@xpert-ai/chatkit-types';
+
+const quote: ResourceCardActionDeclaration = {
+  id: '@example/inventory:resource-card.quote',
+  title: { en_US: 'Quote in chat', zh_Hans: '引用到对话', zh_Hant: '引用到對話' },
+  execution: 'server',
+  target: 'resource-card',
+  confirmation: 'none',
+  requiredScopes: ['message'],
+};
+```
+
+By default the renderer places the controls beside the card content. An
+A2UI 0.8 surface may place a personal refresh or quote control inline with
+`Button: { child: 'label', action: { name: quote.id } }`. The child must
+reference a Text component. The button displays the authenticated offer's
+localized title and accepts no A2UI payload, context, or custom command.
+An invalid surface falls back to the regular card content. Disabled,
+ambiguous or undeclared operations cannot be invoked.
+
+| Intent | Renderer behavior |
+| --- | --- |
+| Refresh | Request current access and revision. Replace a personal projection only if the resource identity matches. A group keeps the authorized preview in memory for up to one minute. |
+| Quote | Append the server-provided text to the current draft without submitting it. |
+| Review | Select an active assistant in the same group. Show the server-prepared preview and retain the grant in component state only. |
+| Confirm | Require an explicit human click and a matching confirmation offer from the same owner. Submit the grant once, then discard it. |
+
+Every request identifies the persisted source message. A personal request
+uses the conversation ID, while a group request uses the group ID, the public
+message ID and the projected alias. No private source message, user identity
+or client-selected business resource is sent in the payload. The server
+rechecks access. The renderer matches each receipt to the submitted action
+and idempotency key and discards late replies when the scope changes. A stale
+result requires an explicit refresh. An unknown result must be checked before
+starting a new intent.
+
 ## UI module boundaries
 
 - `resource-cards/` owns the narrow resource action contract/context and SDK file

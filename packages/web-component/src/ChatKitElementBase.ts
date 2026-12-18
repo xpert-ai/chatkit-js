@@ -240,6 +240,7 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
         await this.#opts?.workbench?.onNavigationChange?.(navigation);
       },
       onWorkbenchClientCommand: async ({
+        resourceCard,
         commandKey,
         payload,
         hostType,
@@ -252,6 +253,7 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
           return { success: false, code: 'unsupported', commandKey };
         }
         return onClientCommand({
+          ...(resourceCard ? { resourceCard } : {}),
           commandKey,
           payload,
           hostType,
