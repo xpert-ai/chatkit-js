@@ -43,6 +43,13 @@ export type ResourceCardOpenTarget = {
 
 /** Presentation of a committed business resource; distinct from versioned file Artifacts. */
 export interface ConversationResourceCard {
+  /** Optional presentation group within one reply. It grants no resource access. */
+  group?: {
+    /** Stable, case-sensitive key scoped to the resource namespace. */
+    key: string;
+    /** Public display label, independent of the group's identity. */
+    title?: string;
+  };
   /** Optional scoped presentation rules. Host controls and permissions are outside their scope. */
   css?: string;
   presentation?: ResourcePresentation;
@@ -81,6 +88,31 @@ export function resourceCardId(card: ConversationResourceCard): string {
 
 function nonempty(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
+}
+
+function groupText(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= 160 &&
+    value.trim() === value &&
+    !/[\p{Cc}\p{Bidi_Control}\p{Zl}\p{Zp}]/u.test(value)
+  );
+}
+
+function parseGroup(value: unknown): ConversationResourceCard['group'] {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    !('key' in value) ||
+    !groupText(value.key)
+  )
+    return;
+  if (!('title' in value) || value.title === undefined)
+    return { key: value.key };
+  if (!groupText(value.title)) return;
+  return { key: value.key, title: value.title };
 }
 
 function scalar(value: unknown): value is ResourceCardScalar {
@@ -226,6 +258,7 @@ export function parseResourceCard(
     actions,
   );
   const css = 'css' in value ? value.css : undefined;
+  const group = 'group' in value ? parseGroup(value.group) : undefined;
   const content = parseResourceCardBlocks(
     'content' in value
       ? value.content
@@ -267,6 +300,7 @@ export function parseResourceCard(
       ? { description: value.description as string }
       : {}),
     ...(icon ? { icon } : {}),
+    ...(group ? { group } : {}),
     ...(typeof css === 'string' && readResourceCardCss(css) ? { css } : {}),
     ...(surface ? { presentation: surface.presentation } : {}),
     ...(actions ? { actions } : {}),

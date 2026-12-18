@@ -8,6 +8,14 @@ Only `workbench.view` and `assistant.project` with `viewKey` are supported. Sele
 
 The platform plugin-sdk exports `emitResourceCard(card, runnableConfig)` for tool and middleware use. Project type providers can return pending `resourceCards` transactionally rather than emitting before commit. See the platform plugin-sdk RESOURCE-CARDS.md for examples and rollout ordering.
 
+## Grouping related cards
+
+Cards are independent by default. Set `group: { key: 'voucher', title: 'Vouchers' }` on each card that should share a disclosure control. The title is optional. Use stable, case-sensitive keys and public labels. Each string must contain 1–160 UTF-16 code units, with no outer whitespace, control characters, bidirectional controls or line/paragraph separators. Invalid group metadata is ignored without discarding the card.
+
+Within one reply and source message, the group identity is the pair `resource.namespace` and `group.key`. Grouping works across resource types if they explicitly share this pair. Use distinct keys to keep categories separate. The first member determines the group's position and the first supplied title labels it. The remaining members keep their relative order. A singleton has no group control.
+
+Resource identity, deduplication and authorization are unchanged. Only send group metadata appropriate for the recipient. A provider can add it when resolving an authorized snapshot and omit it on a private placeholder. Older parsers can drop this field, so update the shared parser on both the producer and host before relying on grouped presentation.
+
 ## Styling one card
 
 Set `css` on the card itself. Use a static string owned by the producer. A provider that rebuilds a card after an authorized read should put its styles on the returned card. Refresh replaces the styles along with the content. Omitting `css` restores the host defaults.

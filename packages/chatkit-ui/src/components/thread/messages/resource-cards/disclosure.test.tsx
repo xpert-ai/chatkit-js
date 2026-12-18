@@ -7,6 +7,7 @@ import { GroupMessageDisplay } from '../../../group/GroupMessageDisplay';
 import { ThemeProvider } from '../../../../providers/Theme';
 const row = (id: string, n = 12) =>
   createResourceCardContent({
+    group: { key: 'records' },
     title: 'Record ' + id,
     description: 'Current summary ' + id,
     resource: { namespace: 'example', type: 'record', id },

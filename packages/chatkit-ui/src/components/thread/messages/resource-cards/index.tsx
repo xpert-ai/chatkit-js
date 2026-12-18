@@ -23,12 +23,7 @@ import {
 } from '../../../../resource-cards/usePersonalCardBinding';
 import { PersonalCardActions } from './actions';
 import { ResourceCardBlocks } from './content';
-import {
-  DetailButton,
-  RelatedRecords,
-  hasLongRecord,
-  isRecordCard,
-} from './disclosure';
+import { DetailButton, RelatedRecords, hasLongRecord } from './disclosure';
 import { ResourceCardLayout } from './layout';
 import { ResourceCardCover } from './cover';
 import { ResourceCardFileIcon } from './file-icon';
@@ -308,8 +303,12 @@ export function MessageResourceCards({
   if (!cards.length) return null;
   return (
     <div className="space-y-[var(--density-gap,0.5rem)]">
-      <RelatedRecords key={message.id} fold={cards.every(isRecordCard)}>
-        {cards.map((card) => {
+      <RelatedRecords
+        messageId={message.id}
+        items={cards}
+        cardOf={(card) => card}
+      >
+        {(card) => {
           const messageId = card.messageId ?? message.id;
           const props = { card, messageId, openLabel, disabledReason };
           if (!disabledReason && !isStreaming && card.data.actions?.length) {
@@ -326,7 +325,7 @@ export function MessageResourceCards({
             );
           }
           return <ResourceCard key={card.id} {...props} />;
-        })}
+        }}
       </RelatedRecords>
     </div>
   );
