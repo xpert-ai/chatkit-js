@@ -41,6 +41,14 @@
         "manageLinks": "管理我的全部分享"
     },
     "resourceCard": {
+        "selection": "当前范围",
+        "sharedSelection": "随消息发到群里",
+        "omittedSelection": "已取消引用",
+        "selectionPreview": "查看引用",
+        "expandDetails": "展开详情",
+        "collapseDetails": "收起详情",
+        "moreRecords": "另有 {{count}} 张相关卡片",
+        "hideRecords": "收起其他卡片",
         "actions": {
             "success": "资源已刷新。",
             "accepted": "复核请求已发出，等待同事回复。",

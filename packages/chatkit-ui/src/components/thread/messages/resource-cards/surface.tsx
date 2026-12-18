@@ -1,14 +1,18 @@
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
+import { ResourceStyles } from './styles';
 import type { ResourceNode } from '@xpert-ai/chatkit-types';
 
 // Deliberately stateless. Never mounts the interactive Widget action bridge or Markdown renderer.
 export function ResourceSurface({
   node,
   action,
+  root = true,
 }: {
   node: ResourceNode;
   action?: (id: string) => ReactNode;
+  root?: boolean;
 }) {
+  const styles = useContext(ResourceStyles);
   switch (node.kind) {
     case 'Button':
       return action?.(node.actionId) ?? null;
@@ -32,6 +36,13 @@ export function ResourceSurface({
     case 'Text':
       return (
         <span
+          style={
+            node.hint === 'caption'
+              ? styles.label
+              : node.hint === 'body'
+                ? styles.value
+                : undefined
+          }
           className={
             'block min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] tabular-nums ' +
             (node.hint === 'caption'
@@ -47,6 +58,9 @@ export function ResourceSurface({
     default:
       return (
         <div
+          style={
+            node.kind === 'Row' ? styles.row : root ? styles.body : undefined
+          }
           className={
             node.kind === 'Row'
               ? 'flex min-w-0 flex-wrap items-baseline justify-between gap-2'
@@ -54,7 +68,12 @@ export function ResourceSurface({
           }
         >
           {node.children.map((child, index) => (
-            <ResourceSurface key={index} node={child} action={action} />
+            <ResourceSurface
+              key={index}
+              node={child}
+              action={action}
+              root={false}
+            />
           ))}
         </div>
       );

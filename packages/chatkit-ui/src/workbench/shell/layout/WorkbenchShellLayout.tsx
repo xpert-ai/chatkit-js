@@ -1,5 +1,6 @@
 import type * as React from 'react';
 import type { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
+import { SelectionProvider } from '../../selection';
 import { WorkbenchContext, type WorkbenchContextValue } from '../../context';
 import { NativeCloseDialog } from '../../native/NativeCloseDialog';
 import type { useNativeWorkbench } from '../../native/useNativeWorkbench';
@@ -81,56 +82,58 @@ export function WorkbenchShellLayout({
   setActiveViewKey,
 }: WorkbenchShellLayoutProps) {
   return (
-    <WorkbenchContext.Provider value={contextValue}>
-      <WorkbenchFrame
-        rootRef={rootRef}
-        isNarrow={isNarrow}
-        containerWidth={containerWidth}
-        workbenchSide={workbenchSide}
-        initialLoading={initialLoading}
-        notification={notification}
-        setNotification={setNotification}
-        open={open}
-        resizing={resizing}
-        mainChatInWorkbench={mainChatInWorkbench}
-        chatHost={chatHost}
-        chat={chat}
-        keepPanelMounted={keepSideChatsMounted || externalViewOpen}
-        expanded={expanded}
-        resolvedPanelWidth={resolvedPanelWidth}
-        startResize={startResize}
-        setPanelWidth={setPanelWidth}
-        setExpanded={setExpanded}
-        swapSides={swapSides}
-        closeWorkbench={closeWorkbench}
-        panel={panel}
-      >
-        <NativeCloseDialog
-          open={Boolean(native.pending)}
-          onCancel={() => native.setPending(null)}
-          onDiscard={() => {
-            const key = native.pending;
-            if (!key) return;
-            native.discard(key);
-            if (activeViewKey === key) {
-              const next = adjacentTab(key);
-              setActiveViewKey(next);
-              if (!next) closeWorkbench();
-            }
-          }}
-          onSave={async () => {
-            const key = native.pending;
-            if (!key) return;
-            if (await native.saveAndClose(key)) {
+    <SelectionProvider>
+      <WorkbenchContext.Provider value={contextValue}>
+        <WorkbenchFrame
+          rootRef={rootRef}
+          isNarrow={isNarrow}
+          containerWidth={containerWidth}
+          workbenchSide={workbenchSide}
+          initialLoading={initialLoading}
+          notification={notification}
+          setNotification={setNotification}
+          open={open}
+          resizing={resizing}
+          mainChatInWorkbench={mainChatInWorkbench}
+          chatHost={chatHost}
+          chat={chat}
+          keepPanelMounted={keepSideChatsMounted || externalViewOpen}
+          expanded={expanded}
+          resolvedPanelWidth={resolvedPanelWidth}
+          startResize={startResize}
+          setPanelWidth={setPanelWidth}
+          setExpanded={setExpanded}
+          swapSides={swapSides}
+          closeWorkbench={closeWorkbench}
+          panel={panel}
+        >
+          <NativeCloseDialog
+            open={Boolean(native.pending)}
+            onCancel={() => native.setPending(null)}
+            onDiscard={() => {
+              const key = native.pending;
+              if (!key) return;
+              native.discard(key);
               if (activeViewKey === key) {
                 const next = adjacentTab(key);
                 setActiveViewKey(next);
                 if (!next) closeWorkbench();
               }
-            }
-          }}
-        />
-      </WorkbenchFrame>
-    </WorkbenchContext.Provider>
+            }}
+            onSave={async () => {
+              const key = native.pending;
+              if (!key) return;
+              if (await native.saveAndClose(key)) {
+                if (activeViewKey === key) {
+                  const next = adjacentTab(key);
+                  setActiveViewKey(next);
+                  if (!next) closeWorkbench();
+                }
+              }
+            }}
+          />
+        </WorkbenchFrame>
+      </WorkbenchContext.Provider>
+    </SelectionProvider>
   );
 }

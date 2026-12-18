@@ -1,3 +1,4 @@
+import { useFrameSelection } from '../selection';
 import { hasViewTarget, viewAccessStatus } from './recovery';
 import { createLocalDraftBridge } from '@xpert-ai/xpert-sdk/workbench/browser';
 import { viewProjectType, ViewRecoveryNotice } from './ProjectViewRecovery';
@@ -191,6 +192,11 @@ export function RemoteViewFrame({
   );
   const [validatedRevision, setValidatedRevision] = React.useState(-1);
   const blocked = !contextReady || loading || validatedRevision !== revision;
+  const publishSelection = useFrameSelection(
+    instanceId,
+    revision,
+    visible && !blocked && !error,
+  );
   const initializedRef = React.useRef<{
     instanceId: string;
     revision: number;
@@ -731,6 +737,12 @@ export function RemoteViewFrame({
                 `Client command '${commandKey ?? ''}' is not available.`,
               );
             }
+            const selectionResult = publishSelection(
+              commandKey,
+              message.payload,
+              message.scopeRevision,
+            );
+            if (selectionResult) return selectionResult;
             if (commandKey === 'workbench.content.draft') {
               if (message.scopeRevision !== revision)
                 throw new Error('Stale editor context.');
@@ -776,6 +788,7 @@ export function RemoteViewFrame({
     stateIdentity,
     ensureFileAccessSession,
     localDraft,
+    publishSelection,
     blocked,
     revision,
     hostId,

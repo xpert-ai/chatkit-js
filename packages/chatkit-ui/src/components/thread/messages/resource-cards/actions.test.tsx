@@ -62,15 +62,25 @@ describe('personal resource actions', () => {
   it('refreshes only the same resource and appends a server-authorized quote to the editor', async () => {
     execute
       .mockImplementationOnce(
-        respond({ card: { ...data, title: 'Updated panel', revision: 9 } }),
+        respond({
+          card: {
+            ...data,
+            title: 'Updated panel',
+            revision: 9,
+            css: '.title { font-weight: 700; }',
+          },
+        }),
       )
       .mockImplementationOnce(respond({ text: 'Authorized quote' }));
-    show();
+    show({ ...data, css: '.title { font-weight: 400; }' });
+    expect(screen.getByText('Original panel').style.fontWeight).toBe('400');
     expect(screen.queryByText('Offered review')).not.toBeInTheDocument();
     expect(screen.queryByText('Offered confirm')).not.toBeInTheDocument();
     expect(execute).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('Offered refresh'));
-    await screen.findByText('Updated panel');
+    expect((await screen.findByText('Updated panel')).style.fontWeight).toBe(
+      '700',
+    );
     expect(execute.mock.calls[0][0]).toMatchObject({
       actionId: offer('refresh').id,
       conversationId: 'conversation',

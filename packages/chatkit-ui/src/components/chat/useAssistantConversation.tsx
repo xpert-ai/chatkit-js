@@ -360,6 +360,7 @@ export function useAssistantConversation({
     files.isUploadingReferenceImages;
 
   const submission = useChatSubmission({
+    mainComposer: surface === 'main',
     ...draft,
     ...files,
     ...session,
@@ -911,6 +912,7 @@ export function useAssistantConversation({
           visible={!floating && isInitialComposer}
           error={resourceCommands.error}
         />
+        {submission.selectionPreview}
         <ChatComposerAttachments {...files} {...session} floating={floating} />
         {draft.threadMention && (
           <ThreadMentionPalette

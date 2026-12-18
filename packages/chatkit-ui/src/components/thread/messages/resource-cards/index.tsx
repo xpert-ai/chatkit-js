@@ -23,6 +23,12 @@ import {
 } from '../../../../resource-cards/usePersonalCardBinding';
 import { PersonalCardActions } from './actions';
 import { ResourceCardBlocks } from './content';
+import {
+  DetailButton,
+  RelatedRecords,
+  hasLongRecord,
+  isRecordCard,
+} from './disclosure';
 import { ResourceCardLayout } from './layout';
 import { ResourceCardCover } from './cover';
 import { ResourceCardFileIcon } from './file-icon';
@@ -70,6 +76,9 @@ function ResourceCard({
   const [refreshed, setRefreshed] =
     React.useState<TMessageContentResourceCard>();
   const card = refreshed ?? source;
+  const collapsible = hasLongRecord(card);
+  const detailsId = React.useId();
+  const [expanded, toggle] = React.useState(false);
   const actions = useResourceCardActions();
   const { t } = useChatkitTranslation();
   const [busy, setBusy] = React.useState(false);
@@ -160,6 +169,7 @@ function ResourceCard({
   return (
     <ResourceCardLayout
       title={card.data.title}
+      css={card.data.css}
       description={
         card.data.description || file ? (
           <>
@@ -169,6 +179,7 @@ function ResourceCard({
           </>
         ) : undefined
       }
+      dense={collapsible && !expanded}
       compact={!!file}
       preview={
         cover ? (
@@ -196,6 +207,14 @@ function ResourceCard({
       }
       action={
         <div className="ml-auto flex shrink-0 items-center gap-[var(--density-gap,0.5rem)]">
+          {collapsible && (
+            <DetailButton
+              title={card.data.title}
+              id={detailsId}
+              expanded={expanded}
+              toggle={() => toggle((prev) => !prev)}
+            />
+          )}
           <Button
             variant="outline"
             type="button"
@@ -240,21 +259,23 @@ function ResourceCard({
         </div>
       }
     >
-      {!surface && !file && !!card.data.content?.length && (
-        <ResourceCardBlocks
-          content={card.data.content}
-          title={card.data.title}
-        />
-      )}
-      {(surface || (binding && !!card.data.actions?.length)) && (
-        <PersonalCardActions
-          surface={surface || null}
-          binding={binding}
-          card={card}
-          messageId={messageId}
-          onRefresh={setRefreshed}
-        />
-      )}
+      <div id={detailsId} hidden={collapsible && !expanded}>
+        {!surface && !file && !!card.data.content?.length && (
+          <ResourceCardBlocks
+            content={card.data.content}
+            title={card.data.title}
+          />
+        )}
+        {(surface || (binding && !!card.data.actions?.length)) && (
+          <PersonalCardActions
+            surface={surface || null}
+            binding={binding}
+            card={card}
+            messageId={messageId}
+            onRefresh={setRefreshed}
+          />
+        )}
+      </div>
       {!available && (
         <p className="mt-2 text-sm text-muted-foreground">
           {disabledReason ?? t('resourceCard.disabled')}
@@ -286,25 +307,27 @@ export function MessageResourceCards({
   const cards = messageResourceCards(message);
   if (!cards.length) return null;
   return (
-    <div className="space-y-2">
-      {cards.map((card) => {
-        const messageId = card.messageId ?? message.id;
-        const props = { card, messageId, openLabel, disabledReason };
-        if (!disabledReason && !isStreaming && card.data.actions?.length) {
-          return (
-            <BoundResourceCard
-              key={JSON.stringify([
-                messageId,
-                card.id,
-                card.data.revision,
-                card.data.actions,
-              ])}
-              {...props}
-            />
-          );
-        }
-        return <ResourceCard key={card.id} {...props} />;
-      })}
+    <div className="space-y-[var(--density-gap,0.5rem)]">
+      <RelatedRecords key={message.id} fold={cards.every(isRecordCard)}>
+        {cards.map((card) => {
+          const messageId = card.messageId ?? message.id;
+          const props = { card, messageId, openLabel, disabledReason };
+          if (!disabledReason && !isStreaming && card.data.actions?.length) {
+            return (
+              <BoundResourceCard
+                key={JSON.stringify([
+                  messageId,
+                  card.id,
+                  card.data.revision,
+                  card.data.actions,
+                ])}
+                {...props}
+              />
+            );
+          }
+          return <ResourceCard key={card.id} {...props} />;
+        })}
+      </RelatedRecords>
     </div>
   );
 }

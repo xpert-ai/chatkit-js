@@ -23,6 +23,14 @@
     "recoveryUnconfirmed": "暫時無法確認關聯任務已結束。請稍後重試，或建立新對話繼續。外部任務可能仍在執行。"
   },
   "resourceCard": {
+    "selection": "目前範圍",
+    "sharedSelection": "隨訊息傳到群組",
+    "omittedSelection": "已取消引用",
+    "selectionPreview": "查看引用",
+    "expandDetails": "展開詳情",
+    "collapseDetails": "收起詳情",
+    "moreRecords": "另有 {{count}} 張相關卡片",
+    "hideRecords": "收起其他卡片",
     "actions": {
       "success": "資源已重新整理。",
       "accepted": "覆核請求已送出，等待同事回覆。",

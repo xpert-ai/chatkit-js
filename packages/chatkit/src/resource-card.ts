@@ -9,6 +9,8 @@ import {
 } from './resource-surface.js';
 export * from './resource-surface.js';
 import type { IconDefinition } from './message.js';
+import { readResourceCardCss } from './resource-card-css.js';
+export { readResourceCardCss } from './resource-card-css.js';
 import {
   parseResourceCardBlocks,
   parseFileReference,
@@ -41,6 +43,8 @@ export type ResourceCardOpenTarget = {
 
 /** Presentation of a committed business resource; distinct from versioned file Artifacts. */
 export interface ConversationResourceCard {
+  /** Optional scoped presentation rules. Host controls and permissions are outside their scope. */
+  css?: string;
   presentation?: ResourcePresentation;
   actions?: ResourceCardActionDeclaration[];
   revision?: number;
@@ -221,6 +225,7 @@ export function parseResourceCard(
     'presentation' in value ? value.presentation : undefined,
     actions,
   );
+  const css = 'css' in value ? value.css : undefined;
   const content = parseResourceCardBlocks(
     'content' in value
       ? value.content
@@ -262,6 +267,7 @@ export function parseResourceCard(
       ? { description: value.description as string }
       : {}),
     ...(icon ? { icon } : {}),
+    ...(typeof css === 'string' && readResourceCardCss(css) ? { css } : {}),
     ...(surface ? { presentation: surface.presentation } : {}),
     ...(actions ? { actions } : {}),
     ...(revision !== undefined ? { revision } : {}),

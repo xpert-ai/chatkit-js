@@ -11,6 +11,7 @@ import {
 import { useResourceCardActions } from '../../../../resource-cards/context';
 import { useChatkitTranslation } from '../../../../i18n/useChatkitTranslation';
 import { ResourceCardImages } from './images';
+import { ResourceStyles } from './styles';
 
 function FileItem({ file }: { file: ResourceCardFile }) {
   const { downloadResourceCardFile } = useResourceCardActions();
@@ -78,6 +79,7 @@ export function ResourceCardBlocks({
   content: ResourceCardContent[];
   title: string;
 }) {
+  const styles = React.useContext(ResourceStyles);
   return content.map((block, index) => {
     const label = block.title || title;
     let body: React.ReactNode;
@@ -98,18 +100,38 @@ export function ResourceCardBlocks({
         body = (
           <dl
             aria-label={label}
+            style={styles.body}
             className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-x-3 gap-y-2 text-sm"
           >
-            {block.fields.map((field, fieldIndex) => (
-              <React.Fragment key={fieldIndex}>
-                <dt className="break-words text-muted-foreground">
-                  {field.label}
-                </dt>
-                <dd className="whitespace-pre-wrap break-words">
-                  {field.value}
-                </dd>
-              </React.Fragment>
-            ))}
+            {block.fields.map((field, fieldIndex) => {
+              const pair = (
+                <>
+                  <dt
+                    style={styles.label}
+                    className="break-words text-muted-foreground"
+                  >
+                    {field.label}
+                  </dt>
+                  <dd
+                    style={styles.value}
+                    className="whitespace-pre-wrap break-words"
+                  >
+                    {field.value}
+                  </dd>
+                </>
+              );
+              return styles.row ? (
+                <div
+                  key={fieldIndex}
+                  className="col-span-full grid grid-cols-subgrid"
+                  style={styles.row}
+                >
+                  {pair}
+                </div>
+              ) : (
+                <React.Fragment key={fieldIndex}>{pair}</React.Fragment>
+              );
+            })}
           </dl>
         );
         break;

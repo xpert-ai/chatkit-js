@@ -41,6 +41,14 @@
         "manageLinks": "Manage all my shared links"
     },
     "resourceCard": {
+        "selection": "Using selection",
+        "sharedSelection": "Include in group message",
+        "omittedSelection": "Selection omitted",
+        "selectionPreview": "Preview quote",
+        "expandDetails": "Show details",
+        "collapseDetails": "Hide details",
+        "moreRecords": "More related cards ({{count}})",
+        "hideRecords": "Hide other cards",
         "actions": {
             "success": "Resource refreshed.",
             "accepted": "Review requested. Waiting for a reply.",
