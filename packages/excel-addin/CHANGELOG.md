@@ -1,5 +1,13 @@
 # @xpert-ai/chatkit-excel-addin
 
+## 0.32.0
+
+### Patch Changes
+
+- Updated dependencies [60b451e]
+  - @xpert-ai/chatkit-types@0.32.0
+  - @xpert-ai/chatkit-react@0.32.0
+
 ## 0.31.0
 
 ### Patch Changes
