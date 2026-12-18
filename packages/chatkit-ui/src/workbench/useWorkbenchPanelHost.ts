@@ -1,9 +1,8 @@
 import * as React from 'react';
 
 /**
- * Keep the panel's React tree alive while its desktop/drawer host changes.
- * Only the panel content is retained: a closed modal must unmount so Radix
- * releases its pointer lock, scroll lock and accessibility isolation.
+ * Move the chat editor between the split, floating surface and chat tab.
+ * Never move the View panel this way: detaching a live iframe reloads it.
  */
 export function useWorkbenchPanelHost() {
   const [container] = React.useState(() => {
@@ -17,8 +16,7 @@ export function useWorkbenchPanelHost() {
       if (!container || !host) return;
       host.appendChild(container);
       return () => {
-        // The exiting drawer may finish its animation after the desktop host
-        // has already adopted the panel. Do not detach it from its new host.
+        // The next chat surface may already have adopted the editor.
         if (container.parentNode === host) container.remove();
       };
     },

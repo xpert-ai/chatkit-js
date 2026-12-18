@@ -43,8 +43,6 @@ type WorkbenchShellLayoutProps = Pick<
   setPanelWidth: ReturnType<typeof useWorkbenchLayout>['setPanelWidth'];
   setExpanded: ReturnType<typeof useWorkbenchLayout>['setExpanded'];
   swapSides: ReturnType<typeof useWorkbenchLayout>['swapSides'];
-  panelHost: ReturnType<typeof useWorkbenchPanelHost>;
-  setOpen: ReturnType<typeof useWorkbenchLayout>['setOpen'];
   closeWorkbench: () => void;
   panel: React.ReactNode;
   native: ReturnType<typeof useNativeWorkbench>;
@@ -75,8 +73,6 @@ export function WorkbenchShellLayout({
   setPanelWidth,
   setExpanded,
   swapSides,
-  panelHost,
-  setOpen,
   closeWorkbench,
   panel,
   native,
@@ -106,8 +102,6 @@ export function WorkbenchShellLayout({
         setPanelWidth={setPanelWidth}
         setExpanded={setExpanded}
         swapSides={swapSides}
-        panelHost={panelHost}
-        setOpen={setOpen}
         closeWorkbench={closeWorkbench}
         panel={panel}
       >

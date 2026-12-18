@@ -1,20 +1,14 @@
 import * as React from 'react';
+import { FocusScope } from '@radix-ui/react-focus-scope';
 import { createPortal } from 'react-dom';
 import { WorkbenchLoadingIndicator } from './WorkbenchLoadingIndicator';
 import { WorkbenchNotifications } from './WorkbenchNotifications';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetTitle,
-} from '../../../components/ui/sheet';
 import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
 import { cn } from '../../../lib/utils';
 import type { useWorkbenchLayout } from '../../useWorkbenchLayout';
 import type { useWorkbenchPanelHost } from '../../useWorkbenchPanelHost';
 import type { useWorkbenchResize } from '../../useWorkbenchResize';
 import { WorkbenchDivider } from '../../WorkbenchDivider';
-import { useWorkbenchChat } from '../../floating-chat/context';
 
 export const WORKBENCH_NARROW_BREAKPOINT = 960;
 
@@ -26,7 +20,6 @@ type WorkbenchFrameProps = Pick<
   | 'setPanelWidth'
   | 'setExpanded'
   | 'swapSides'
-  | 'setOpen'
 > &
   Pick<ReturnType<typeof useWorkbenchResize>, 'resizing' | 'startResize'> & {
     rootRef: React.RefObject<HTMLDivElement | null>;
@@ -35,7 +28,6 @@ type WorkbenchFrameProps = Pick<
     open: boolean;
     mainChatInWorkbench: boolean;
     chatHost: ReturnType<typeof useWorkbenchPanelHost>;
-    panelHost: ReturnType<typeof useWorkbenchPanelHost>;
     chat: React.ReactNode;
     panel: React.ReactNode;
     closeWorkbench: () => void;
@@ -46,7 +38,7 @@ type WorkbenchFrameProps = Pick<
     children?: React.ReactNode;
   };
 
-/** Shared desktop split, mobile drawer and stable portal hosts for every Chat. */
+/** One connected panel for both the desktop split and the narrow drawer. */
 export function WorkbenchFrame({
   rootRef,
   isNarrow,
@@ -58,12 +50,10 @@ export function WorkbenchFrame({
   setPanelWidth,
   setExpanded,
   swapSides,
-  setOpen,
   resizing,
   startResize,
   mainChatInWorkbench,
   chatHost,
-  panelHost,
   chat,
   panel,
   closeWorkbench,
@@ -74,13 +64,24 @@ export function WorkbenchFrame({
   children,
 }: WorkbenchFrameProps) {
   const { t } = useChatkitTranslation();
-  const floatingChat = useWorkbenchChat();
-  // Stable panel/chat portals live outside Sheet's React ancestry. Capture
-  // ownership across their nested portals without exempting unrelated overlays.
-  const panelPointerEvents = React.useRef(new WeakSet<Event>());
-  const capturePanelPointerDown = (event: React.PointerEvent) => {
-    panelPointerEvents.current.add(event.nativeEvent);
-  };
+  const drawer = isNarrow && open;
+  const panelRef = React.useRef<HTMLElement>(null);
+  const descriptionId = React.useId();
+  const returnFocus = React.useRef<HTMLElement | null>(null);
+  React.useLayoutEffect(() => {
+    if (!drawer) {
+      if (!open) returnFocus.current?.focus({ preventScroll: true });
+      returnFocus.current = null;
+      return;
+    }
+    const surface = panelRef.current;
+    if (!surface) return;
+    const previous = surface.ownerDocument.activeElement;
+    // Leave focus inside an already active View (including its iframe).
+    if (surface.contains(previous)) return;
+    if (previous instanceof HTMLElement) returnFocus.current = previous;
+    surface.focus({ preventScroll: true });
+  }, [drawer, open]);
   return (
     <div
       ref={rootRef}
@@ -91,6 +92,19 @@ export function WorkbenchFrame({
       data-workbench-side={workbenchSide}
       data-chatkit-workbench-root=""
       aria-busy={initialLoading}
+      onKeyDown={(event) => {
+        if (
+          drawer &&
+          event.key === 'Escape' &&
+          !event.defaultPrevented &&
+          event.target instanceof Element &&
+          !event.target.closest('.chatkit-floating-chat-layer') &&
+          panelRef.current?.contains(event.target)
+        ) {
+          event.preventDefault();
+          closeWorkbench();
+        }
+      }}
     >
       <WorkbenchLoadingIndicator pending={initialLoading} />
       <WorkbenchNotifications
@@ -106,106 +120,76 @@ export function WorkbenchFrame({
       <div
         ref={mainChatInWorkbench ? undefined : chatHost.attach}
         hidden={mainChatInWorkbench}
+        inert={drawer}
         className={cn('flex min-w-0 flex-1', mainChatInWorkbench && 'hidden')}
       >
         {!chatHost.container && chat}
       </div>
 
-      {(open || keepPanelMounted) && !isNarrow && (
-        <>
-          {open && !expanded && (
-            <WorkbenchDivider
-              containerWidth={containerWidth}
-              panelWidth={resolvedPanelWidth}
-              workbenchSide={workbenchSide}
-              resizing={resizing}
-              onResizeStart={startResize}
-              onPanelWidthChange={setPanelWidth}
-              onExpand={() => setExpanded(true)}
-              onSwap={swapSides}
-            />
-          )}
+      {open && !isNarrow && !expanded && (
+        <WorkbenchDivider
+          containerWidth={containerWidth}
+          panelWidth={resolvedPanelWidth}
+          workbenchSide={workbenchSide}
+          resizing={resizing}
+          onResizeStart={startResize}
+          onPanelWidthChange={setPanelWidth}
+          onExpand={() => setExpanded(true)}
+          onSwap={swapSides}
+        />
+      )}
+      {drawer && (
+        <div
+          aria-hidden="true"
+          data-workbench-backdrop=""
+          className="absolute inset-0 z-50 bg-foreground/20 motion-safe:animate-in motion-safe:fade-in-0"
+          onClick={closeWorkbench}
+        />
+      )}
+      {/* Moving a portal container between parents reloads every descendant
+          iframe, even when React preserves the elements and their keys. */}
+      {(open || keepPanelMounted) && (
+        <FocusScope
+          asChild
+          loop={drawer}
+          trapped={drawer}
+          onMountAutoFocus={(event) => event.preventDefault()}
+          onUnmountAutoFocus={(event) => event.preventDefault()}
+        >
           <aside
+            ref={panelRef}
+            role={drawer ? 'dialog' : undefined}
+            aria-modal={drawer || undefined}
+            aria-label={t('workbench.title')}
+            aria-describedby={drawer ? descriptionId : undefined}
             hidden={!open}
             className={cn(
-              'h-full min-h-0 border-l-0 bg-background',
+              'h-full min-h-0 bg-background',
               !open && 'hidden',
-              expanded ? 'min-w-0 flex-1' : 'shrink-0',
+              drawer
+                ? 'absolute z-50 flex flex-col text-foreground motion-safe:transition-transform motion-safe:starting:translate-x-full'
+                : expanded
+                  ? 'min-w-0 flex-1'
+                  : 'shrink-0',
+              drawer &&
+                (expanded
+                  ? 'inset-0 w-full max-w-none sm:max-w-none'
+                  : 'inset-y-0 right-0 w-[min(92vw,720px)] max-w-full border-l shadow-lg'),
             )}
-            style={expanded ? undefined : { width: resolvedPanelWidth }}
-            aria-label={t('workbench.title')}
-          >
-            <div ref={panelHost.attach} className="contents" />
-          </aside>
-        </>
-      )}
-
-      <Sheet
-        open={open && isNarrow}
-        onOpenChange={(nextOpen) => {
-          if (nextOpen) {
-            setOpen(true);
-          } else {
-            closeWorkbench();
-          }
-        }}
-      >
-        <SheetContent
-          onPointerDownOutside={(event) => {
-            if (panelPointerEvents.current.has(event.detail.originalEvent))
-              event.preventDefault();
-          }}
-          onEscapeKeyDown={(event) => {
-            if (
-              event.target instanceof Element &&
-              event.target.closest('.chatkit-floating-chat-layer')
-            ) {
-              event.preventDefault();
-              if (floatingChat?.mode !== 'minimized')
-                floatingChat?.setMode(
-                  floatingChat.mode === 'expanded' ? 'compact' : 'minimized',
-                );
+            style={
+              drawer || expanded ? undefined : { width: resolvedPanelWidth }
             }
-          }}
-          side="right"
-          showCloseButton={false}
-          className={cn(
-            'flex h-full max-w-none flex-col gap-0 p-0',
-            expanded
-              ? 'inset-0 w-full max-w-none border-0 shadow-none sm:max-w-none'
-              : 'w-[min(92vw,720px)]',
-          )}
-        >
-          <SheetTitle className="sr-only">{t('workbench.title')}</SheetTitle>
-          <SheetDescription className="sr-only">
-            {t('workbench.description')}
-          </SheetDescription>
-          <div ref={panelHost.attach} className="contents" />
-        </SheetContent>
-      </Sheet>
-      {panelHost.container &&
-        (open || keepPanelMounted) &&
-        createPortal(
-          <div
-            className="contents"
-            onPointerDownCapture={capturePanelPointerDown}
           >
+            {drawer && (
+              <span id={descriptionId} className="sr-only">
+                {t('workbench.description')}
+              </span>
+            )}
             {panel}
-          </div>,
-          panelHost.container,
-        )}
-      {chatHost.container &&
-        createPortal(
-          <div
-            className="contents"
-            onPointerDownCapture={
-              mainChatInWorkbench ? capturePanelPointerDown : undefined
-            }
-          >
-            {chat}
-          </div>,
-          chatHost.container,
-        )}
+          </aside>
+        </FocusScope>
+      )}
+      {chatHost.container && createPortal(chat, chatHost.container)}
       {children}
     </div>
   );
