@@ -287,9 +287,9 @@ describe('WorkbenchShell', () => {
     ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'New tab' }));
     fireEvent.click(
-      within(screen.getByRole('region', { name: 'Open' })).getByRole('button', {
-        name: 'Documents',
-      }),
+      within(
+        await screen.findByRole('region', { name: 'Common views' }),
+      ).getByRole('button', { name: 'Documents' }),
     );
     expect(screen.getAllByRole('tab', { name: 'Documents' })).toHaveLength(1);
     expect(source).toBeVisible();
@@ -301,9 +301,9 @@ describe('WorkbenchShell', () => {
     );
     fireEvent.click(screen.getByRole('tab', { name: 'New tab' }));
     fireEvent.click(
-      within(screen.getByRole('region', { name: 'Open' })).getByRole('button', {
-        name: 'Documents',
-      }),
+      within(
+        await screen.findByRole('region', { name: 'Common views' }),
+      ).getByRole('button', { name: 'Documents' }),
     );
     expect(screen.getByRole('tab', { name: 'Documents' })).toHaveAttribute(
       'aria-selected',
@@ -712,6 +712,17 @@ describe('WorkbenchShell', () => {
         .getAllByRole('button')
         .map((button) => button.textContent),
     ).toEqual(['Documents', 'Second view']);
+    const search = within(menu).getByRole('searchbox', {
+      name: 'Search views',
+    });
+    fireEvent.change(search, { target: { value: 'second' } });
+    expect(
+      within(menu).getByRole('button', { name: 'Second view' }),
+    ).toBeVisible();
+    expect(
+      within(menu).queryByRole('button', { name: 'Documents' }),
+    ).not.toBeInTheDocument();
+    fireEvent.change(search, { target: { value: '' } });
     fireEvent.pointerLeave(trigger);
     fireEvent.pointerEnter(menu);
     await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
@@ -756,9 +767,11 @@ describe('WorkbenchShell', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
     fireEvent.keyDown(trigger, { key: 'ArrowDown' });
-    const view = await screen.findByRole('button', { name: 'Documents' });
-    await waitFor(() => expect(view).toHaveFocus());
-    fireEvent.keyDown(view, { key: 'Escape' });
+    const search = await screen.findByRole('searchbox', {
+      name: 'Search views',
+    });
+    await waitFor(() => expect(search).toHaveFocus());
+    fireEvent.keyDown(search, { key: 'Escape' });
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );

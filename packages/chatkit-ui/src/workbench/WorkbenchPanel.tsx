@@ -333,6 +333,16 @@ export function WorkbenchPanel({
     })),
     ...newTabs.map((key) => ({ key, close: () => onCloseNewTab(key) })),
   ];
+  const selectHeaderView = React.useCallback(
+    (viewKey: string) => {
+      if (activeViewKey && newTabs.includes(activeViewKey)) {
+        onNavigateNewTab(activeViewKey, viewKey);
+      } else {
+        onSelect(viewKey);
+      }
+    },
+    [activeViewKey, newTabs, onNavigateNewTab, onSelect],
+  );
   const panel = (
     <div
       className="flex h-full min-h-0 flex-col bg-background"
@@ -343,6 +353,16 @@ export function WorkbenchPanel({
         onToggleExpanded={onToggleExpanded}
         onClose={onClose}
         onNewTab={onNewTab}
+        viewMenu={
+          availableViews.length > 0
+            ? {
+                views: availableViews,
+                locale,
+                onSelect: selectHeaderView,
+                openedViewKeys: views.map((view) => view.key),
+              }
+            : undefined
+        }
       >
         {mainChatHost ||
         (native?.tabs.length ?? 0) > 0 ||

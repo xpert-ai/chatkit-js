@@ -270,6 +270,7 @@ const baseOptions = {
     xpertId: 'agent-1',
     getClientSecret: async () => 'secret',
   },
+  workbench: { preferencesKey: 'user-1' },
 } satisfies ChatKitOptions;
 
 class ResizeObserverMock {

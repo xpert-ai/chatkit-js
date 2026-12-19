@@ -160,7 +160,7 @@ describe('WorkbenchStartPage', () => {
     expect(props.onOpenPreview).toHaveBeenCalledWith(preview);
     expect(
       screen.getAllByRole('heading').map((item) => item.textContent),
-    ).toEqual(['Open', 'Recently opened']);
+    ).toEqual(['Common views', 'Open', 'Recently opened']);
   });
 
   it('filters names and descriptions without navigating on a plain-text search', () => {

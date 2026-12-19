@@ -27,7 +27,10 @@ function renderOpenWorkbench() {
   );
   render(
     <WorkbenchShell
-      options={{ ...baseOptions, workbench: { enabled: true } }}
+      options={{
+        ...baseOptions,
+        workbench: { ...baseOptions.workbench, enabled: true },
+      }}
       locale="en-US"
       onRequestContextChange={vi.fn()}
     >
@@ -57,9 +60,8 @@ describe('Workbench initial start page', () => {
     const scope = JSON.stringify([
       '/api/ai',
       'organization-1',
-      'conversation-1',
+      'user-1',
       'agent-1',
-      'project-1',
     ]);
     localStorage.setItem(`chatkit:launcher:v1:${scope}`, JSON.stringify(pins));
     mocks.listSlotViews.mockResolvedValue([
@@ -193,9 +195,9 @@ describe('Workbench initial start page', () => {
       screen.queryByRole('tab', { name: 'Documents' }),
     ).not.toBeInTheDocument();
     fireEvent.click(
-      within(screen.getByRole('region', { name: 'Open' })).getByRole('button', {
-        name: 'Documents',
-      }),
+      await within(
+        await screen.findByRole('region', { name: 'Common views' }),
+      ).findByRole('button', { name: 'Documents' }),
     );
     expect(
       await screen.findByRole('tab', { name: 'Documents' }),

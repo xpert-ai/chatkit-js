@@ -13,6 +13,10 @@ import {
 import { useChatkitTranslation } from '../i18n/useChatkitTranslation';
 import { cn } from '../lib/utils';
 import { ToolbarButton } from '../components/ui/toolbar-button';
+import {
+  WorkbenchViewMenu,
+  type WorkbenchViewMenuProps,
+} from './WorkbenchViewMenu';
 
 export function WorkbenchPanelHeader({
   children,
@@ -20,12 +24,14 @@ export function WorkbenchPanelHeader({
   onToggleExpanded,
   onClose,
   onNewTab,
+  viewMenu,
 }: {
   children: ReactNode;
   expanded: boolean;
   onToggleExpanded: () => void;
   onClose: () => void;
   onNewTab?: () => void;
+  viewMenu?: Omit<WorkbenchViewMenuProps, 'children'>;
 }) {
   const { t } = useChatkitTranslation();
   return (
@@ -34,20 +40,34 @@ export function WorkbenchPanelHeader({
       className="flex min-h-14 shrink-0 items-center gap-2 px-2.5 py-2"
     >
       {children}
-      {onNewTab && (
-        <Tooltip>
-          <TooltipTrigger asChild>
+      {onNewTab &&
+        (viewMenu ? (
+          <WorkbenchViewMenu {...viewMenu}>
             <ToolbarButton
               type="button"
               onClick={onNewTab}
               aria-label={t('workbench.newTab')}
+              title={t('workbench.newTab')}
             >
               <Plus aria-hidden="true" />
             </ToolbarButton>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">{t('workbench.newTab')}</TooltipContent>
-        </Tooltip>
-      )}
+          </WorkbenchViewMenu>
+        ) : (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <ToolbarButton
+                type="button"
+                onClick={onNewTab}
+                aria-label={t('workbench.newTab')}
+              >
+                <Plus aria-hidden="true" />
+              </ToolbarButton>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">
+              {t('workbench.newTab')}
+            </TooltipContent>
+          </Tooltip>
+        ))}
       <div className="ml-auto flex shrink-0 items-center gap-1">
         <Tooltip>
           <TooltipTrigger asChild>
