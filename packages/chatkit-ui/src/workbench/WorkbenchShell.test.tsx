@@ -12,6 +12,7 @@ const {
   WorkbenchShell,
   WorkbenchToggleButton,
   manifest,
+  filesManifest,
   baseOptions,
   setObservedWidth,
   CHATKIT_INTERNAL_PARENT_EVENT,
@@ -54,12 +55,12 @@ describe('WorkbenchShell', () => {
   });
 
   it.each([
-    ['Files / folders', 'Open file'],
+    ['Files', 'Files'],
     ['Terminal', 'Terminal'],
   ])(
     'replaces a middle guide tab with %s and reuses it in place',
     async (tool, label) => {
-      mocks.listSlotViews.mockResolvedValue([manifest]);
+      mocks.listSlotViews.mockResolvedValue([manifest, filesManifest]);
       render(
         <WorkbenchShell
           options={{ ...baseOptions, workbench: { enabled: true } }}
@@ -92,7 +93,13 @@ describe('WorkbenchShell', () => {
       expect(middle).not.toBeInTheDocument();
       expect(last).toBeInTheDocument();
       if (tool === 'Terminal') await screen.findByTestId('terminal');
-      const toolPanel = screen.getByRole('tabpanel', { name: label });
+      const getPanel = () =>
+        tool === 'Files'
+          ? screen.getByText('Files', {
+              selector: '[data-testid="remote-view"]',
+            })
+          : screen.getByRole('tabpanel', { name: label });
+      const toolPanel = getPanel();
       fireEvent.click(screen.getByRole('button', { name: 'New tab' }));
       fireEvent.click(screen.getByRole('button', { name: tool }));
       expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
@@ -100,10 +107,16 @@ describe('WorkbenchShell', () => {
         'New tab',
         label,
       ]);
-      expect(screen.getByRole('tabpanel', { name: label })).toBe(toolPanel);
-      fireEvent.click(screen.getByRole('button', { name: `Close ${label}` }));
+      expect(getPanel()).toBe(toolPanel);
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: tool === 'Files' ? 'Close views: Files' : `Close ${label}`,
+        }),
+      );
       expect(last).toHaveAttribute('aria-selected', 'true');
-      expect(mocks.remoteUnmounts).toBe(0);
+      await waitFor(() =>
+        expect(mocks.remoteUnmounts).toBe(tool === 'Files' ? 1 : 0),
+      );
     },
   );
 
@@ -303,7 +316,7 @@ describe('WorkbenchShell', () => {
   });
 
   it('navigates websites in the same tab with back, forward, reload and home', async () => {
-    mocks.listSlotViews.mockResolvedValue([manifest]);
+    mocks.listSlotViews.mockResolvedValue([manifest, filesManifest]);
     render(
       <WorkbenchShell
         options={{ ...baseOptions, workbench: { enabled: true } }}
@@ -372,11 +385,11 @@ describe('WorkbenchShell', () => {
       await screen.findByRole('menuitem', { name: 'Back to new tab' }),
     );
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Files / folders' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Files' }));
     });
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       'Documents',
-      'Open file',
+      'Files',
       'New tab',
     ]);
     expect(source).toBeInTheDocument();
@@ -409,9 +422,7 @@ describe('WorkbenchShell', () => {
     });
     expect(screen.getByRole('button', { name: 'Forward' })).toBeEnabled();
     fireEvent.focus(screen.getByRole('combobox'));
-    expect(
-      screen.getByRole('option', { name: /a.html/ }),
-    ).toBeVisible();
+    expect(screen.getByRole('option', { name: /a.html/ })).toBeVisible();
     fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' });
     fireEvent.click(screen.getByRole('button', { name: 'Forward' }));
     expect(screen.getByRole('combobox')).toHaveValue(

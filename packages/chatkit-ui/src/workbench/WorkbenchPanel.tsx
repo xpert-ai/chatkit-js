@@ -1,3 +1,4 @@
+import { OfficePreviewContext } from './office-preview/OfficePreview';
 import {
   WorkbenchTabMenuProvider,
   type WorkbenchMenuTab,
@@ -92,7 +93,7 @@ type WorkbenchPanelProps = {
   native?: ReturnType<typeof useNativeWorkbench>;
   onOpenNative?: (tool: NativeTool, fromTab?: string) => void;
   onOpenNativeFile?: (file: XpertWorkspaceFile, fromTab?: string) => void;
-  onCloseNative?: (key: string) => void | boolean;
+  onCloseNative?: (key: string) => boolean;
   sideChatEnabled?: boolean;
   previews: WorkbenchPreview[];
   newTabs: string[];
@@ -107,7 +108,8 @@ type WorkbenchPanelProps = {
   visible: boolean;
   views: XpertExtensionViewManifest[];
   availableViews?: XpertExtensionViewManifest[];
-  onCloseView?: (key: string) => void | boolean | Promise<void | boolean>;
+  officeViews?: XpertExtensionViewManifest[];
+  onCloseView?: (key: string) => Promise<boolean>;
   activeView: XpertExtensionViewManifest | null;
   activeViewKey: string | null;
   sideChats: ReturnType<typeof useWorkbenchSideChat>;
@@ -173,6 +175,7 @@ export function WorkbenchPanel({
   onClosePreview,
   views,
   availableViews = views,
+  officeViews = [],
   onCloseView,
   activeView,
   activeViewKey,
@@ -237,10 +240,6 @@ export function WorkbenchPanel({
       setTerminalRestriction({ scope: terminalScope, reason });
     },
     [terminalScope],
-  );
-  const [fileRevision, refreshFiles] = React.useReducer(
-    (value) => value + 1,
-    0,
   );
   const fileScope = React.useMemo<WorkspaceFileScope | null>(
     () =>
@@ -534,7 +533,7 @@ export function WorkbenchPanel({
             }
           />
         )}
-        {native && onOpenNativeFile && (
+        {native && (
           <NativeWorkbenchContent
             tabs={native.tabs}
             activeKey={activeViewKey}
@@ -544,10 +543,6 @@ export function WorkbenchPanel({
             conversationId={stream.conversationId}
             projectId={stream.projectId}
             register={native.register}
-            onOpenFile={onOpenNativeFile}
-            onPreviewFile={native.previewFile}
-            revision={fileRevision}
-            onSaved={refreshFiles}
             terminalUnavailable={terminalUnavailable}
             onTerminalUnavailable={onTerminalUnavailable}
           />
@@ -688,10 +683,27 @@ export function WorkbenchPanel({
                 onNavigate={(next) => onNavigateBrowser?.(preview.key, next)}
               />
             ) : (
-              <WorkbenchPreviewContent
-                preview={preview}
-                visible={activeViewKey === preview.key}
-              />
+              <OfficePreviewContext.Provider
+                value={
+                  contextReady &&
+                  preview.kind === 'resource-file' &&
+                  preview.savedVersion
+                    ? {
+                        views: officeViews,
+                        client: viewHosts,
+                        hostId,
+                        runtimeScope,
+                        locale,
+                        visible: visible && activeViewKey === preview.key,
+                      }
+                    : null
+                }
+              >
+                <WorkbenchPreviewContent
+                  preview={preview}
+                  visible={activeViewKey === preview.key}
+                />
+              </OfficePreviewContext.Provider>
             )}
           </div>
         ))}

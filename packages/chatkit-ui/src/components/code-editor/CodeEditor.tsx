@@ -1,5 +1,5 @@
 import * as React from 'react';
-import CodeMirror from '@uiw/react-codemirror';
+import CodeMirror, { EditorView } from '@uiw/react-codemirror';
 import { javascript } from '@codemirror/lang-javascript';
 import { json } from '@codemirror/lang-json';
 import { markdown } from '@codemirror/lang-markdown';
@@ -61,6 +61,16 @@ export default function CodeEditor({
         return [];
     }
   }, [path]);
+  const editorExtensions = React.useMemo(
+    () => [
+      ...extensions,
+      EditorView.contentAttributes.of({
+        'aria-label': path,
+        'aria-readonly': String(readOnly),
+      }),
+    ],
+    [extensions, path, readOnly],
+  );
   return (
     <div
       className="h-full overflow-auto text-sm"
@@ -82,7 +92,7 @@ export default function CodeEditor({
         editable={!readOnly}
         height="100%"
         className="h-full [&_.cm-editor]:h-full"
-        extensions={extensions}
+        extensions={editorExtensions}
         theme={isDarkMode ? 'dark' : 'light'}
         basicSetup={{
           lineNumbers: true,
@@ -90,7 +100,6 @@ export default function CodeEditor({
           searchKeymap: true,
           highlightActiveLine: !readOnly,
         }}
-        aria-label={path}
       />
     </div>
   );

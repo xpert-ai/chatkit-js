@@ -40,13 +40,10 @@ Switch views with the workbench tabs or open a new tab with **+**. On narrow scr
 the same button opens the workbench drawer. The chat no longer reserves a
 right-side icon rail; `workbench.viewRail` is deprecated and ignored.
 
-The **New tab** guide shows Files / folders, Terminal and Side chat as common
-tools. More tools reserves an entry for future plugin and MCP Apps integrations.
-Recommended contains on-demand views and closed fixed views, followed by recently
-opened workspace files and website/file previews. It uses the same
-authorized, menu-visible manifests as the header menu, with localized labels and
-icons. Choose an item to replace the guide with that view or preview; an existing
-tab is reused. Fixed views can also be closed and reopened from Recommended.
+The **New tab** guide combines Terminal and Side chat with authorized,
+menu-visible Views. Xpert supplies the Files or Resource library entry, its
+localized label and icon. Use **More tools** to customize pinned shortcuts.
+Choosing a View replaces the guide or reuses an open tab.
 Multiple new tabs can be opened and closed independently, while
 visited views and previews remain mounted during tab switches.
 
@@ -67,7 +64,7 @@ injected context. Transient refresh errors retain loaded views; denied access or
 a changed scope clears them. Background refreshes do not cover the chat again.
 
 When enabled, ChatKit preloads manifests from the
-`agent.workbench.fixed` slot for the configured `xpertId`. It displays only
+`agent.workbench` slot for the configured `xpertId`. It displays only
 visible `remote_component` views whose component isolation is `iframe`.
 Remote HTML is fetched only after the user opens the workbench.
 
@@ -243,16 +240,15 @@ work or treat the null Origin as authentication.
 
 ### Workbench opening policy
 
-ChatKit Workbench views use the `agent.workbench.fixed` slot. `workbench.openMode`
+ChatKit Workbench views use the `agent.workbench` slot. `workbench.openMode`
 is `auto` (the default, initially opened) or `on-demand` (opened by a menu,
 navigation, or a scoped live Agent request). Both use the same view renderer,
 data/actions, parameters and runtime scope. `workbench.menu.enabled: false` hides
 manual entries only; it does not block an authorized view from opening through
 navigation or an Agent request. Feature activation and permissions control availability.
 
-The existing `agent.workbench.fixed` and `agent.workbench.main` APIs remain
-available. ChatKit continues to request the fixed slot; opening policy is
-independent of the slot name. `workbench.fixed: false` retains its disabled
+Office preview Views are reserved for delivered files. They do not participate
+in navigation, deep links or the launch menu. `workbench.fixed: false` retains its disabled
 semantics and must not be interpreted as `on-demand`.
 
 ### Execution focus from the host
@@ -262,37 +258,13 @@ To focus an execution, pass `threadId`, `executionId`, and a new
 The request ID prevents ordinary rerenders from reopening the panel while allowing
 the user to open the same execution again after closing it.
 
-## Native files, terminal and editors
+## Files, terminal and editors
 
-Native tools use `Client.workbench`; there are no direct platform HTTP requests in
-the UI. Without a Project, files use the current Assistant workspace. With a
-Project, the conversation file API resolves the workspace on the server. File
-and terminal tabs are cleared when the runtime/authentication scope changes.
-Save drafts before changing Assistant, project or conversation.
-
-Files support folder browsing, search within the current folder, new text files
-(including parent paths), uploads, downloads (ZIP for folders) and confirmed
-deletion. Open files remain mounted when switching tabs. Closing a dirty file
-prompts to save, discard or cancel; page unload also warns about unsaved edits.
-Saving checks the current server bytes first and retains the local buffer on a
-conflict or failed write. This is a preflight check, not a server-side atomic lock.
-Download can export a draft for recovery.
-
-| File type                    | Workbench capability                                                                                                   |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Text / code                  | CodeMirror editing, search, syntax modes, undo and save                                                                |
-| Markdown / HTML              | Source editing plus rendered preview; HTML uses a sandboxed iframe                                                     |
-| DOCX                         | Paginated document editing with formatting, tables, images, and workspace save                                         |
-| CSV / TSV / XLS              | Spreadsheet editing and export in the original format                                                                  |
-| XLSX                         | Cell values/formulas, preserving original package parts; unsupported structure/style changes block saving              |
-| PPTX                         | Slide/text editing, basic text formatting, moving elements, editing table cells, undo/redo and package-preserving save |
-| Images / PDF / audio / video | Browser-supported preview and download                                                                                 |
-| Other formats                | Download                                                                                                               |
-
-Office editors load lazily. Editable text is limited to 5 MiB and all previews to
-50 MiB; larger files remain downloadable. See [Office editing](../office-workbench.md)
-for supported operations, preservation guarantees, and format-specific limitations.
-The editors do not claim full Microsoft Office feature compatibility.
+Xpert provides directory browsing and file management through the on-demand
+`platform.workspace-files__files` View. The host chooses the project files
+or Assistant resource library from the authorized runtime scope. Without this
+View the launcher has no file browser. [Workbench tools](./workbench-native-tools.md)
+describes direct file links, file editing and the editor command.
 
 Terminal uses xterm and the existing `sandbox-terminal` Socket.IO protocol,
 including resize, input, disconnect/reconnect and disposal on close/scope changes.

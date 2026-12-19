@@ -8,6 +8,31 @@ This package contains the UI application rendered inside the ChatKit iframe, pro
 - Implements the chat view, message rendering, and interactive widgets for end users.
 - Serves as the iframe-facing surface that communicates with the host app via ChatKit APIs.
 
+## Workbench files
+
+The file browser comes from Xpert's `platform.workspace-files__files` View.
+Enable Workbench View discovery and deploy a host that provides this View to
+expose the project Files or Assistant Resource library entry. ChatKit keeps
+direct file links, recent items and saved version previews available independently.
+
+## File previews and review
+
+Delivered DOCX, PPTX and XLSX versions require the dedicated preview Views in
+`@xpert-ai/plugin-docx-editor`, `@xpert-ai/plugin-pptx-editor` and
+`@xpert-ai/plugin-office-editor` respectively. Enable the plugins and authorize
+their hidden Views on `agent.workbench`. ChatKit reads the requested version
+in the conversation and passes its bytes to a read-only iframe. Editing opens
+the current workspace file separately. If the preview View is unavailable,
+ChatKit explains that the file cannot be previewed.
+
+Markdown supports GitHub-flavored tables and lists. Images show their alternative
+text without loading external URLs. Writable Markdown files open in the source
+editor with a preview toggle. CSV and TSV use the text preview.
+
+The hosted app bundles the Diff grammars listed in
+`src/workbench/file-review/review-languages.ts`. Files outside that list still
+show line and word changes without syntax coloring.
+
 ## Icons
 
 General chat, composer, history, Workbench, editor toolbar and shared-control

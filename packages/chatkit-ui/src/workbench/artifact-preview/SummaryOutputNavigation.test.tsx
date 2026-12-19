@@ -143,7 +143,7 @@ describe('Task summary output navigation', () => {
     render(ui(item));
     await open(item);
     expect(
-      await screen.findByRole('textbox', { name: 'Markdown document' }),
+      await screen.findByRole('textbox', { name: 'documents/notes.md' }),
     ).toHaveTextContent('Summary output body');
     expect(mocks.stream.client.workbench.downloadFile).toHaveBeenCalledWith(
       { kind: 'conversation', conversationId: 'conversation-1' },
@@ -187,7 +187,7 @@ describe('Task summary output navigation', () => {
     );
     fireEvent.click(await screen.findByRole('link', { name: 'notes.md' }));
     expect(
-      await screen.findByRole('textbox', { name: 'Markdown document' }),
+      await screen.findByRole('textbox', { name: 'documents/notes.md' }),
     ).toHaveTextContent('Tool file content');
     expect(mocks.stream.client.workbench.downloadFile).toHaveBeenCalledWith(
       { kind: 'conversation', conversationId: 'conversation-1' },

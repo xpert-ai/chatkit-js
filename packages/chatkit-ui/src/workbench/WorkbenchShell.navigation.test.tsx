@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 import { setupWorkbenchTests, fixture } from './WorkbenchShell.test-fixture';
 const {
   act,
@@ -397,8 +397,9 @@ describe('WorkbenchShell', () => {
 
   it('does not display a null execution error or null input from persisted history', () => {
     mocks.stream.messages = externalMessages();
-    mocks.stream.messages[0].agentRuns![0] = {
-      ...mocks.stream.messages[0].agentRuns![0],
+    assert.isDefined(mocks.stream.messages[0].agentRuns);
+    mocks.stream.messages[0].agentRuns[0] = {
+      ...mocks.stream.messages[0].agentRuns[0],
       status: 'success',
       error: null,
       inputs: null,
@@ -423,7 +424,8 @@ describe('WorkbenchShell', () => {
 
   it('shows the expert avatar in the call row, execution header and execution list', () => {
     mocks.stream.messages = externalMessages();
-    mocks.stream.messages[0].agentRuns![0].avatar = {
+    assert.isDefined(mocks.stream.messages[0].agentRuns);
+    mocks.stream.messages[0].agentRuns[0].avatar = {
       emoji: { id: 'memo', unified: '1f4dd' },
     };
     render(
@@ -453,7 +455,8 @@ describe('WorkbenchShell', () => {
 
   it('uses the shared transcript for input, Markdown, copying and streaming without allowing retry', () => {
     mocks.stream.messages = externalMessages('**Expert response**');
-    const info = mocks.stream.messages[0].agentRuns![0];
+    assert.isDefined(mocks.stream.messages[0].agentRuns);
+    const info = mocks.stream.messages[0].agentRuns[0];
     info.inputs = { input: 'Review this document' };
     const tree = () => (
       <WorkbenchShell
@@ -469,9 +472,10 @@ describe('WorkbenchShell', () => {
       screen.getByRole('button', { name: 'View execution: External review' }),
     );
     const panel = screen.getByRole('tabpanel', { name: 'Agent runs' });
-    const transcript = panel.querySelector(
+    const transcript = panel.querySelector<HTMLElement>(
       '[data-slot="chatkit-message-list"]',
-    )! as HTMLElement;
+    );
+    assert.isNotNull(transcript);
     expect(within(transcript).getByText('Review this document')).toHaveClass(
       'text-sm',
     );
@@ -702,7 +706,7 @@ describe('WorkbenchShell', () => {
       expect(mocks.listSlotViews).toHaveBeenCalledWith(
         'agent',
         'agent-1',
-        'agent.workbench.fixed',
+        'agent.workbench',
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       ),
     );
@@ -728,7 +732,7 @@ describe('WorkbenchShell', () => {
       expect(mocks.listSlotViews).toHaveBeenCalledWith(
         'agent',
         'agent-1',
-        'agent.workbench.fixed',
+        'agent.workbench',
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       ),
     );
@@ -801,7 +805,7 @@ describe('WorkbenchShell', () => {
         expect(mocks.listSlotViews).toHaveBeenLastCalledWith(
           'agent',
           mocks.stream.assistantId,
-          'agent.workbench.fixed',
+          'agent.workbench',
           expect.objectContaining({
             runtimeScope: {
               projectId: mocks.stream.projectId,
@@ -871,7 +875,7 @@ describe('WorkbenchShell', () => {
       expect(mocks.listSlotViews).toHaveBeenLastCalledWith(
         'agent',
         'agent-1',
-        'agent.workbench.fixed',
+        'agent.workbench',
         expect.objectContaining({
           runtimeScope: {
             projectId: 'project-1',

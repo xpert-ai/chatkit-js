@@ -13,12 +13,14 @@ const {
   WorkbenchShell,
   WorkbenchToggleButton,
   manifest,
+  filesManifest,
   baseOptions,
   setObservedWidth,
 } = fixture;
 
 async function openDrawer() {
   mocks.listSlotViews.mockResolvedValue([
+    filesManifest,
     {
       ...manifest,
       workbench: { openMode: 'on-demand', menu: { enabled: true } },
@@ -68,7 +70,7 @@ describe('Workbench drawer menu interaction boundary', () => {
 
   it.each([
     ['Documents', 'Documents'],
-    ['Files / folders', 'Open file'],
+    ['Files', 'Files'],
   ])(
     'opens %s from the portaled menu without dismissing the drawer',
     async (action, tab) => {

@@ -1,4 +1,9 @@
-import { parseDiffFromFile } from '@pierre/diffs';
+import { reviewLanguages } from './review-languages';
+import {
+  getFiletypeFromFileName,
+  parseDiffFromFile,
+  setLanguageOverride,
+} from '@pierre/diffs';
 import type { FileChangeReport } from '@xpert-ai/chatkit-types';
 
 /** Saved reports are bounded upstream; keep direct/custom loaders bounded as well. */
@@ -14,7 +19,7 @@ export function createReviewDiff(
   )
     return null;
   try {
-    return parseDiffFromFile(
+    const diff = parseDiffFromFile(
       report.before
         ? {
             name: report.workspacePath,
@@ -26,6 +31,10 @@ export function createReviewDiff(
         : null,
       { context: 3, ignoreWhitespace: hideWhitespace },
     );
+    const lang = getFiletypeFromFileName(report.workspacePath);
+    return Object.hasOwn(reviewLanguages, lang)
+      ? diff
+      : setLanguageOverride(diff, 'text');
   } catch {
     return null;
   }

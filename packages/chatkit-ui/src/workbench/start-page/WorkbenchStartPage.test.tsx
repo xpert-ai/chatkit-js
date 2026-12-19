@@ -11,7 +11,7 @@ const files: XpertExtensionViewManifest = {
   title: { en_US: 'Files' },
   description: { en_US: 'Browse project documents' },
   hostType: 'agent',
-  slot: 'agent.workbench.fixed',
+  slot: 'agent.workbench',
   source: { provider: 'tools' },
   workbench: { openMode: 'auto' },
   dataSource: { mode: 'platform' },
@@ -106,15 +106,23 @@ describe('WorkbenchStartPage', () => {
         name: /Terminal.*This conversation uses Computer/,
       }),
     ).toBeDisabled();
-    expect(
-      screen.getByRole('button', { name: 'Files / folders' }),
-    ).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Files' })).toBeEnabled();
   });
   it('opens native tools and exposes all authorized views in the customizable menu', () => {
     const onOpenTool = vi.fn();
-    const props = setup({ onOpenTool, conversationReady: true });
+    const props = setup({
+      onOpenTool,
+      conversationReady: true,
+      views: [
+        files,
+        { ...files, key: 'docs', title: { en_US: 'Docs' } },
+        studio,
+      ],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Files' }));
+    expect(props.onSelectView).toHaveBeenCalledWith(files.key);
+    expect(onOpenTool).not.toHaveBeenCalled();
     for (const [name, tool] of [
-      ['Files / folders', 'files'],
       ['Terminal', 'terminal'],
       ['Side chat', 'side-chat'],
     ]) {

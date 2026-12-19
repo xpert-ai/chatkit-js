@@ -7,7 +7,7 @@ const manifest: XpertExtensionViewManifest = {
   key: 'documents',
   title: { en_US: 'Documents' },
   hostType: 'agent',
-  slot: 'agent.workbench.fixed',
+  slot: 'agent.workbench',
   source: { provider: 'documents' },
   view: {
     type: 'remote_component',
@@ -69,6 +69,26 @@ describe('Workbench view loading', () => {
     ]);
   });
 
+  it('keeps Office preview commands out of menus and navigation, and drops them when the scope changes', async () => {
+    const { props, listSlotViews } = setup();
+    const preview = {
+      ...manifest,
+      key: 'office.files__office.preview',
+      clientCommands: [
+        { key: 'workbench.office.preview.read', required: true },
+      ],
+    };
+    listSlotViews.mockResolvedValue([manifest, preview]);
+    const { result, rerender } = renderHook(useWorkbenchViews, {
+      initialProps: props,
+    });
+    await waitFor(() => expect(result.current.officeViews).toEqual([preview]));
+    expect(result.current.views).toEqual([manifest]);
+    expect(result.current.menuViews).toEqual([manifest]);
+    rerender({ ...props, ready: false, scopeKey: 'changed' });
+    expect(result.current.officeViews).toEqual([]);
+  });
+
   it('loads once after the restored conversation and Project scope are ready', async () => {
     const { props, listSlotViews } = setup();
     const { result, rerender } = renderHook(useWorkbenchViews, {
@@ -99,7 +119,7 @@ describe('Workbench view loading', () => {
     expect(listSlotViews).toHaveBeenCalledWith(
       'agent',
       'assistant-1',
-      'agent.workbench.fixed',
+      'agent.workbench',
       expect.objectContaining({ runtimeScope: finalScope }),
     );
   });

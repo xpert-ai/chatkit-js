@@ -11,10 +11,14 @@ Keep each view's components, helpers, styles, and tests in its feature directory
 - `side-chat/`: the side conversation view, its session types, and close confirmation.
 - `start-page/`: the new-tab page and its launchers.
 - `code-editor/`: the code editor shared by file editing, HTML source, and diffs.
-- `native/files/`: workspace browsing, file editing, and file preview dispatch.
+- `content/workspace-files.ts`: editor routing for direct links and the Xpert Files View.
+- `native/files/`: individual file links, source editing, and file preview dispatch.
 - `native/terminal/`: the workspace terminal.
-- `native/office/document/`, `spreadsheet/`, and `presentation/`: Office editors
-  with their format-specific parsing, preservation, styles, and tests.
+- `office-preview/` binds a delivered Office version to an authorized, read-only plugin iframe.
+
+Xpert supplies the file tree through `platform.workspace-files__files`. File
+management actions stay in this View. ChatKit discovers its menu entry and
+handles `workspace.files.editor.open` through the installed content editors.
 
 The Workbench root owns shared navigation, tabs, commands, and preview dispatch.
 `native/` owns the common native-tab lifecycle; `shell/` owns shared session and

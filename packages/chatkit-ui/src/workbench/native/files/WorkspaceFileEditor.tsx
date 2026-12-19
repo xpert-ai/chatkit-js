@@ -18,11 +18,8 @@ import { fileName } from './workspace-file-utils';
 import { canWriteWorkspaceFile } from './workspace-file-access';
 import { fileKind, sameFileBytes } from '../../../lib/files/file-types';
 
-const OfficeFilePreview = React.lazy(
-  () => import('../../../components/file-preview/OfficeFilePreview'),
-);
-const MarkdownEditor = React.lazy(
-  () => import('../../../components/markdown-editor/MarkdownEditor'),
+const MarkdownPreview = React.lazy(
+  () => import('../../../components/file-preview/MarkdownPreview'),
 );
 const CodeEditor = React.lazy(
   () => import('../../../components/code-editor/CodeEditor'),
@@ -33,14 +30,12 @@ export function WorkspaceFileEditor({
   file,
   tabKey,
   register,
-  onSaved,
 }: {
   client: Client;
   scope: WorkspaceFileScope;
   file: XpertWorkspaceFile;
   tabKey: string;
   register: (key: string, handle: FileEditorHandle | null) => void;
-  onSaved: () => void;
 }) {
   const { t } = useChatkitTranslation();
   const kind = fileKind(file.filePath, file.mimeType);
@@ -78,7 +73,9 @@ export function WorkspaceFileEditor({
         signal: abort.signal,
       });
       if (abort.signal.aborted) return;
-      setCanWrite(canWriteWorkspaceFile(document));
+      const writable = canWriteWorkspaceFile(document);
+      setCanWrite(writable);
+      setPreview(kind === 'markdown' && !writable);
       const blob = await client.workbench.downloadFile(scope, file.filePath, {
         signal: abort.signal,
       });
@@ -147,10 +144,7 @@ export function WorkspaceFileEditor({
       });
       baseline.current = new Blob([text]);
       originalText.current = text;
-      if (!abort?.signal.aborted) {
-        setDirty(false);
-        onSaved();
-      }
+      if (!abort?.signal.aborted) setDirty(false);
     } catch (error) {
       if (!abort?.signal.aborted)
         setError(
@@ -161,17 +155,7 @@ export function WorkspaceFileEditor({
       savingRef.current = false;
       if (!abort?.signal.aborted) setSaving(false);
     }
-  }, [
-    client,
-    scopeKey,
-    file.filePath,
-    dirty,
-    text,
-    textFile,
-    editable,
-    t,
-    onSaved,
-  ]);
+  }, [client, scopeKey, file.filePath, dirty, text, textFile, editable, t]);
   React.useEffect(() => {
     register(tabKey, { dirty, save });
     return () => register(tabKey, null);
@@ -192,18 +176,8 @@ export function WorkspaceFileEditor({
             className="h-full w-full border-0 bg-white"
           />
         );
-      if (kind === 'markdown' && !preview)
-        return (
-          <MarkdownEditor
-            value={text}
-            readOnly={!editable}
-            onChange={(value) => {
-              if (!editable) return;
-              setText(value);
-              setDirty(value !== originalText.current);
-            }}
-          />
-        );
+      if (kind === 'markdown' && preview)
+        return <MarkdownPreview text={text} />;
       return (
         <CodeEditor
           path={file.filePath}
@@ -218,14 +192,6 @@ export function WorkspaceFileEditor({
         />
       );
     }
-    if (!canWrite && ['docx', 'spreadsheet', 'pptx'].includes(kind))
-      return (
-        <OfficeFilePreview
-          blob={source}
-          name={fileName(file.filePath)}
-          kind={kind}
-        />
-      );
     switch (kind) {
       case 'spreadsheet':
       case 'docx':
@@ -274,13 +240,11 @@ export function WorkspaceFileEditor({
             onClick={() => setPreview((v) => !v)}
           >
             {t(
-              kind === 'markdown'
-                ? preview
-                  ? 'workbench.markdown.richText'
-                  : 'workbench.markdown.source'
-                : preview
+              !preview
+                ? 'workbench.files.preview'
+                : editable
                   ? 'workbench.files.edit'
-                  : 'workbench.files.preview',
+                  : 'workbench.files.viewSource',
             )}
           </Button>
         )}

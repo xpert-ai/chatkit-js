@@ -1,3 +1,4 @@
+import { reservedPreview } from './office-preview/manifest';
 import { viewAccessStatus } from './remote-view/recovery';
 import { useEffect, useMemo, useState } from 'react';
 import type {
@@ -68,7 +69,7 @@ export function useWorkbenchViews({
       error: null,
     }));
     void client
-      .listSlotViews('agent', hostId, 'agent.workbench.fixed', {
+      .listSlotViews('agent', hostId, 'agent.workbench', {
         signal: controller.signal,
         runtimeScope,
       })
@@ -136,13 +137,26 @@ export function useWorkbenchViews({
   const settled = current.settledScope === scopeKey;
   const error = settled ? current.error : null;
   const loading = enabled && (!ready || !settled || current.loading);
-  const menuViews = useMemo(
-    () =>
-      current.views.filter((view) => view.workbench?.menu?.enabled !== false),
+  // Preview frames may only be opened by a bound file source, never as
+  // ordinary navigable tabs (including deep links and restored tabs).
+  const views = useMemo(
+    () => current.views.filter((view) => !reservedPreview(view)),
     [current.views],
   );
+  const officeViews = useMemo(
+    () =>
+      ready && !error && current.viewsScope === scopeKey
+        ? current.views.filter(reservedPreview)
+        : [],
+    [ready, error, current.viewsScope, current.views, scopeKey],
+  );
+  const menuViews = useMemo(
+    () => views.filter((view) => view.workbench?.menu?.enabled !== false),
+    [views],
+  );
   return {
-    views: current.views,
+    views,
+    officeViews,
     projectAccessDenied: current.projectAccessDenied,
     menuViews,
     viewsScope: current.viewsScope,

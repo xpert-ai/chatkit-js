@@ -572,6 +572,7 @@ function WorkbenchContent({
       stream,
       setNotification,
       views,
+      viewsReady: viewsScope === viewScopeKey,
       setViewQueries,
       selectView,
       setOpen,
@@ -898,6 +899,7 @@ function WorkbenchContent({
       }}
       views={scopedViews}
       availableViews={menuViews}
+      officeViews={discovery.officeViews}
       onCloseView={closeEditorView}
       activeView={activeView}
       activeViewKey={activeViewKey}

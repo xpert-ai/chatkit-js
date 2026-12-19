@@ -132,7 +132,7 @@ describe('Workbench navigation with preserved View', () => {
     expect(mocks.listSlotViews).toHaveBeenLastCalledWith(
       'agent',
       'agent-1',
-      'agent.workbench.fixed',
+      'agent.workbench',
       expect.objectContaining({
         runtimeScope: {
           projectId: 'project-1',

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { ContentClient, XpertWorkspaceFile } from '@xpert-ai/xpert-sdk';
-import { fileKind } from '../../lib/files/file-types';
+import { fileEditorTarget } from './workspace-files';
 
 /** File bytes and editing live in the installed editor. Host code only resolves and opens its view. */
 export function useFileEditorNavigation(options: {
@@ -35,19 +35,10 @@ export function useFileEditorNavigation(options: {
     };
   }, []);
   return (file: XpertWorkspaceFile, fromTab?: string) => {
-    if (
-      !['pptx', 'docx', 'pdf', 'spreadsheet'].includes(
-        fileKind(file.filePath, file.mimeType),
-      )
-    )
-      return options.native(file, fromTab);
     const { assistantId, projectId, api } = options;
-    if (
-      !assistantId ||
-      (!projectId &&
-        fileKind(file.filePath, file.mimeType) !== 'spreadsheet') ||
-      !options.ready
-    ) {
+    const editorScope = fileEditorTarget(file, assistantId, projectId);
+    if (editorScope === 'native') return options.native(file, fromTab);
+    if (editorScope === 'unavailable' || !options.ready) {
       options.failed();
       return;
     }
@@ -55,10 +46,9 @@ export function useFileEditorNavigation(options: {
     const context = scope.current;
     const isCurrent = () => alive.current && scope.current === context;
     void (async () => {
-      const resolved = await api.resolveFile(
-        { assistantId, ...(projectId ? { projectId } : {}) },
-        { path: file.filePath },
-      );
+      const resolved = await api.resolveFile(editorScope, {
+        path: file.filePath,
+      });
       if (!isCurrent()) return;
       const result = await current.current.navigate({
         target: 'workbench.view',

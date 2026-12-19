@@ -6,12 +6,8 @@ import { setLanguage } from '../../i18n';
 import { NativeWorkbenchContent } from './NativeWorkbenchViews';
 import type { NativeTab } from './useNativeWorkbench';
 
-vi.mock('./files/WorkspaceFiles', () => ({
-  WorkspaceFiles: () => <input aria-label="File draft" />,
-  fileName: () => 'File',
-}));
 vi.mock('./files/WorkspaceFileEditor', () => ({
-  WorkspaceFileEditor: () => null,
+  WorkspaceFileEditor: () => <input aria-label="File draft" />,
 }));
 vi.mock('./terminal/WorkbenchTerminal', () => {
   throw new TypeError('Failed to fetch dynamically imported module');
@@ -36,9 +32,6 @@ describe('native view loading errors', () => {
         scope={null}
         conversationId="conversation-1"
         register={vi.fn()}
-        onOpenFile={vi.fn()}
-        revision={0}
-        onSaved={vi.fn()}
         terminalUnavailable="computer_desktop_required"
       />,
     );
@@ -63,14 +56,18 @@ describe('native view loading errors', () => {
       const props = {
         client,
         visible: true,
-        scope: null,
+        scope: {
+          kind: 'conversation' as const,
+          conversationId: 'conversation-1',
+        },
         conversationId: 'conversation-1',
         register: vi.fn(),
-        onOpenFile: vi.fn(),
-        revision: 0,
-        onSaved: vi.fn(),
       };
-      const files: NativeTab = { kind: 'files', key: 'files' };
+      const files: NativeTab = {
+        kind: 'file',
+        file: { filePath: 'draft.txt' },
+        key: 'files',
+      };
       const terminal: NativeTab = { kind: 'terminal', key: 'terminal' };
       const tree = (tabs: NativeTab[], activeKey: string) => (
         <>

@@ -10,7 +10,7 @@ const manifest = {
   key,
   title: 'Bid Studio',
   hostType: 'agent',
-  slot: 'agent.workbench.fixed',
+  slot: 'agent.workbench',
   source: { provider: 'bid' },
   workbench: { openMode: 'auto' },
   clientCommands: [{ key: 'workbench.navigation.open' }],

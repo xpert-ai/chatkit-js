@@ -82,3 +82,16 @@ if (
     },
   });
 }
+
+// CodeMirror measures text ranges after mounting. jsdom has no layout, so
+// return the same empty rect list as a detached element in that environment.
+if (
+  typeof Range !== 'undefined' &&
+  typeof Range.prototype.getClientRects !== 'function'
+) {
+  Object.defineProperty(Range.prototype, 'getClientRects', {
+    configurable: true,
+    writable: true,
+    value: () => document.createElement('span').getClientRects(),
+  });
+}
