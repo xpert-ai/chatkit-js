@@ -8,6 +8,8 @@ import rehypeKatex from 'rehype-katex';
 import remarkMath from 'remark-math';
 import {
   Children,
+  Suspense,
+  lazy,
   isValidElement,
   memo,
   type ComponentPropsWithoutRef,
@@ -24,7 +26,6 @@ import {
   DownloadIcon,
   ListChecksIcon,
 } from '@xpert-ai/chatkit-primitives/components/ui/icons';
-import { SyntaxHighlighter } from './syntax-highlighter';
 import { MermaidBlock } from './mermaid-block';
 
 import { TooltipIconButton } from './tooltip-icon-button';
@@ -35,6 +36,21 @@ import { ParentMessengerContext } from '../../providers/ParentMessenger';
 import { useReadonlyTranscript } from './ReadonlyTranscriptContext';
 
 import 'katex/dist/katex.min.css';
+
+function PlainCode({ children }: { children: string }) {
+  return (
+    <pre className="overflow-x-auto p-[var(--density-padding,1rem)] text-inherit">
+      <code>{children}</code>
+    </pre>
+  );
+}
+
+// Keep text readable while fetching syntax support or if the chunk is unavailable.
+const SyntaxHighlighter = lazy(() =>
+  import('./syntax-highlighter')
+    .then(({ SyntaxHighlighter }) => ({ default: SyntaxHighlighter }))
+    .catch(() => ({ default: PlainCode })),
+);
 
 interface CodeHeaderProps {
   language?: string;
@@ -666,9 +682,11 @@ const defaultComponents: any = {
       return (
         <>
           <CodeHeader language={language} code={normalizedCode} />
-          <SyntaxHighlighter language={language} className={className}>
-            {normalizedCode}
-          </SyntaxHighlighter>
+          <Suspense fallback={<PlainCode>{normalizedCode}</PlainCode>}>
+            <SyntaxHighlighter language={language} className={className}>
+              {normalizedCode}
+            </SyntaxHighlighter>
+          </Suspense>
         </>
       );
     }
