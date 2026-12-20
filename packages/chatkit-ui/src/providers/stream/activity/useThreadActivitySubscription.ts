@@ -1,3 +1,4 @@
+import { backgroundActivity } from '../../../workbench/agent-runs/background-task';
 import { combineRequestSignals } from '../../../lib/request-abort';
 import type { ReadRecovery } from '../connection/read-recovery';
 import { readAgentActivity } from './agent-activity';
@@ -92,7 +93,11 @@ export function useThreadActivitySubscription(options: Options) {
             }
             snapshot = next;
             const items = readAgentActivity(next.agentRuns);
-            setDiscovery(items ? { scope, items } : undefined);
+            setDiscovery(
+              items
+                ? { scope, items: [...items, ...backgroundActivity(next)] }
+                : undefined,
+            );
             recovery.succeeded('activity');
             for (const run of next.runs)
               if (!live(run.status)) recovery.succeeded(`run:${run.id}`);

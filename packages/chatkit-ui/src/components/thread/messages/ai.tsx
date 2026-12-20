@@ -1,3 +1,4 @@
+import { ExternalAssistantRunRow } from './external-assistant-run-row';
 import { isComponentContent } from './assistant-blocks';
 import * as React from 'react';
 import type { ChatKitOptions, ChatkitMessage } from '@xpert-ai/chatkit-types';
@@ -110,6 +111,10 @@ export function AssistantMessage({
   mcpApps,
 }: AssistantMessageProps) {
   const workbench = useWorkbench();
+  const tasks =
+    !message.historical && message.id
+      ? workbench.backgroundTasks?.byMessage.get(message.id)
+      : undefined;
   const indexedRunIds =
     (message.id
       ? workbench.externalAssistantMessageRunIds?.get(message.id)
@@ -193,7 +198,20 @@ export function AssistantMessage({
       ) : undefined,
     mode,
     collapseProcess,
-    processPrefix,
+    processPrefix: tasks?.length ? (
+      <>
+        {processPrefix}
+        {tasks.map((task) => (
+          <ExternalAssistantRunRow
+            key={task.id}
+            info={task.info}
+            onOpen={(id) => workbench.backgroundTasks?.show(id)}
+          />
+        ))}
+      </>
+    ) : (
+      processPrefix
+    ),
     isStreaming,
     onOpenExternalAssistant: canOpenRuns || undefined,
     isReasoning,

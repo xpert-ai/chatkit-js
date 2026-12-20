@@ -40,6 +40,7 @@ import {
 } from './external-assistant-runs';
 
 export function ExternalAssistantView({
+  background = false,
   runs: sourceRuns,
   selectedId,
   onSelect,
@@ -59,6 +60,7 @@ export function ExternalAssistantView({
   conversation,
 }: {
   active?: boolean;
+  background?: boolean;
   conversation?: ChatGroupRuntimeView;
   runs: ExternalAssistantRun[];
   selectedId: string | null;
@@ -90,12 +92,14 @@ export function ExternalAssistantView({
   const isChild = !conversation && run?.info.invocationKind === 'sub_agent';
   const worker = isChild ? run.info.worker : undefined;
   const viewTitle = t(
-    !conversation &&
-      (run
-        ? isChild
-        : runs.some((item) => item.info.invocationKind === 'sub_agent'))
-      ? 'workbench.externalAssistants.runsTitle'
-      : 'workbench.externalAssistants.title',
+    background
+      ? 'workbench.externalAssistants.backgroundTasks'
+      : !conversation &&
+          (run
+            ? isChild
+            : runs.some((item) => item.info.invocationKind === 'sub_agent'))
+        ? 'workbench.externalAssistants.runsTitle'
+        : 'workbench.externalAssistants.title',
   );
   const assistant = useAssistantInfo(
     client,
@@ -311,11 +315,21 @@ export function ExternalAssistantView({
             ref={contentRef}
             className="mx-auto max-w-3xl space-y-4"
             data-external-assistant-execution={run.id}
-            data-agent-kind={run.info.invocationKind}
+            data-agent-kind={
+              background ? 'background_task' : run.info.invocationKind
+            }
           >
             {!isChild && (
               <div className="flex items-center justify-between gap-2">
                 <AgentRunStatus info={run.info} />
+                {run.info.backgroundTask?.verdict && (
+                  <span className="text-xs text-muted-foreground">
+                    {t(
+                      'workbench.externalAssistants.verdict.' +
+                        run.info.backgroundTask.verdict,
+                    )}
+                  </span>
+                )}
                 {isExternal &&
                   cancellation.available &&
                   isRunningRunStatus(run.info.status) && (
@@ -411,6 +425,7 @@ export function ExternalAssistantView({
         ) : (
           <div ref={contentRef} className="p-2">
             <ExternalAssistantRunList
+              scrollRef={scrollRef}
               runs={runs}
               onOpen={onSelect}
               onCancel={

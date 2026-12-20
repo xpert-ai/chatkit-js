@@ -43,10 +43,24 @@ export function useAgentTranscript({
   runs: ExternalAssistantRun[];
 }) {
   const id = run?.info.transcriptVersion !== undefined ? run.id : undefined;
+  const targetThreadId = run?.info.backgroundTask?.threadId;
+  const targetConversationId = run?.info.backgroundTask?.conversationId;
+  // Job snapshots replace a possibly mutable final reply; only delegated items use incremental cursors.
   const scope = useMemo(
-    () => ({ client, threadId, id }),
-    [client, threadId, id],
+    () => ({ client, threadId, id, targetThreadId, targetConversationId }),
+    [client, threadId, id, targetThreadId, targetConversationId],
   );
+  // Do not starve a slow read when the next activity snapshot arrives first.
+  // Finish this page set, then read just the latest revision for this same task.
+  const [reading, setReading] = useState<{
+    scope: typeof scope;
+    version: number;
+  }>();
+  const jobVersion = targetThreadId
+    ? reading?.scope === scope
+      ? reading.version
+      : run?.info.transcriptVersion
+    : undefined;
   const [state, setState] = useState<{
     scope: typeof scope;
     items: Item[];
@@ -62,9 +76,11 @@ export function useAgentTranscript({
   } | null>(null);
   const pending = !!run && needsUpdate(run.info);
   const live = !!run?.liveIndex;
-  const revision = live || !pending ? run?.info.transcriptVersion : undefined;
+  const revision =
+    jobVersion ?? (live || !pending ? run?.info.transcriptVersion : undefined);
   useEffect(() => {
     if (!client || !threadId || !id || !active) {
+      setReading(undefined);
       checkpoint.current = null;
       return;
     }
@@ -73,7 +89,7 @@ export function useAgentTranscript({
       return;
     const get = api.getTranscript.bind(api);
     const request = new AbortController();
-    if (checkpoint.current?.scope !== scope)
+    if (checkpoint.current?.scope !== scope || jobVersion !== undefined)
       checkpoint.current = {
         scope,
         items: new Map(),
@@ -109,15 +125,28 @@ export function useAgentTranscript({
         });
         return;
       }
+      if (jobVersion !== undefined) setReading({ scope, version: jobVersion });
       try {
         for (;;) {
           const { after } = cursor;
-          const page = transcriptSchema.parse(
-            await get(threadId, id, { after, signal: request.signal }),
-          );
+          const options = {
+            after,
+            signal: request.signal,
+            ...(targetThreadId
+              ? {
+                  background: true as const,
+                  targetConversationId,
+                  targetThreadId,
+                }
+              : {}),
+          };
+          const page = transcriptSchema.parse(await get(threadId, id, options));
           if (request.signal.aborted) return;
           if (
             page.run.id !== id ||
+            (targetThreadId &&
+              (page.run.threadId !== targetThreadId ||
+                page.run.conversationId !== targetConversationId)) ||
             page.nextCursor < after ||
             (page.hasMore && page.nextCursor === after)
           )
@@ -130,7 +159,14 @@ export function useAgentTranscript({
         }
       } catch (error) {
         if (request.signal.aborted) return;
-        if (accessDenied(error)) {
+        if (
+          accessDenied(error) ||
+          (targetThreadId &&
+            error &&
+            typeof error === 'object' &&
+            'status' in error &&
+            error.status === 404)
+        ) {
           checkpoint.current = null;
           setState({ scope, items: [], failed: true });
           return;
@@ -138,8 +174,11 @@ export function useAgentTranscript({
         setState({ scope, items: mergeTranscript(items, []), failed: true });
         if (live && settleRetries-- > 0) timer = setTimeout(refresh, 1500);
         if (live) return;
+      } finally {
+        if (jobVersion !== undefined && !request.signal.aborted)
+          setReading(undefined);
       }
-      if (live) return;
+      if (live && !(targetThreadId && !pending)) return;
       if (pending) {
         timer = setTimeout(refresh, 1500);
       } else if (
@@ -155,7 +194,19 @@ export function useAgentTranscript({
       request.abort();
       clearTimeout(timer);
     };
-  }, [client, threadId, id, active, scope, pending, live, revision]);
+  }, [
+    client,
+    threadId,
+    id,
+    active,
+    scope,
+    pending,
+    live,
+    revision,
+    targetThreadId,
+    targetConversationId,
+    jobVersion,
+  ]);
   const current = state?.scope === scope ? state : undefined;
   const messages = useMemo(() => {
     const result: AssistantMessageWithAgentRuns[] = [];

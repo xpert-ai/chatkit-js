@@ -55,6 +55,12 @@ const activitySchema = z.object({
   type: z.enum(['message', 'tool', 'result']),
 });
 export type AgentRunInfo = {
+  backgroundTask?: {
+    conversationId: string;
+    threadId: string;
+    attempt: number;
+    verdict?: string;
+  };
   transcriptVersion?: number;
   taskTitle?: string;
   parentRunId?: string;

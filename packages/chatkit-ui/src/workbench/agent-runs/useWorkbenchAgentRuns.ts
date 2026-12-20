@@ -79,7 +79,12 @@ export function useWorkbenchAgentRuns(
     client: stream.client,
     threadId: stream.threadId,
     source: sourceRuns,
-    activity: stream.agentActivity,
+    activity: React.useMemo(
+      () =>
+        stream.agentActivity?.filter((item) => !item.backgroundTask) ??
+        stream.agentActivity,
+      [stream.agentActivity],
+    ),
     awaitSnapshot: true,
     primaryRunning: stream.isLoading,
     active: externalAssistantsEnabled && !stream.group,
