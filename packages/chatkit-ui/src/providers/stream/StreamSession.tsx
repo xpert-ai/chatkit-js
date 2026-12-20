@@ -45,6 +45,7 @@ import { useStreamSubmission } from './transport/useStreamSubmission';
 import { useStreamTransport } from './transport/useStreamTransport';
 export const StreamSession = ({
   children,
+  agentTranscripts,
   apiKey,
   organizationId,
   apiUrl,
@@ -63,6 +64,7 @@ export const StreamSession = ({
   getClientSecret,
 }: {
   children: ReactNode;
+  agentTranscripts?: boolean;
   apiKey: string;
   organizationId?: string;
   apiUrl: string;
@@ -105,6 +107,7 @@ export const StreamSession = ({
   const host = useStreamHost({ ...scope, hostIntegration });
   const credentials = useStreamCredentials({
     ...host,
+    agentTranscripts,
     ...runState,
     ...scope,
     apiKey,

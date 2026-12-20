@@ -215,7 +215,9 @@ export function WorkbenchPanel({
   const { conversationId, threadId } = stream;
   const hasSubAgents =
     !groupRecord &&
-    externalRuns.some((run) => run.info.invocationKind === 'sub_agent');
+    (selectedExternalId
+      ? externalRuns.find((run) => run.id === selectedExternalId)?.info.invocationKind === 'sub_agent'
+      : externalRuns.some((run) => run.info.invocationKind === 'sub_agent'));
   const mainChat = useWorkbenchChat();
   const terminalScope = JSON.stringify([
     stream.apiUrl,

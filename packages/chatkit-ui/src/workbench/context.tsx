@@ -26,6 +26,7 @@ import {
 } from '../components/ui/tooltip';
 
 import type { PresentationWorkbenchPreview } from './preview/types';
+import type { ExternalAssistantRun } from './external-assistant/external-assistant-runs';
 
 export type WorkbenchContextValue = {
   bindComposerDraft?: React.RefObject<((threadId: string) => void) | null>;
@@ -71,6 +72,10 @@ export type WorkbenchContextValue = {
   askInSideChat: (reference?: ChatKitReference) => Promise<void>;
   externalAssistantsEnabled?: boolean;
   openExternalAssistant?: (executionId: string) => void;
+  /** Global execution index shared by the parent transcript and Workbench. */
+  externalAssistantRuns?: ExternalAssistantRun[];
+  externalAssistantMessageRunIds?: ReadonlyMap<string, readonly string[]>;
+  externalAssistantAnchorRunIds?: ReadonlyMap<string, readonly string[]>;
 };
 
 export const disabledWorkbenchContext: WorkbenchContextValue = {

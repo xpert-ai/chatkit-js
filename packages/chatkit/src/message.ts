@@ -269,6 +269,18 @@ export type TMessageContentMemory = {
   type: 'memory';
   data: any[];
 };
+export type TMessageContentAgentCall = {
+  type: 'agent_call';
+  /** Persistent content identifier within the parent reply. */
+  id: string;
+  /** Direct parent execution. */
+  executionId: string;
+  /** Execution whose transcript is referenced. */
+  runId: string;
+  sourceToolCallId?: string;
+  invocationKind: 'sub_agent' | 'external_assistant';
+};
+
 export type TMessageContentReasoning = {
   id?: string;
   xpertName?: string;
@@ -286,6 +298,7 @@ export type TMessageContentComplex = (
   | import('./realtime-voice').CallEndedContent
   | TMessageContentText
   | TMessageContentReasoning
+  | TMessageContentAgentCall
   | MessageContentImageUrl
   | TMessageContentComponent
   | TMessageContentFileActivity

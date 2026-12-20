@@ -6,12 +6,147 @@ import {
 } from '../../../lib/agent-runs';
 import { THREAD_CONTEXT_USAGE_EVENT_TYPE } from '../../../lib/thread-context-usage';
 import {
+  WorkbenchContext,
+  disabledWorkbenchContext,
+} from '../../../workbench/context';
+import { collectExternalAssistantRuns } from '../../../workbench/external-assistant/external-assistant-runs';
+import {
   chatkitLanguage,
   createToolComponent,
+  render,
   renderAssistant,
 } from './ai.test-fixture';
+import { AssistantMessage } from './ai';
 
 describe('AssistantMessage tool components', () => {
+  it('renders a sub-agent execution at its dispatch position without a trailing aggregate row', () => {
+    const dispatch = {
+      ...createToolComponent('dispatch', {
+        status: 'success',
+      }),
+      executionId: 'parent',
+    };
+    const message = {
+      id: 'parent-message',
+      type: 'assistant' as const,
+      status: 'success',
+      executionId: 'parent',
+      content: [dispatch, { type: 'text' as const, text: 'Parent answer.' }],
+      agentRuns: [
+        {
+          id: 'child',
+          parentId: 'parent',
+          invocationKind: 'sub_agent' as const,
+          sourceToolCallId: 'dispatch',
+          title: 'Inline worker',
+          status: 'success',
+        },
+      ],
+    };
+    const runs = collectExternalAssistantRuns([message]);
+    const onOpen = vi.fn();
+
+    render(
+      <WorkbenchContext.Provider
+        value={{
+          ...disabledWorkbenchContext,
+          externalAssistantsEnabled: true,
+          openExternalAssistant: onOpen,
+          externalAssistantRuns: runs,
+          externalAssistantMessageRunIds: new Map([
+            ['parent-message', ['child']],
+          ]),
+          externalAssistantAnchorRunIds: new Map([
+            ['parent-message', ['child']],
+          ]),
+        }}
+      >
+        <AssistantMessage
+          message={message}
+          messages={[message]}
+          collapseProcess
+          showStreamingIndicator={false}
+        />
+      </WorkbenchContext.Provider>,
+    );
+
+    const row = screen.getByText('Inline worker').closest('button');
+    expect(row).not.toBeNull();
+    expect(row).not.toBeVisible();
+    expect(screen.getByText('Parent answer.')).toBeInTheDocument();
+    expect(screen.queryByText(/sub-agents/)).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Process|message\.process\.title/ }),
+    );
+    expect(row).toBeVisible();
+    fireEvent.click(row!);
+    expect(onOpen).toHaveBeenCalledWith('child');
+  });
+
+  it('folds a sub-agent row into the process when the dispatch was emitted earlier', () => {
+    const message = {
+      id: 'parent-message-without-local-dispatch',
+      type: 'assistant' as const,
+      status: 'success',
+      executionId: 'parent',
+      content: [{ type: 'text' as const, text: 'Parent answer.' }],
+      agentRuns: [
+        {
+          id: 'child',
+          parentId: 'parent',
+          invocationKind: 'sub_agent' as const,
+          title: 'Earlier worker',
+          status: 'success',
+        },
+      ],
+    };
+    const onOpen = vi.fn();
+
+    render(
+      <WorkbenchContext.Provider
+        value={{
+          ...disabledWorkbenchContext,
+          externalAssistantsEnabled: true,
+          openExternalAssistant: onOpen,
+          externalAssistantRuns: [
+            {
+              id: 'child',
+              info: message.agentRuns[0],
+              anchorMessageId: message.id,
+              segments: [],
+            },
+          ],
+          externalAssistantMessageRunIds: new Map([[message.id, ['child']]]),
+        }}
+      >
+        <AssistantMessage
+          message={message}
+          messages={[message]}
+          collapseProcess
+          showStreamingIndicator={false}
+        />
+      </WorkbenchContext.Provider>,
+    );
+
+    const row = screen.getByText('Earlier worker').closest('button');
+    expect(row).not.toBeNull();
+    expect(row).not.toBeVisible();
+    expect(screen.getByText('Parent answer.')).toBeVisible();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Process|message\.process\.title/ }),
+    );
+
+    expect(row).toBeVisible();
+    expect(
+      row!.compareDocumentPosition(screen.getByText('Parent answer.')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(row!);
+    expect(onOpen).toHaveBeenCalledWith('child');
+  });
+
   it('updates the running agent run duration over time', () => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
     vi.setSystemTime(new Date('2026-04-24T12:24:54.398Z'));

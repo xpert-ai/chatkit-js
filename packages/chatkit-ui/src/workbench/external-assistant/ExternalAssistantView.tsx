@@ -8,6 +8,7 @@ import {
 import { ExternalAssistantCancelButton } from '../../components/thread/messages/external-assistant-cancel-button';
 import { ExecutionPath } from './ExecutionPath';
 import { useCancelExternalAssistant } from './useCancelExternalAssistant';
+import { useAgentTranscript } from './useAgentTranscript';
 import { useExternalAssistantRunSync } from './useExternalAssistantRunSync';
 import type { AgentRunInfo } from '../../lib/agent-runs';
 import type { Client } from '@xpert-ai/xpert-sdk';
@@ -18,12 +19,12 @@ import {
   ArrowLeft,
   Bot,
 } from '@xpert-ai/chatkit-primitives/components/ui/icons';
+import { resolveExternalAssistantAvatar } from '../../components/thread/messages/external-assistant-avatar';
 import type { ChatKitOptions, ChatkitMessage } from '@xpert-ai/chatkit-types';
 import { MessageList } from '../../components/thread/MessageList';
 import {
   AgentRunStatus,
   ExternalAssistantAvatar,
-  ExternalAssistantRunRow,
 } from '../../components/thread/messages/external-assistant-run-row';
 import {
   getAgentRunTitle,
@@ -32,6 +33,7 @@ import {
 import { isNearBottom } from '../../lib/scroll';
 import { cn } from '../../lib/utils';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
+import { ExternalAssistantRunList } from './ExternalAssistantRunList';
 import {
   toExternalAssistantMessages,
   type ExternalAssistantRun,
@@ -89,13 +91,18 @@ export function ExternalAssistantView({
   const worker = isChild ? run.info.worker : undefined;
   const viewTitle = t(
     !conversation &&
-      runs.some((item) => item.info.invocationKind === 'sub_agent')
+      (run
+        ? isChild
+        : runs.some((item) => item.info.invocationKind === 'sub_agent'))
       ? 'workbench.externalAssistants.runsTitle'
       : 'workbench.externalAssistants.title',
   );
   const assistant = useAssistantInfo(
     client,
-    isExternal ? run.info.xpertId : undefined,
+    // Reading a delegated transcript does not grant access to the expert profile.
+    isExternal && run.info.transcriptVersion === undefined
+      ? run.info.xpertId
+      : undefined,
   );
   const presentation = resolveMessagePresentation(
     messagePresentation,
@@ -127,9 +134,21 @@ export function ExternalAssistantView({
     (run
       ? getAgentRunTitle(run.info, t('message.agentRun.defaultTitle'))
       : viewTitle);
+  const detail = useAgentTranscript({
+    client,
+    threadId,
+    run,
+    runs,
+    active: active && !conversation,
+  });
   const transcript = React.useMemo(
-    () => (run ? toExternalAssistantMessages(run) : []),
-    [run],
+    () =>
+      detail.enabled
+        ? detail.messages
+        : run
+          ? toExternalAssistantMessages(run)
+          : [],
+    [detail.enabled, detail.messages, run],
   );
   const conversationMessages = React.useMemo(
     () =>
@@ -337,7 +356,24 @@ export function ExternalAssistantView({
                   : JSON.stringify(run.info.error)}
               </pre>
             )}
-            {(isChild || !isRunningRunStatus(run.info.status)) &&
+            {detail.loading && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {t('history.loading')}
+              </p>
+            )}
+            {detail.failed && (
+              <p role="alert" className="text-sm text-destructive">
+                {t('history.loadFailed')}
+              </p>
+            )}
+            {detail.incomplete && !worker?.incomplete && (
+              <p className="text-sm text-muted-foreground">
+                {t('workbench.externalAssistants.worker.incomplete')}
+              </p>
+            )}
+            {!detail.loading &&
+              !detail.failed &&
+              (isChild || !isRunningRunStatus(run.info.status)) &&
               !transcript.some(
                 (message) =>
                   message.type === 'assistant' &&
@@ -366,7 +402,7 @@ export function ExternalAssistantView({
                   : 'unknown:external-assistant',
                 kind: run.info.xpertId ? 'assistant' : 'unknown',
                 name: title ?? undefined,
-                avatar: run.info.avatar,
+                avatar: resolveExternalAssistantAvatar(run.info),
               }}
               isLoading={isRunningRunStatus(run.info.status)}
               isThreadRunning={isRunningRunStatus(run.info.status)}
@@ -381,38 +417,19 @@ export function ExternalAssistantView({
             {t('workbench.externalAssistants.unavailable')}
           </p>
         ) : (
-          <div className="mx-auto max-w-3xl space-y-2">
-            {runs.map((item) => (
-              <div key={item.id}>
-                <ExternalAssistantRunRow
-                  info={item.info}
-                  onOpen={onSelect}
-                  onCancel={
-                    cancellation.available &&
-                    item.info.invocationKind === 'external_assistant'
-                      ? () => {
-                          void cancellation.cancel(item.info);
-                        }
-                      : undefined
-                  }
-                  cancelPending={cancellation.request(item.id)?.pending}
-                  cancelRequested={Boolean(
-                    cancellation.request(item.id) &&
-                    !cancellation.request(item.id)?.error,
-                  )}
-                />
-                {cancellation.request(item.id)?.error && (
-                  <p role="alert" className="px-2 text-sm text-destructive">
-                    {cancellation.request(item.id)?.error}
-                  </p>
-                )}
-              </div>
-            ))}
-            {!runs.length && (
-              <p className="text-sm text-muted-foreground">
-                {t('workbench.externalAssistants.empty')}
-              </p>
-            )}
+          <div className="p-2">
+            <ExternalAssistantRunList
+              runs={runs}
+              onOpen={onSelect}
+              onCancel={
+                cancellation.available
+                  ? (item) => {
+                      void cancellation.cancel(item.info);
+                    }
+                  : undefined
+              }
+              cancelRequest={(id) => cancellation.request(id)}
+            />
             {hasMore && (
               <button
                 type="button"

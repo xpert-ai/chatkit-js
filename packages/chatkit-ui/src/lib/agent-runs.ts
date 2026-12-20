@@ -40,7 +40,22 @@ const workerSchema = z.object({
     .max(100)
     .optional(),
 });
+export const agentCallSchema = z.object({
+  type: z.literal('agent_call'),
+  id: z.string().min(1),
+  executionId: z.string().min(1),
+  runId: z.string().min(1),
+  invocationKind: z.enum(['sub_agent', 'external_assistant']),
+  sourceToolCallId: z.string().optional(),
+});
+const activitySchema = z.object({
+  preview: z.string(),
+  createdAt: z.string(),
+  type: z.enum(['message', 'tool', 'result']),
+});
 export type AgentRunInfo = {
+  transcriptVersion?: number;
+  lastActivity?: z.infer<typeof activitySchema>;
   worker?: z.infer<typeof workerSchema>;
   businessOutcome?: TAgentExecutionOutcome;
   id: string;
@@ -227,6 +242,7 @@ export function normalizeAgentRunInfo(
     value.businessOutcome ?? metadata?.businessOutcome,
   );
   const invocationKind = value.invocationKind ?? metadata?.invocationKind;
+  const activity = activitySchema.safeParse(value.lastActivity);
   const worker = workerSchema.safeParse(value.worker ?? metadata?.worker);
   const sourceToolCallId =
     readTrimmedString(value.sourceToolCallId) ??
@@ -244,6 +260,10 @@ export function normalizeAgentRunInfo(
 
   return {
     id,
+    ...(typeof value.transcriptVersion === 'number'
+      ? { transcriptVersion: value.transcriptVersion }
+      : {}),
+    ...(activity.success ? { lastActivity: activity.data } : {}),
     ...(businessOutcome ? { businessOutcome } : {}),
     ...(value.isRoot === true ? { isRoot: true } : {}),
     ...(invocationKind === 'sub_agent' && worker.success

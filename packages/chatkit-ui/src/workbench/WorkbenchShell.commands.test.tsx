@@ -110,7 +110,7 @@ describe('WorkbenchShell', () => {
         expect(
           await screen.findByText('External response'),
         ).toBeInTheDocument();
-        if (i === 0) fireEvent.click(screen.getByLabelText('Close agent runs'));
+        if (i === 0) fireEvent.click(screen.getByLabelText('Close experts'));
       }
       expect(screen.getByLabelText('Draft')).toHaveValue('Keep my draft');
       expect(onClientCommand).not.toHaveBeenCalled();

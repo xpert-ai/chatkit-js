@@ -280,6 +280,7 @@ export function App({
             </GroupConversationProvider>
           ) : (
             <StreamProvider
+              agentTranscripts={options?.workbench?.externalAssistants?.enabled !== false}
               runtimeKey={runtimeKey}
               threadStateMode={
                 isParentAvailable || navigation.session ? 'memory' : 'url'

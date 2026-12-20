@@ -59,6 +59,7 @@ const defaultApiUrl =
 
 export const StreamProvider: React.FC<{
   children: ReactNode;
+  agentTranscripts?: boolean;
   apiKey?: string;
   organizationId?: string;
   apiUrl?: string;
@@ -76,6 +77,7 @@ export const StreamProvider: React.FC<{
   getClientSecret?: () => Promise<{ secret: string; organizationId?: string }>;
 }> = ({
   children,
+  agentTranscripts,
   apiKey,
   organizationId,
   apiUrl,
@@ -132,6 +134,7 @@ export const StreamProvider: React.FC<{
   return (
     <StreamSession
       key={streamScopeKey}
+      agentTranscripts={agentTranscripts}
       apiKey={apiKey ?? ''}
       organizationId={organizationId}
       apiUrl={apiUrl ?? defaultApiUrl}

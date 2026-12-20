@@ -80,6 +80,17 @@ export async function checkSessionSdk(
     'Installed SDK must include conversations.getToolDetail; install the paired tool-timeline SDK release',
   );
   assert.equal(
+    sdk.Client.supportsAgentTranscript,
+    true,
+    'Installed SDK must advertise agent transcript support',
+  );
+  for (const method of ['listAgentRuns', 'getTranscript'])
+    assert.equal(
+      typeof client.runs[method],
+      'function',
+      `Installed SDK is missing runs.${method}`,
+    );
+  assert.equal(
     typeof client.resourceCards?.execute,
     'function',
     'Installed SDK must support resourceCards.execute. Install the paired resource card action release.',

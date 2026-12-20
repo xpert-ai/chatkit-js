@@ -38,6 +38,7 @@ import {
   EXTERNAL_ASSISTANTS_VIEW_KEY,
   toWorkbenchMessages,
 } from './external-assistant/external-assistant-runs';
+import { useExternalAssistantRunSync } from './external-assistant/useExternalAssistantRunSync';
 import {
   CHATKIT_INTERNAL_PARENT_EVENT,
   normalizeChatKitHostEvent,
@@ -61,6 +62,7 @@ import { useWorkbenchViews } from './useWorkbenchViews';
 import { useWorkbenchViewTabs } from './useWorkbenchViewTabs';
 import { MAIN_CHAT_VIEW_KEY, WorkbenchPanel } from './WorkbenchPanel';
 import { WorkbenchChatProvider } from './floating-chat/context';
+import { useAgentRunIndex } from './external-assistant/useAgentTranscript';
 import { useWorkbenchClientCommands } from './shell/commands/useWorkbenchClientCommands';
 import { WorkbenchShellLayout } from './shell/layout/WorkbenchShellLayout';
 import { WORKBENCH_NARROW_BREAKPOINT as NARROW_BREAKPOINT } from './shell/layout/WorkbenchFrame';
@@ -108,13 +110,52 @@ function WorkbenchContent({
     () => toWorkbenchMessages(stream.messages ?? []),
     [stream.messages],
   );
-  const externalRuns = React.useMemo(
+  const sourceRuns = React.useMemo(
     () => collectExternalAssistantRuns(workbenchMessages),
     [workbenchMessages],
   );
+  const externalRuns = useAgentRunIndex({
+    client: stream.client,
+    threadId: stream.threadId,
+    source: sourceRuns,
+    primaryRunning: stream.isLoading,
+    active: externalAssistantsEnabled && !stream.group,
+    onUpdate: stream.reconcileAgentRun,
+  });
+  const externalAssistantMessageRunIds = React.useMemo(() => {
+    const index = new Map<string, string[]>();
+    for (const run of externalRuns) {
+      for (const segment of run.segments) {
+        const ids = index.get(segment.message.id) ?? [];
+        if (!ids.includes(run.id)) ids.push(run.id);
+        index.set(segment.message.id, ids);
+      }
+    }
+    return index;
+  }, [externalRuns]);
+  const externalAssistantAnchorRunIds = React.useMemo(() => {
+    const index = new Map<string, string[]>();
+    for (const run of externalRuns) {
+      const messageId = run.anchorMessageId ?? run.segments[0]?.message.id;
+      if (!messageId) continue;
+      const ids = index.get(messageId) ?? [];
+      if (!ids.includes(run.id)) ids.push(run.id);
+      index.set(messageId, ids);
+    }
+    return index;
+  }, [externalRuns]);
   const hasExternalRuns =
     externalAssistantsEnabled &&
     (externalRuns.length > 0 || !!groupRecord.target);
+
+  useExternalAssistantRunSync({
+    client: stream.client,
+    threadId: stream.threadId,
+    runs: externalRuns,
+    active: externalAssistantsEnabled && externalRuns.length > 0,
+    statusOnly: true,
+    onRunUpdate: stream.reconcileAgentRun,
+  });
   const enabled =
     remoteViewsEnabled || sideChatEnabled || hasExternalRuns || !!stream.group;
   const externalScope = agentRunScope(stream);
@@ -710,6 +751,9 @@ function WorkbenchContent({
       sideChats: sideChatActions,
       externalAssistantsEnabled: externalAssistantsEnabled && !stream.group,
       openExternalAssistant,
+      externalAssistantRuns: externalRuns,
+      externalAssistantMessageRunIds,
+      externalAssistantAnchorRunIds,
       openGroupAssistant: stream.group
         ? (target) => {
             groupRecord.select(target);
@@ -783,6 +827,9 @@ function WorkbenchContent({
       closeSideChatTab,
       externalAssistantsEnabled,
       openExternalAssistant,
+      externalRuns,
+      externalAssistantMessageRunIds,
+      externalAssistantAnchorRunIds,
       hasExternalRuns,
       activeViewKey,
       menuViews,

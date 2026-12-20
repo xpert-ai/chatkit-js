@@ -109,6 +109,24 @@ describe('assistant presentation', () => {
     expect(result.answer.map((unit) => unit.type)).toEqual(['entry']);
   });
 
+  it('folds a live sub-agent execution row into the process when its dispatch is on a prior message', () => {
+    const result = getAssistantPresentation(
+      reply([{ type: 'text', text: 'Root final', executionId: 'root' }], {
+        agentRuns: [
+          {
+            id: 'child',
+            parentId: 'root',
+            invocationKind: 'sub_agent',
+            status: 'success',
+          },
+        ],
+      }),
+    );
+
+    expect(result.process.map((unit) => unit.type)).toEqual(['agent']);
+    expect(result.answer.map((unit) => unit.type)).toEqual(['entry']);
+  });
+
   it.each([
     { type: 'Widget', category: 'Tool', status: 'success' },
     { type: 'McpApp', category: 'Tool', status: 'success' },

@@ -12,6 +12,7 @@ import {
 import type { ExternalAssistantRun } from './external-assistant-runs';
 
 function needsRefresh(info: AgentRunInfo) {
+  if (info.transcriptVersion !== undefined) return false;
   if (info.worker?.returnMode !== 'async')
     return isRunningRunStatus(info.status);
   const state = info.worker.notification;
@@ -26,12 +27,15 @@ export function useExternalAssistantRunSync({
   threadId,
   runs,
   active,
+  statusOnly = false,
   onRunUpdate,
 }: {
   client?: Client | null;
   threadId?: string | null;
   runs: ExternalAssistantRun[];
   active: boolean;
+  /** Poll only the small status endpoint when the Workbench is mounted but closed. */
+  statusOnly?: boolean;
   onRunUpdate?: (threadId: string, run: AgentRunInfo) => void;
 }) {
   const [confirmed, setConfirmed] = React.useState<
@@ -86,12 +90,11 @@ export function useExternalAssistantRunSync({
         const background =
           current.current.runs.find((run) => run.id === id)?.info.worker
             ?.returnMode === 'async';
+        const useStatusEndpoint =
+          !legacyStatus.current && typeof client.runs.getStatus === 'function';
         const request = (
-          background ||
-          legacyStatus.current ||
-          typeof client.runs.getStatus !== 'function'
-            ? client.runs.get(threadId, id)
-            : client.runs.getStatus(threadId, id).catch((error: unknown) => {
+          useStatusEndpoint && (statusOnly || !background)
+            ? client.runs.getStatus(threadId, id).catch((error: unknown) => {
                 if (
                   error &&
                   typeof error === 'object' &&
@@ -103,6 +106,7 @@ export function useExternalAssistantRunSync({
                 }
                 throw error;
               })
+            : client.runs.get(threadId, id)
         )
           .then((snapshot) => {
             if (
@@ -118,7 +122,8 @@ export function useExternalAssistantRunSync({
             const info = confirmedRunInfo(snapshot, run.info);
             setConfirmed((previous) => ({ ...previous, [key]: info }));
             // Keep private activity local to this view. Only the execution status repairs the thread.
-            if (!background) current.current.onRunUpdate?.(threadId, info);
+            if (!background || statusOnly)
+              current.current.onRunUpdate?.(threadId, info);
             else if (run.info.status !== info.status)
               current.current.onRunUpdate?.(threadId, {
                 id,
@@ -135,7 +140,7 @@ export function useExternalAssistantRunSync({
         return request;
       }),
     );
-  }, [client, threadId, scope]);
+  }, [client, threadId, scope, statusOnly]);
 
   React.useEffect(() => {
     if (!active || !client || !threadId || runningIds === '[]') return;
