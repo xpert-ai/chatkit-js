@@ -1,4 +1,8 @@
 {
+    "startup": {
+        "loadFailed": "聊天界面加载失败。",
+        "reload": "重新加载"
+    },
     "widget": {
         "actionFailed": "操作提交失败。",
         "actionTooLarge": "提交的数据过大。",

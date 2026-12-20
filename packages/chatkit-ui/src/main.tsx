@@ -1,4 +1,5 @@
 import React from 'react';
+import { failStartupImport, StartupBoundary } from './StartupBoundary';
 import ReactDOM from 'react-dom/client';
 import { NuqsAdapter } from 'nuqs/adapters/react';
 import type { ChatKitOptions } from '@xpert-ai/chatkit-types';
@@ -8,7 +9,14 @@ import { HostedApp } from './HostedApp';
 import './index.css';
 import { ParentMessengerProvider } from './providers/ParentMessenger';
 import { useParentMessenger } from './hooks/useParentMessenger';
-import { SharedConversationFrame } from './components/sharing/SharedConversationFrame';
+
+const SharedConversationFrame = React.lazy(async () => ({
+  default: (
+    await import('./components/sharing/SharedConversationFrame').catch(
+      failStartupImport,
+    )
+  ).SharedConversationFrame,
+}));
 
 /**
  * Decode base64 options from URL hash
@@ -69,16 +77,25 @@ const AppContainer = () => {
   );
 };
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
+const root = document.getElementById('root');
+if (!root) throw new Error('Missing ChatKit root element.');
+ReactDOM.createRoot(root).render(
   <React.StrictMode>
-    {isSharedConversation ? (
-      <SharedConversationFrame />
-    ) : (
-      <NuqsAdapter>
-        <ParentMessengerProvider channelId={initialFrameParams.channelId}>
-          <AppContainer />
-        </ParentMessengerProvider>
-      </NuqsAdapter>
-    )}
+    <StartupBoundary theme={initialOptions?.theme}>
+      {isSharedConversation ? (
+        <React.Suspense fallback={null}>
+          <SharedConversationFrame />
+        </React.Suspense>
+      ) : (
+        <NuqsAdapter>
+          <ParentMessengerProvider
+            channelId={initialFrameParams.channelId}
+            initialOptions={initialOptions}
+          >
+            <AppContainer />
+          </ParentMessengerProvider>
+        </NuqsAdapter>
+      )}
+    </StartupBoundary>
   </React.StrictMode>,
 );

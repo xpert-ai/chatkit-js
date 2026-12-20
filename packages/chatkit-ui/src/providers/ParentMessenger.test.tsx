@@ -106,6 +106,54 @@ describe('ParentMessengerProvider', () => {
     window.dispatchEvent(event);
   }
 
+  it.each([false, true])(
+    'holds early thread commands until mount and drops them after runtime replacement (%s)',
+    async (replace) => {
+      let ready: (() => void) | undefined;
+      function Probe() {
+        ready = useParentMessenger().markSurfaceReady;
+        return null;
+      }
+      render(
+        <ParentMessengerProvider initialOptions={null}>
+          <Probe />
+        </ParentMessengerProvider>,
+      );
+      selectThread('early', 'other-thread');
+      expect(mocks.stream.reset).not.toHaveBeenCalled();
+      if (replace) {
+        const event = new MessageEvent('message', {
+          origin: 'https://example.com',
+          data: {
+            __xpaiChatKit: true,
+            type: 'command',
+            command: 'onSetOptions',
+            nonce: 'replace',
+            data: { api: { apiUrl: '/api', xpertId: 'another' } },
+          },
+        });
+        Object.defineProperty(event, 'source', { value: parentWindow });
+        window.dispatchEvent(event);
+      }
+      act(() => {
+        ready?.();
+        ready?.();
+      });
+      await waitFor(() =>
+        expect(parentWindow.postMessage).toHaveBeenCalledWith(
+          expect.objectContaining({
+            nonce: 'early',
+            ...(replace
+              ? { error: expect.any(Error) }
+              : { response: { ok: true } }),
+          }),
+          expect.any(String),
+        ),
+      );
+      expect(mocks.stream.loadThread).toHaveBeenCalledTimes(replace ? 0 : 1);
+    },
+  );
+
   it('blocks an embedding host thread change when the Workbench cannot save', async () => {
     const prepare = vi.fn(async () => false);
     function Probe() {

@@ -1,4 +1,8 @@
 {
+  "startup": {
+    "loadFailed": "聊天介面載入失敗。",
+    "reload": "重新載入"
+  },
   "group": {
     "snapshotResource": {
       "record": "業務記錄",

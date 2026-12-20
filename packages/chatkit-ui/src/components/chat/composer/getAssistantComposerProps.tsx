@@ -38,6 +38,7 @@ type AssistantComposerProps = Pick<
     | 'theme'
     | 'missingConfig'
     | 'isHistoryLoading'
+    | 'deferCatalogReads'
     | 'composer'
     | 'xpertPlatformClient'
     | 'stream'
@@ -159,6 +160,7 @@ export function getAssistantComposerProps({
   composerInputRef,
   missingConfig,
   isHistoryLoading,
+  deferCatalogReads,
   hasPendingInteractiveRequest,
   handleComposerInput,
   handleComposerCompositionStart,
@@ -420,7 +422,7 @@ export function getAssistantComposerProps({
       project:
         projectsEnabled && (isProjectScopeLocked || !isProjectSelectionLocked)
           ? {
-              ready: stream.isReady,
+              ready: stream.isReady && !deferCatalogReads,
               client: xpertPlatformClient,
               xpertId: stream.assistantId,
               activeProjectId,

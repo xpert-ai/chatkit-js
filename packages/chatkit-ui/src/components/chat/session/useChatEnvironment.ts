@@ -1,5 +1,6 @@
 import type { ChatKitOptions } from '@xpert-ai/chatkit-types';
 import * as React from 'react';
+import { AssistantInfoContext } from '../../../hooks/useAssistantInfo';
 import { useStreamManager } from '../../../hooks/useStream';
 import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
 import { getMissingApiConfigurationKind } from '../../../lib/api-config';
@@ -35,6 +36,12 @@ export function useChatEnvironment({
 
   const { setStream } = useStreamManager();
   const stream = useStreamContext();
+  const profile = React.useContext(AssistantInfoContext);
+  const deferCatalogReads = Boolean(
+    profile?.deferCatalogReads &&
+    profile.client === stream.client &&
+    profile.id === stream.assistantId,
+  );
   const activeProjectId = stream.projectScopeResolved
     ? stream.projectId
     : (stream.projectId ?? configuredProjectId);
@@ -86,6 +93,7 @@ export function useChatEnvironment({
   const showMissingConfig = !isClientSecretInitializing && missingConfig;
   return {
     stream,
+    deferCatalogReads,
     setStream,
     activeProjectId,
     history,
