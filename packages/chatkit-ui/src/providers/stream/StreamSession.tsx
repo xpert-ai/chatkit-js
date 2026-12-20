@@ -323,7 +323,6 @@ export const StreamSession = ({
     ...transport,
     assistantId,
     hydrateConversationProject,
-    projectId,
     initialThread,
     apiUrl,
   });
@@ -447,6 +446,15 @@ export const StreamSession = ({
     assistantId,
     projectId: conversationProject.projectId,
     projectScopeResolved: conversationProject.resolved,
+    viewDiscoveryReady: Boolean(
+      !bindingChanged &&
+        !isResolvingProjectConversation &&
+        host.historyLoad.status === 'loading' &&
+        scope.threadId === initialHistoryThread &&
+        scope.conversationId &&
+        conversationProject.fromHistory &&
+        conversationProject.projectId,
+    ),
     runtimeScopeReady:
       !bindingChanged &&
       !isResolvingProjectConversation &&

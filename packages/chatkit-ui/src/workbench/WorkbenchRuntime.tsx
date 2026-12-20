@@ -15,6 +15,7 @@ export type WorkbenchRuntime = Pick<
   | 'conversation'
   | 'messages'
   | 'runtimeScopeReady'
+  | 'viewDiscoveryReady'
   | 'historyLoad'
   | 'historyMessagePagination'
   | 'loadMoreConversationMessages'

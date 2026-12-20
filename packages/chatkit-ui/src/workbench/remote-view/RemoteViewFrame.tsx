@@ -1,3 +1,4 @@
+import type { TakeInitialManifest } from './useInitialViewManifest';
 import { hasViewTarget, viewAccessStatus } from './recovery';
 import { createLocalDraftBridge } from '@xpert-ai/xpert-sdk/workbench/browser';
 import { viewProjectType, ViewRecoveryNotice } from './ProjectViewRecovery';
@@ -62,6 +63,7 @@ type RemoteViewFrameProps = {
   hostId: string;
   runtimeScope?: XpertViewRuntimeScopeInput;
   contextReady?: boolean;
+  takeInitialManifest?: TakeInitialManifest;
   locale: string;
   title: string;
   hostEvent: XpertRemoteViewHostEventMessage | null;
@@ -90,6 +92,7 @@ export function RemoteViewFrame({
   hostId,
   runtimeScope,
   contextReady = true,
+  takeInitialManifest,
   locale,
   title,
   hostEvent,
@@ -291,14 +294,30 @@ export function RemoteViewFrame({
 
     // A long-lived Workbench may retain an older slot listing after deployment.
     // Revalidate the exact manifest before loading code; never broaden its allowlist locally.
-    void viewHosts
-      .getManifest('agent', hostId, listedManifest.key, {
+    const readManifest = () =>
+      takeInitialManifest?.(
+        viewHosts,
+        hostId,
+        listedManifest.key,
+        runtimeScope,
+        controller.signal,
+      ) ??
+      viewHosts.getManifest('agent', hostId, listedManifest.key, {
         signal: controller.signal,
         runtimeScope,
-      })
+      });
+    // StrictMode discards the first mount. Don't spend the one-shot response
+    // or cancel its shared request until the frame survives that cleanup.
+    const exactManifest = takeInitialManifest
+      ? Promise.resolve().then(() =>
+          controller.signal.aborted ? null : readManifest(),
+        )
+      : readManifest();
+    void exactManifest
       .then(async (current) => {
         if (controller.signal.aborted) return null;
         if (
+          !current ||
           current.key !== listedManifest.key ||
           current.hostType !== 'agent' ||
           current.visible === false ||
@@ -352,6 +371,7 @@ export function RemoteViewFrame({
   }, [
     hostId,
     listedManifest,
+    takeInitialManifest,
     revokeSession,
     runtimeScope,
     contextReady,

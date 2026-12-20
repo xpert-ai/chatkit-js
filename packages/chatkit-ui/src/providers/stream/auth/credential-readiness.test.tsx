@@ -66,6 +66,35 @@ describe('thread history restoration', () => {
     expect(mocks.sendCommand).toHaveBeenCalledTimes(1);
   });
 
+  it('restores the server project under the first issued organization before messages finish', async () => {
+    mocks.isParentAvailable = true;
+    mocks.sendCommand.mockResolvedValue({
+      secret: 'cs-x-ready',
+      organizationId: 'org',
+    });
+    const messages = deferred<ReturnType<typeof history>>();
+    mocks.searchMessages.mockReturnValue(messages.promise);
+    mocks.getThread.mockImplementation(async () => ({
+      metadata: { id: 'record' },
+      conversation: {
+        id: 'record',
+        threadId: 'thread-1',
+        projectId: 'server-project',
+        status: 'idle',
+      },
+    }));
+    render(provider('thread-1', ''));
+    await waitFor(() => expect(mocks.searchMessages).toHaveBeenCalledOnce());
+    expect(stream.organizationId).toBe('org');
+    expect(stream.projectId).toBe('server-project');
+    expect(stream.viewDiscoveryReady).toBe(true);
+    expect(stream.runtimeScopeReady).toBe(false);
+    await act(async () => messages.resolve(history('thread-1')));
+    await waitFor(() => expect(stream.runtimeScopeReady).toBe(true));
+    expect(mocks.getConversation).not.toHaveBeenCalled();
+    expect(mocks.sendCommand).toHaveBeenCalledOnce();
+  });
+
   it('also initializes credentials for the direct conversation history entry point', async () => {
     mocks.isParentAvailable = true;
     mocks.sendCommand.mockResolvedValue('cs-x-ready');

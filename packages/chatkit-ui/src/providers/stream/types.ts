@@ -136,6 +136,8 @@ export type StreamContextType = {
   projectScopeResolved?: boolean;
   /** False while restoring a thread's conversation and Project scope. */
   runtimeScopeReady: boolean;
+  /** History has confirmed this thread's project. Only read-only discovery may start. */
+  viewDiscoveryReady?: boolean;
   apiKey: string;
   organizationId?: string;
   threadId: string | null;

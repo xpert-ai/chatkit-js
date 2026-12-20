@@ -209,6 +209,8 @@ function WorkbenchContent({
     enabled:
       remoteViewsEnabled && authenticated && Boolean(stream.assistantId.trim()),
     ready: stream.runtimeScopeReady !== false,
+    preload: stream.viewDiscoveryReady,
+    navigation: options?.workbench?.navigation,
     locale,
     revision: reloadVersion,
   });
@@ -933,6 +935,7 @@ function WorkbenchContent({
       locale={locale}
       hostEvent={hostEvent}
       viewHosts={viewHosts}
+      takeInitialManifest={discovery.takeInitialManifest}
       error={error}
       projectAccessDenied={discovery.projectAccessDenied}
       loading={loading}

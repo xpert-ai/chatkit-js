@@ -1,3 +1,4 @@
+import type { TakeInitialManifest } from './remote-view/useInitialViewManifest';
 import {
   WorkbenchTabMenuProvider,
   type WorkbenchMenuTab,
@@ -124,6 +125,7 @@ type WorkbenchPanelProps = {
   hostId: string;
   runtimeScope: XpertViewRuntimeScopeInput;
   contextReady?: boolean;
+  takeInitialManifest?: TakeInitialManifest;
   reloadVersion?: number;
   locale: string;
   hostEvent: XpertRemoteViewHostEventMessage | null;
@@ -190,6 +192,7 @@ export function WorkbenchPanel({
   hostId,
   runtimeScope,
   contextReady = true,
+  takeInitialManifest,
   reloadVersion = 0,
   locale,
   hostEvent,
@@ -781,6 +784,7 @@ export function WorkbenchPanel({
                 title={resolveManifestText(view.title, view.key, locale)}
                 hostEvent={hostEvent}
                 viewHosts={viewHosts}
+                takeInitialManifest={takeInitialManifest}
                 onNotify={onNotify}
                 onClientCommand={(command, payload, manifest) =>
                   onClientCommand(command, payload, {

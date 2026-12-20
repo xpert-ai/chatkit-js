@@ -1,3 +1,5 @@
+import { StrictMode } from 'react';
+import type { TakeInitialManifest } from './useInitialViewManifest';
 import {
   act,
   fireEvent,
@@ -53,11 +55,16 @@ function createViewHosts() {
   } satisfies RemoteViewHostsClient;
 }
 
-function frame(viewHosts: RemoteViewHostsClient, listedManifest = manifest) {
+function frame(
+  viewHosts: RemoteViewHostsClient,
+  listedManifest = manifest,
+  takeInitialManifest?: TakeInitialManifest,
+) {
   return (
     <ThemeProvider>
       <RemoteViewFrame
         manifest={listedManifest}
+        takeInitialManifest={takeInitialManifest}
         hostId="agent-1"
         runtimeScope={runtimeScope}
         locale="en-US"
@@ -72,6 +79,16 @@ function frame(viewHosts: RemoteViewHostsClient, listedManifest = manifest) {
 }
 
 describe('RemoteViewFrame loading identity', () => {
+  it('only lets the committed frame consume a prefetched manifest under StrictMode', async () => {
+    const viewHosts = createViewHosts();
+    const take = vi.fn().mockResolvedValueOnce(manifest);
+    render(<StrictMode>{frame(viewHosts, manifest, take)}</StrictMode>);
+    await screen.findByTitle('Documents');
+    expect(take).toHaveBeenCalledOnce();
+    expect(viewHosts.getManifest).not.toHaveBeenCalled();
+    expect(viewHosts.getRemoteComponentEntry).toHaveBeenCalledOnce();
+  });
+
   it('keeps an initialized frame interactive when equal listings are recreated', async () => {
     const viewHosts = createViewHosts();
     const { rerender } = render(frame(viewHosts));
