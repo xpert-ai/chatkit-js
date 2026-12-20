@@ -223,6 +223,8 @@
             "clientCommandUnavailable": "未配置客户端命令 {{commandKey}} 的处理器。"
         },
         "externalAssistants": {
+            "backParent": "返回上级执行",
+            "allRuns": "全部记录",
             "worker": {
                 "fork": "继承父对话",
                 "task": "仅任务输入",

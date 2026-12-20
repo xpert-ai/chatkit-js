@@ -59,6 +59,7 @@ export function AssistantProcess({
             <button
               type="button"
               className="group/process inline-flex shrink-0 max-w-full items-center gap-1 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              data-process-toggle=""
               aria-expanded={expanded}
               aria-controls={
                 renderContent ? `${contentId} ${contentId}-content` : contentId

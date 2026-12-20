@@ -125,7 +125,7 @@ export function hasVisibleAgentRunDetails(info: AgentRunInfo) {
 }
 
 export function getAgentRunTitle(info: AgentRunInfo, fallback?: string) {
-  return (
+  const name =
     (info.invocationKind === 'external_assistant'
       ? info.xpertName?.trim()
       : undefined) ||
@@ -133,8 +133,11 @@ export function getAgentRunTitle(info: AgentRunInfo, fallback?: string) {
     info.xpertName?.trim() ||
     info.agentKey?.trim() ||
     fallback ||
-    null
-  );
+    null;
+  const task = info.taskTitle?.trim();
+  return name && task && name !== task
+    ? name + ' · ' + task
+    : (name ?? task ?? null);
 }
 
 export function getAgentRunDuration(info: AgentRunInfo, now?: number) {

@@ -64,7 +64,7 @@ it.each(['transcript', 'bubbles'] as const)(
       expect(header).toContainElement(screen.getByText(label));
     }
     fireEvent.click(screen.getByRole('button', { name: 'Main chat' }));
-    expect(onShowMessage).toHaveBeenCalledWith('parent-message');
+    expect(onShowMessage).toHaveBeenCalledWith('parent-message', 'review');
     const input = screen.getByText('Review this draft');
     expect(input.closest('[data-human-bubble]')).toHaveClass(
       'rounded-chat-panel',

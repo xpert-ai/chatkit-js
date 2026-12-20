@@ -56,6 +56,10 @@ const activitySchema = z.object({
 });
 export type AgentRunInfo = {
   transcriptVersion?: number;
+  taskTitle?: string;
+  parentRunId?: string;
+  rootRunId?: string;
+  anchorMessageId?: string;
   lastActivity?: z.infer<typeof activitySchema>;
   worker?: z.infer<typeof workerSchema>;
   businessOutcome?: TAgentExecutionOutcome;
@@ -239,6 +243,16 @@ export function normalizeAgentRunInfo(
   const startedAt = readTrimmedString(value.startedAt);
   const endedAt = readTrimmedString(value.endedAt);
   const metadata = isRecord(value.metadata) ? value.metadata : undefined;
+  const label = value.taskTitle ?? metadata?.taskTitle;
+  const taskTitle =
+    typeof label === 'string' &&
+    label.length <= 120 &&
+    !/[\p{Cc}\p{Cf}]/u.test(label)
+      ? label.trim().replace(/\s+/g, ' ')
+      : undefined;
+  const parentRunId = readTrimmedString(value.parentRunId);
+  const rootRunId = readTrimmedString(value.rootRunId);
+  const anchorMessageId = readTrimmedString(value.anchorMessageId);
   const businessOutcome = parseAgentExecutionOutcome(
     value.businessOutcome ?? metadata?.businessOutcome,
   );
@@ -284,6 +298,10 @@ export function normalizeAgentRunInfo(
     ...(xpertName ? { xpertName } : {}),
     ...(avatar ? { avatar } : {}),
     ...(title ? { title } : {}),
+    ...(taskTitle ? { taskTitle } : {}),
+    ...(parentRunId ? { parentRunId } : {}),
+    ...(rootRunId ? { rootRunId } : {}),
+    ...(anchorMessageId ? { anchorMessageId } : {}),
     ...(status ? { status } : {}),
     ...(elapsedTime !== undefined ? { elapsedTime } : {}),
     ...(value.error !== undefined ? { error: value.error } : {}),
@@ -345,6 +363,10 @@ export function mergeAgentRunInfo(
     xpertName: incoming.xpertName ?? previous.xpertName,
     avatar: incoming.avatar ?? previous.avatar,
     title: incoming.title ?? previous.title,
+    taskTitle: incoming.taskTitle ?? previous.taskTitle,
+    parentRunId: incoming.parentRunId ?? previous.parentRunId,
+    rootRunId: incoming.rootRunId ?? previous.rootRunId,
+    anchorMessageId: incoming.anchorMessageId ?? previous.anchorMessageId,
     status: incoming.status ?? previous.status,
     businessOutcome: incoming.businessOutcome ?? previous.businessOutcome,
     elapsedTime: incoming.elapsedTime ?? previous.elapsedTime,

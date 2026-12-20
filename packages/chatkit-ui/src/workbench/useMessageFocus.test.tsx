@@ -159,3 +159,68 @@ describe('message focus', () => {
     expect(response).toEqual({ success: false, code: 'stale_context' });
   });
 });
+
+it('pages to a collapsed call, expands only its process, and highlights the exact run', async () => {
+  const input = fixture();
+  const toggle = document.createElement('button');
+  toggle.dataset.processToggle = '';
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.onclick = () => toggle.setAttribute('aria-expanded', 'true');
+  const row = document.createElement('div');
+  row.dataset.agentCallId = 'run';
+  row.scrollIntoView = vi.fn();
+  input.loadMore.mockImplementation(async () => {
+    const anchor = document.createElement('div');
+    anchor.dataset.messageNavigationId = target.messageId;
+    anchor.dataset.assistantPresentation = 'final-answer';
+    const other = document.createElement('div');
+    other.dataset.agentCallId = 'unrelated';
+    anchor.append(toggle, other, row);
+    input.rootRef.current.append(anchor);
+    input.history = { ...input.history, loadedCount: 20, hasMore: false };
+  });
+  const { result } = renderHook(() => useMessageFocus({ ...input }));
+  let completed: Promise<unknown> | undefined;
+  act(() => {
+    completed = result.current({ ...target, runId: 'run' });
+  });
+  await waitFor(() => expect(row.dataset.messageFocused).toBe('true'));
+  await expect(completed).resolves.toMatchObject({ success: true });
+  expect(input.loadMore).toHaveBeenCalledOnce();
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  expect(row.scrollIntoView).toHaveBeenCalledOnce();
+  expect(row.dataset.messageFocused).toBe('true');
+});
+
+it('targets the live main call before persisted ids and pagination arrive', async () => {
+  const input = fixture();
+  const detail = document.createElement('section');
+  detail.dataset.externalAssistantExecution = 'another';
+  const row = document.createElement('div');
+  row.dataset.agentCallId = 'run';
+  row.scrollIntoView = vi.fn();
+  detail.append(row.cloneNode());
+  const open = document.createElement('button');
+  open.focus = vi.fn();
+  row.append(open);
+  const message = document.createElement('div');
+  message.dataset.messageNavigationId = 'temporary';
+  message.append(row);
+  input.rootRef.current.append(detail, message);
+  const { result } = renderHook(() =>
+    useMessageFocus({
+      ...input,
+      historyReady: false,
+      history: { ...input.history, threadId: null },
+    }),
+  );
+  let done: Promise<unknown> | undefined;
+  act(() => {
+    done = result.current({ ...target, runId: 'run' });
+  });
+  await expect(done).resolves.toMatchObject({ success: true });
+  expect(open.focus).toHaveBeenCalledWith({ preventScroll: true });
+  expect(row.dataset.messageFocused).toBe('true');
+  expect(row.scrollIntoView).toHaveBeenCalledOnce();
+  expect(input.loadMore).not.toHaveBeenCalled();
+});

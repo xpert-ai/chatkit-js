@@ -223,6 +223,8 @@
             "clientCommandUnavailable": "No handler is configured for client command {{commandKey}}."
         },
         "externalAssistants": {
+            "backParent": "Back to parent run",
+            "allRuns": "All runs",
             "worker": {
                 "fork": "Inherited history",
                 "task": "Task only",

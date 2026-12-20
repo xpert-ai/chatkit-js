@@ -125,6 +125,7 @@ export function ExternalAssistantRunRow({
   return (
     <div
       className="flex min-w-0 items-center gap-2"
+      data-agent-call-id={info.id}
       data-invocation-kind={info.invocationKind}
     >
       <button

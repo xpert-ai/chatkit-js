@@ -238,7 +238,9 @@ export function useChatViewport({
     const handleTimelineInteraction = (event: Event) => {
       if (
         event.target instanceof Element &&
-        event.target.closest('[data-tool-timeline]')
+        event.target.closest(
+          '[data-tool-timeline], [data-process-toggle], [data-agent-call-id]',
+        )
       ) {
         disableAutoFollow();
       }
@@ -269,6 +271,7 @@ export function useChatViewport({
     updateAutoScrollState();
     viewport.addEventListener('wheel', handleWheel, { passive: true });
     viewport.addEventListener('click', handleTimelineInteraction);
+    viewport.addEventListener('focusin', handleTimelineInteraction);
     viewport.addEventListener('pointerdown', handlePointerDown, {
       passive: true,
     });
@@ -291,6 +294,7 @@ export function useChatViewport({
       cancelPendingAutoScroll();
       viewport.removeEventListener('wheel', handleWheel);
       viewport.removeEventListener('click', handleTimelineInteraction);
+      viewport.removeEventListener('focusin', handleTimelineInteraction);
       viewport.removeEventListener('pointerdown', handlePointerDown);
       viewport.removeEventListener('scroll', updateAutoScrollState);
       viewport.removeEventListener('touchstart', handleTouchStart);

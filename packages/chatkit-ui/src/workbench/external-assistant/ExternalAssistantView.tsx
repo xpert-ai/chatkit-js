@@ -6,7 +6,7 @@ import {
   normalizeChatkitAvatar,
 } from '../../components/ui/chatkit-avatar';
 import { ExternalAssistantCancelButton } from '../../components/thread/messages/external-assistant-cancel-button';
-import { ExecutionPath } from './ExecutionPath';
+import { executionPath, ExecutionPath } from './ExecutionPath';
 import { useCancelExternalAssistant } from './useCancelExternalAssistant';
 import { useAgentTranscript } from '../agent-runs/useAgentTranscript';
 import { useExternalAssistantRunSync } from '../agent-runs/legacy/useExternalAssistantRunSync';
@@ -30,7 +30,7 @@ import {
   getAgentRunTitle,
   isRunningRunStatus,
 } from '../../lib/agent-run-render-tree';
-import { isNearBottom } from '../../lib/scroll';
+import { useExecutionScroll } from './useExecutionScroll';
 import { cn } from '../../lib/utils';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import { ExternalAssistantRunList } from './ExternalAssistantRunList';
@@ -63,7 +63,7 @@ export function ExternalAssistantView({
   runs: ExternalAssistantRun[];
   selectedId: string | null;
   onSelect: (id: string | null) => void;
-  onShowMessage?: (messageId: string) => void;
+  onShowMessage?: (messageId: string, runId: string) => void;
   messages: ChatkitMessage[];
   organizationId?: string;
   apiUrl?: string;
@@ -108,27 +108,13 @@ export function ExternalAssistantView({
     messagePresentation,
     readAssistantMessagePresentation(assistant?.config),
   );
-  const scrollRef = React.useRef<HTMLDivElement>(null);
-  const contentRef = React.useRef<HTMLDivElement>(null);
-  const followRef = React.useRef(true);
-  React.useLayoutEffect(() => {
-    followRef.current = true;
-  }, [selectedId]);
-  React.useLayoutEffect(() => {
-    const element = scrollRef.current;
-    if (active && element && followRef.current)
-      element.scrollTop = run ? element.scrollHeight : 0;
-  }, [run, active]);
-  React.useEffect(() => {
-    const content = contentRef.current;
-    if (!content || !active || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => {
-      if (scrollRef.current && followRef.current)
-        scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    });
-    observer.observe(content);
-    return () => observer.disconnect();
-  }, [selectedId, active]);
+  const path = run && executionPath(run, runs);
+  const parent = path?.ancestors.at(-1);
+  const { scrollRef, contentRef, followRef, onScroll } = useExecutionScroll(
+    threadId,
+    conversation?.conversationId ?? selectedId,
+    active,
+  );
   const title =
     conversation?.title ??
     (run
@@ -165,7 +151,12 @@ export function ExternalAssistantView({
       )
       ?.scrollIntoView({ block: 'center' });
     followRef.current = false;
-  }, [conversation?.executionId, conversation?.messageId]);
+  }, [
+    conversation?.executionId,
+    conversation?.messageId,
+    scrollRef,
+    followRef,
+  ]);
   return (
     <section className="flex h-full min-h-0 flex-col" aria-label={viewTitle}>
       <header
@@ -185,8 +176,12 @@ export function ExternalAssistantView({
             {selectedId && !conversation && (
               <button
                 type="button"
-                onClick={() => onSelect(null)}
-                aria-label={t('workbench.externalAssistants.back')}
+                onClick={() => onSelect(parent?.id ?? null)}
+                aria-label={t(
+                  parent
+                    ? 'workbench.externalAssistants.backParent'
+                    : 'workbench.externalAssistants.back',
+                )}
                 className="shrink-0 rounded-chat-item p-[calc(0.375rem*var(--chat-density-scale,1))] text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ArrowLeft className="h-4 w-4" />
@@ -222,7 +217,7 @@ export function ExternalAssistantView({
             </span>
           )}
         </div>
-        {run && !conversation && (
+        {run && path && !conversation && (
           <div
             className={
               isChild
@@ -232,7 +227,7 @@ export function ExternalAssistantView({
           >
             <ExecutionPath
               run={run}
-              runs={runs}
+              path={path}
               onSelect={onSelect}
               onShowMessage={onShowMessage}
             />
@@ -273,10 +268,7 @@ export function ExternalAssistantView({
       </header>
       <div
         ref={scrollRef}
-        onScroll={() => {
-          if (scrollRef.current)
-            followRef.current = isNearBottom(scrollRef.current);
-        }}
+        onScroll={onScroll}
         className={cn(
           'min-h-0 flex-1 overflow-y-auto overscroll-contain p-4',
           isChild && 'pt-[calc(0.75rem*var(--chat-density-scale,1))]',
@@ -417,7 +409,7 @@ export function ExternalAssistantView({
             {t('workbench.externalAssistants.unavailable')}
           </p>
         ) : (
-          <div className="p-2">
+          <div ref={contentRef} className="p-2">
             <ExternalAssistantRunList
               runs={runs}
               onOpen={onSelect}

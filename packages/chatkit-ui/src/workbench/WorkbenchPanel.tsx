@@ -216,7 +216,8 @@ export function WorkbenchPanel({
   const hasSubAgents =
     !groupRecord &&
     (selectedExternalId
-      ? externalRuns.find((run) => run.id === selectedExternalId)?.info.invocationKind === 'sub_agent'
+      ? externalRuns.find((run) => run.id === selectedExternalId)?.info
+          .invocationKind === 'sub_agent'
       : externalRuns.some((run) => run.info.invocationKind === 'sub_agent'));
   const mainChat = useWorkbenchChat();
   const terminalScope = JSON.stringify([
@@ -643,8 +644,9 @@ export function WorkbenchPanel({
                 onSelect={onSelectExternal}
                 onShowMessage={
                   !groupRecord && onFocusMessage && conversationId && threadId
-                    ? (messageId) => {
+                    ? (messageId, runId) => {
                         void onFocusMessage({
+                          runId,
                           messageId,
                           conversationId,
                           threadId,
