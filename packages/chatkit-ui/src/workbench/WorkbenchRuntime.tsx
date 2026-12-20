@@ -18,6 +18,7 @@ export type WorkbenchRuntime = Pick<
   | 'historyLoad'
   | 'historyMessagePagination'
   | 'loadMoreConversationMessages'
+  | 'agentActivity'
   | 'reconcileAgentRun'
   | 'isLoading'
 > & {
@@ -30,7 +31,7 @@ export type WorkbenchRuntime = Pick<
     id: string;
     sendMessage: (
       message: ReturnType<typeof parseChatMessagePayload>,
-    ) => Promise<void | false>;
+    ) => Promise<undefined | false>;
   };
 };
 

@@ -2,7 +2,7 @@ import * as React from 'react';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Client, type Run } from '@xpert-ai/xpert-sdk';
-import { useExternalAssistantRunSync } from './useExternalAssistantRunSync';
+import { useExternalAssistantRunSync } from '../agent-runs/legacy/useExternalAssistantRunSync';
 import type { ExternalAssistantRun } from './external-assistant-runs';
 
 const runs: ExternalAssistantRun[] = [

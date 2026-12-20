@@ -256,6 +256,7 @@
             "completedGroup": "Completed · {{count}}",
             "noRecentActivity": "No recent activity",
             "groupSummary": "{{total}} sub-agents · {{completed}} completed · {{running}} running",
+            "replyFrom": "Received a reply from {{name}}",
             "openRun": "View execution: {{name}}",
             "back": "Back to executions",
             "close": "Close experts",

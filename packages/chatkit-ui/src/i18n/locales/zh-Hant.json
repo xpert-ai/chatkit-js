@@ -41,6 +41,9 @@
     "forbidden": "你沒有存取此資源的權限。"
   },
   "workbench": {
+    "externalAssistants": {
+      "replyFrom": "收到 {{name}} 的回覆"
+    },
     "composer": {
       "shortcuts": "快捷指令",
       "search": "搜尋指令或範例",

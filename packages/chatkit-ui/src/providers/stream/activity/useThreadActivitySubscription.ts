@@ -1,6 +1,7 @@
 import { combineRequestSignals } from '../../../lib/request-abort';
 import type { ReadRecovery } from '../connection/read-recovery';
-import { useEffect, useRef } from 'react';
+import { readAgentActivity } from './agent-activity';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import type { Client, ThreadActivitySnapshot } from '@xpert-ai/xpert-sdk';
 import { parseResourceCardContent } from '@xpert-ai/chatkit-types';
 import { applyResourceCard } from '../../../lib/stream-resource-card';
@@ -37,10 +38,20 @@ export function useThreadActivitySubscription(options: Options) {
   current.current = options;
   const { client, threadId, conversationId, enabled, scopeKey, recovery } =
     options;
+  const scope = useMemo(
+    () => ({ client, threadId, conversationId, scopeKey, recovery, enabled }),
+    [client, threadId, conversationId, scopeKey, recovery, enabled],
+  );
+  const [discovery, setDiscovery] = useState<{
+    scope: typeof scope;
+    items: ReturnType<typeof readAgentActivity> | null;
+  }>();
   useEffect(() => {
     if (!enabled || !threadId || !conversationId) return;
     const controller = new AbortController();
-    const signal = combineRequestSignals([controller.signal, recovery.signal])!;
+    const signal =
+      combineRequestSignals([controller.signal, recovery.signal]) ??
+      controller.signal;
     const observed = new Map<string, string>();
     let snapshot: ThreadActivitySnapshot | null = null;
     let initialized = false;
@@ -80,14 +91,24 @@ export function useThreadActivitySubscription(options: Options) {
               initialized = true;
             }
             snapshot = next;
+            const items = readAgentActivity(next.agentRuns);
+            setDiscovery(items ? { scope, items } : undefined);
             recovery.succeeded('activity');
             for (const run of next.runs)
               if (!live(run.status)) recovery.succeeded(`run:${run.id}`);
           }
-          if (isCurrent())
+          if (isCurrent()) {
+            setDiscovery(undefined);
             recovery.failed('activity', new Error('Activity connection ended'));
+          }
         } catch (error) {
           if (!isCurrent()) return;
+          const revoked =
+            error &&
+            typeof error === 'object' &&
+            'status' in error &&
+            (error.status === 401 || error.status === 403);
+          setDiscovery(revoked ? { scope, items: null } : undefined);
           recovery.failed('activity', error);
         }
       }
@@ -218,5 +239,6 @@ export function useThreadActivitySubscription(options: Options) {
     void projectInputs();
     void reconcile();
     return () => controller.abort();
-  }, [client, threadId, conversationId, enabled, scopeKey, recovery]);
+  }, [client, threadId, conversationId, enabled, scopeKey, recovery, scope]);
+  return discovery?.scope === scope ? discovery.items : undefined;
 }

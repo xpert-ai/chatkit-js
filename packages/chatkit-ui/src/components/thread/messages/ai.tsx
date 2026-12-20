@@ -28,6 +28,7 @@ import { AssistantContent } from './assistant-content';
 import { MessageBubble } from './message-bubble';
 import { hasBubbleToolResult } from './bubble-tool-results';
 import { getRequestUserInputResultCardData } from './request-user-input-result-card';
+import { SubAgentReplySource } from './external-assistant-run-row';
 import { ExternalAssistantRunGroup } from './external-assistant-run-group';
 import { hideExternalAssistantContent } from '../../../workbench/external-assistant/external-assistant-runs';
 
@@ -119,7 +120,10 @@ export function AssistantMessage({
       : undefined) ?? [];
   const anchorExternalRunIds = anchorRunIds.filter((id) => {
     const run = workbench.externalAssistantRuns?.find((item) => item.id === id);
-    return run?.info.invocationKind === 'external_assistant' && run.info.transcriptVersion === undefined;
+    return (
+      run?.info.invocationKind === 'external_assistant' &&
+      run.info.transcriptVersion === undefined
+    );
   });
   const shouldSeparateRuns =
     indexedRunIds.length > 0 &&
@@ -178,7 +182,15 @@ export function AssistantMessage({
     <InlinePetStatus pet={pet} state={inlinePetState} />
   ) : null;
 
+  const source =
+    message.id && !message.historical
+      ? workbench.continuationSources?.get(message.id)
+      : undefined;
   const contentOptions = {
+    replySource:
+      source && canOpenRuns ? (
+        <SubAgentReplySource info={source.info} onOpen={canOpenRuns} />
+      ) : undefined,
     mode,
     collapseProcess,
     processPrefix,

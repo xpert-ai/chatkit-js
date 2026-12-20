@@ -324,6 +324,7 @@ export function AssistantContent({
       }
       durationMs={presentation.durationMs}
       process={options.processPrefix}
+      replySource={options.replySource}
       renderContent={(expanded) =>
         renderAssistantRenderUnits(tree.units, message, lookupMessages, {
           ...options,

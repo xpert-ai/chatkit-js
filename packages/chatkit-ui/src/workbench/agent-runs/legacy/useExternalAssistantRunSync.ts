@@ -4,12 +4,12 @@ import {
   mergeAgentRunInfo,
   normalizeAgentRunInfo,
   type AgentRunInfo,
-} from '../../lib/agent-runs';
+} from '../../../lib/agent-runs';
 import {
   getAgentRunDuration,
   isRunningRunStatus,
-} from '../../lib/agent-run-render-tree';
-import type { ExternalAssistantRun } from './external-assistant-runs';
+} from '../../../lib/agent-run-render-tree';
+import type { ExternalAssistantRun } from '../../external-assistant/external-assistant-runs';
 
 function needsRefresh(info: AgentRunInfo) {
   if (info.transcriptVersion !== undefined) return false;

@@ -74,6 +74,8 @@ export type WorkbenchContextValue = {
   openExternalAssistant?: (executionId: string) => void;
   /** Global execution index shared by the parent transcript and Workbench. */
   externalAssistantRuns?: ExternalAssistantRun[];
+  /** First assistant message in a resumed turn → originating async sub-agent. */
+  continuationSources?: ReadonlyMap<string, ExternalAssistantRun>;
   externalAssistantMessageRunIds?: ReadonlyMap<string, readonly string[]>;
   externalAssistantAnchorRunIds?: ReadonlyMap<string, readonly string[]>;
 };

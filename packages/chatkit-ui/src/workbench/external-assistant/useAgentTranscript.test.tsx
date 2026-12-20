@@ -10,8 +10,8 @@ import { collectExternalAssistantRuns } from './external-assistant-runs';
 import {
   mergeTranscript,
   useAgentTranscript,
-  useAgentRunIndex,
-} from './useAgentTranscript';
+} from '../agent-runs/useAgentTranscript';
+import { useAgentRunIndex } from '../agent-runs/useAgentRunIndex';
 
 const call = {
   type: 'agent_call' as const,

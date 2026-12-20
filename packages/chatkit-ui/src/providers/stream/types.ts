@@ -181,6 +181,8 @@ export type StreamContextType = {
     threadId?: string,
   ) => Promise<ChatKitAIMessage[]>;
   loadMoreConversationMessages: () => Promise<ChatKitAIMessage[]>;
+  /** Missing for legacy servers, null if the subscription lost authorization. */
+  agentActivity?: AgentRunInfo[] | null;
   /** Reconcile an already-known execution without interrupting the parent stream. */
   reconcileAgentRun?: (threadId: string, run: AgentRunInfo) => void;
   submit: (

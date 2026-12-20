@@ -347,7 +347,7 @@ export const StreamSession = ({
     scopeKey: readScopeKey,
   });
 
-  useThreadActivitySubscription({
+  const agentActivity = useThreadActivitySubscription({
     ...connection,
     ...messages,
     ...runState,
@@ -490,6 +490,7 @@ export const StreamSession = ({
     loadThread: threadLoading.loadThread,
     loadConversationMessages: history.loadConversationMessages,
     loadMoreConversationMessages: history.loadMoreConversationMessages,
+    agentActivity,
     reconcileAgentRun: reconcileExecution,
     submit: submission.submit,
     stop: controls.stop,

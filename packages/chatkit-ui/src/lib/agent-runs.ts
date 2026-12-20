@@ -17,6 +17,7 @@ import {
 const workerSchema = z.object({
   context: z.enum(['fork', 'task']),
   returnMode: z.enum(['sync', 'async']),
+  continuationExecutionId: z.string().trim().min(1).optional(),
   notification: z
     .enum(['running', 'waiting', 'pending', 'received', 'blocked', 'unknown'])
     .optional(),

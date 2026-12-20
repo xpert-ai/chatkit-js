@@ -39,6 +39,32 @@ export function ExternalAssistantAvatar({
   );
 }
 
+export function SubAgentReplySource({
+  info,
+  onOpen,
+}: {
+  info: AgentRunInfo;
+  onOpen: (id: string) => void;
+}) {
+  const { t } = useChatkitTranslation();
+  const name = getAgentRunTitle(info, t('message.agentRun.defaultTitle'));
+  const label = t('workbench.externalAssistants.replyFrom', { name });
+  return (
+    <button
+      type="button"
+      data-sub-agent-reply={info.id}
+      onClick={() => onOpen(info.id)}
+      aria-label={label}
+      title={t('workbench.externalAssistants.openRun', { name })}
+      className="inline-flex min-w-0 max-w-full items-center gap-2 rounded-chat-item px-1.5 py-1 text-sm text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <ExternalAssistantAvatar info={info} />
+      <span className="truncate">{label}</span>
+      <ChevronRight aria-hidden="true" className="size-3.5 shrink-0" />
+    </button>
+  );
+}
+
 export function AgentRunStatus({ info }: { info: AgentRunInfo }) {
   const { t } = useChatkitTranslation();
   const [now, setNow] = React.useState(Date.now);

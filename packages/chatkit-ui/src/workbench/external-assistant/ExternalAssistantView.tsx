@@ -8,8 +8,8 @@ import {
 import { ExternalAssistantCancelButton } from '../../components/thread/messages/external-assistant-cancel-button';
 import { ExecutionPath } from './ExecutionPath';
 import { useCancelExternalAssistant } from './useCancelExternalAssistant';
-import { useAgentTranscript } from './useAgentTranscript';
-import { useExternalAssistantRunSync } from './useExternalAssistantRunSync';
+import { useAgentTranscript } from '../agent-runs/useAgentTranscript';
+import { useExternalAssistantRunSync } from '../agent-runs/legacy/useExternalAssistantRunSync';
 import type { AgentRunInfo } from '../../lib/agent-runs';
 import type { Client } from '@xpert-ai/xpert-sdk';
 import { useAssistantInfo } from '../../hooks/useAssistantInfo';

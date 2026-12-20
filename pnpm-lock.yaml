@@ -558,8 +558,8 @@ importers:
         specifier: workspace:~
         version: link:../chatkit-web-shared
       '@xpert-ai/xpert-sdk':
-        specifier: ^0.35.0
-        version: 0.35.0
+        specifier: ^0.36.0
+        version: 0.36.0
       '@xterm/addon-fit':
         specifier: 0.11.0
         version: 0.11.0
@@ -4402,8 +4402,8 @@ packages:
   '@vue/shared@3.5.26':
     resolution: {integrity: sha512-7Z6/y3uFI5PRoKeorTOSXKcDj0MSasfNNltcslbFrPpcw6aXRUALq4IfJlaTRspiWIUOEZbrpM+iQGmCOiWe4A==}
 
-  '@xpert-ai/xpert-sdk@0.35.0':
-    resolution: {integrity: sha512-CwcRSO+eozjGoFieEUBCScwk68gexH0PXOg3kIDDy6MpLsNr+xJhv7cR1QmgTBpzxnMNrH2YqFe0QMfKoxqPSg==}
+  '@xpert-ai/xpert-sdk@0.36.0':
+    resolution: {integrity: sha512-HISYWrLRayBxl06ahlwkc5LxGxIHf0P+asQ98uhu0nAIxis4xzHwiQtLBMw7NUWnRO8eNYirc4uq3p71HNSjLA==}
 
   '@xterm/addon-fit@0.11.0':
     resolution: {integrity: sha512-jYcgT6xtVYhnhgxh3QgYDnnNMYTcf8ElbxxFzX0IZo+vabQqSPAjC3c1wJrKB5E19VwQei89QCiZZP86DCPF7g==}
@@ -12293,7 +12293,7 @@ snapshots:
 
   '@vue/shared@3.5.26': {}
 
-  '@xpert-ai/xpert-sdk@0.35.0':
+  '@xpert-ai/xpert-sdk@0.36.0':
     dependencies:
       '@types/json-schema': 7.0.15
       p-queue: 6.6.2
