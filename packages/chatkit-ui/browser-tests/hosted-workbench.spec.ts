@@ -68,8 +68,8 @@ function persist(next) {
  const query=new URLSearchParams({project:next.projectId,bid:next.view?.selectionId||'',section:next.view?.parameters?.section||''});
  history.pushState(null,'','/host?'+query);apply();
 }
-function apply() { element.setOptions({frameUrl:location.origin+'/index.html',sessionKey:'navigation-test',
- theme:dark?{colorScheme:'dark',radius:'sharp',density:'compact'}:{colorScheme:'light',radius:'round',density:'spacious'},
+function apply(isDark=dark) { element.setOptions({frameUrl:location.origin+'/index.html',sessionKey:'navigation-test',
+ theme:isDark?{colorScheme:'dark',radius:'sharp',density:'compact'}:{colorScheme:'light',radius:'round',density:'spacious'},
  api:{apiUrl:location.origin+'/api/ai',xpertId:'assistant',projectId:state.projectId,getClientSecret:async()=>({secret:'fixture-secret',organizationId:'fixture-org'})},
  initialThread:null,workbench:{enabled:true,viewRail:{enabled:true},navigation:state,onNavigationChange:persist,
  onClientCommand:async request=>{ const p=request.payload;
@@ -156,6 +156,53 @@ async function installWorkbench(page: Page, withSecondView = false) {
   });
   return { errors, requests };
 }
+
+test('uses the Workbench surface before init and keeps the draft on theme changes', async ({
+  page,
+}) => {
+  const { errors } = await installWorkbench(page);
+  // Match the remote template's light defaults. Measure synchronously before
+  // ready/init, since a screenshot taken after load can miss a single white frame.
+  await page.route('**/remote-component/entry*', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><html><head><style>
+        :root { color-scheme: light; --xui-color-background: #fff }
+        body { background: var(--xui-color-background) }
+      </style></head><body><input aria-label="Draft"><script>
+        const root = document.documentElement;
+        root.dataset.firstBackground = getComputedStyle(document.body).backgroundColor;
+        root.dataset.firstScheme = getComputedStyle(root).colorScheme;
+        addEventListener('message', ({data}) => {
+          if (data.type !== 'init') return;
+          root.dataset.theme = data.theme.mode;
+          root.style.setProperty('--xui-color-background', data.theme.tokens.colorBackground);
+        });
+        parent.postMessage({channel:'xpertai.remote_component',protocolVersion:1,type:'ready'}, '*');
+      </script></body></html>`,
+    }),
+  );
+  await page.goto(origin + '/host?dark');
+  const chat = page.frameLocator('xpertai-chatkit iframe');
+  const frame = chat.locator('iframe[title="Bid Studio"]');
+  const view = frame.contentFrame();
+  const root = view.locator('html');
+  await expect(root).toHaveAttribute('data-theme', 'dark');
+  await expect(root).toHaveAttribute('data-first-scheme', 'dark');
+  await expect(root).toHaveAttribute(
+    'data-first-background',
+    await frame.evaluate((el) => getComputedStyle(el).backgroundColor),
+  );
+  await view.getByLabel('Draft').fill('Unsaved');
+  await page.evaluate('apply(false)');
+  await expect(root).toHaveAttribute('data-theme', 'light');
+  await expect(view.locator('body')).toHaveCSS(
+    'background-color',
+    await frame.evaluate((el) => getComputedStyle(el).backgroundColor),
+  );
+  await expect(view.getByLabel('Draft')).toHaveValue('Unsaved');
+  expect(errors).toEqual([]);
+});
 
 for (const dark of [false, true]) {
   test(`preserves active and hidden View documents across the breakpoint (${dark ? 'compact dark' : 'spacious light'})`, async ({

@@ -16,7 +16,7 @@ import type {
   XpertViewRuntimeScopeInput,
 } from '@xpert-ai/xpert-sdk';
 import { useTheme } from '../../providers/Theme';
-import { createRemoteTheme } from './remote-theme';
+import { createRemoteTheme, withInitialRemoteTheme } from './remote-theme';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import { isWorkbenchDebugEnabled, workbenchDebug } from '../debug';
 import { matchesHostEventSubscription } from '../host-events';
@@ -935,13 +935,14 @@ export function RemoteViewFrame({
 
   return (
     <div className="relative h-full w-full" aria-busy={blocked}>
-      <iframe
+      <RemoteViewDocument
         ref={frameRef}
         key={instanceId}
         className="block h-full w-full border-0 bg-background"
         title={title}
         inert={blocked}
-        srcDoc={html}
+        html={html}
+        theme={remoteTheme}
         referrerPolicy="no-referrer"
         // OAuth popups need their normal browser context; the embedded View keeps its opaque origin.
         sandbox="allow-downloads allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-scripts"
@@ -950,6 +951,20 @@ export function RemoteViewFrame({
       {blocked && <div className="absolute inset-0" />}
     </div>
   );
+}
+
+function RemoteViewDocument({
+  html,
+  theme,
+  ...props
+}: React.ComponentPropsWithRef<'iframe'> & {
+  html: string;
+  theme: ReturnType<typeof createRemoteTheme>;
+}) {
+  // Keyed by instanceId. Rewriting srcDoc on a live theme change would
+  // navigate the frame and discard drafts. The bridge handles later updates.
+  const [srcDoc] = React.useState(() => withInitialRemoteTheme(html, theme));
+  return <iframe {...props} srcDoc={srcDoc} />;
 }
 
 function createInitialQuery(manifest: XpertExtensionViewManifest) {

@@ -1,5 +1,38 @@
 import { describe, expect, it } from 'vitest';
-import { createRemoteTheme } from './remote-theme';
+import { createRemoteTheme, withInitialRemoteTheme } from './remote-theme';
+
+describe('remote initial theme', () => {
+  it('keeps the original markup and seeds custom surface colors before the app starts', () => {
+    const start = '<!DOCTYPE html><html lang="en"><head>';
+    const app = '<script>start()</script></head><body></body></html>';
+    const html = withInitialRemoteTheme(start + app, {
+      mode: 'dark',
+      tokens: {
+        colorBackground: '#112233',
+        colorForeground: '#fff',
+        colorCard: '#223344',
+        colorCardForeground: '#eee',
+      },
+    });
+    expect(html.startsWith(start + '<style>')).toBe(true);
+    expect(html.endsWith('</style>' + app)).toBe(true);
+    expect(html).toContain('--xui-color-background:rgb(17, 34, 51)');
+    expect(html).toContain('--xui-color-card:rgb(34, 51, 68)');
+  });
+
+  it('does not interpolate markup or extra CSS declarations from theme values', () => {
+    const html = withInitialRemoteTheme('<main>View</main>', {
+      mode: 'light',
+      tokens: {
+        colorBackground: '</style><p>unexpected</p>',
+        colorCard: 'red;display:none',
+      },
+    });
+    expect(html).not.toContain('unexpected');
+    expect(html).not.toContain('display:none');
+    expect(html).toContain('<main>View</main>');
+  });
+});
 
 describe('remote warning color', () => {
   it.each([
