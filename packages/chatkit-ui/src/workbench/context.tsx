@@ -70,6 +70,12 @@ export type WorkbenchContextValue = {
   sideChats?: ReturnType<typeof useWorkbenchSideChat>;
   sideChatEnabled: boolean;
   askInSideChat: (reference?: ChatKitReference) => Promise<void>;
+  backgroundTasks?: Pick<
+    ReturnType<
+      typeof import('./agent-runs/useBackgroundTasks').useBackgroundTasks
+    >,
+    'runs' | 'byMessage' | 'show'
+  >;
   externalAssistantsEnabled?: boolean;
   openExternalAssistant?: (executionId: string) => void;
   /** Global execution index shared by the parent transcript and Workbench. */

@@ -47,7 +47,7 @@ export function AssistantProcess({
       data-assistant-presentation={enabled ? 'final-answer' : undefined}
     >
       {/* The source opens a transcript, independently of the process disclosure. */}
-      <div hidden={!enabled && !replySource}>
+      <div hidden={!enabled && !replySource && !process}>
         <div
           className={cn(
             'flex min-w-0 items-center gap-3',
@@ -92,7 +92,11 @@ export function AssistantProcess({
             </button>
           )}
         </div>
-        <AnimatedDisclosure open={expanded} keepMounted id={contentId}>
+        <AnimatedDisclosure
+          open={!enabled || expanded}
+          keepMounted
+          id={contentId}
+        >
           <div className="mt-3 space-y-3">{process}</div>
         </AnimatedDisclosure>
       </div>

@@ -227,6 +227,17 @@
             "clientCommandUnavailable": "No handler is configured for client command {{commandKey}}."
         },
         "externalAssistants": {
+            "backgroundTasks": "Background tasks",
+            "closeTasks": "Close background tasks",
+            "attempt": "{{name}} · Attempt {{count}}",
+            "verdict": {
+                "accepted": "Accepted",
+                "already_completed": "Previously completed",
+                "not_claimed": "Unclaimed",
+                "blocked": "Blocked",
+                "failed": "Not accepted",
+                "incomplete": "Incomplete"
+            },
             "backParent": "Back to parent run",
             "allRuns": "All runs",
             "worker": {

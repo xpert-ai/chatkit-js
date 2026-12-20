@@ -19,6 +19,80 @@ import {
 import { AssistantMessage } from './ai';
 
 describe('AssistantMessage tool components', () => {
+  it.each([true, false])(
+    'keeps a job accessible in the launching message (collapse=%s)',
+    (collapse) => {
+      const message = {
+        id: 'source',
+        type: 'assistant' as const,
+        status: 'success',
+        executionId: 'root',
+        content: [
+          createToolComponent('dispatch', { status: 'success' }),
+          { type: 'text' as const, text: 'Queued.' },
+        ],
+      };
+      const show = vi.fn();
+      const info = {
+        id: 'job',
+        title: 'Roof illustration',
+        status: 'running',
+        anchorMessageId: 'source',
+        backgroundTask: {
+          conversationId: 'dest',
+          threadId: 'thread',
+          attempt: 1,
+        },
+      };
+      render(
+        <WorkbenchContext.Provider
+          value={{
+            ...disabledWorkbenchContext,
+            backgroundTasks: {
+              show,
+              byMessage: new Map([
+                ['source', [{ id: info.id, info, segments: [] }]],
+              ]),
+              runs: [
+                { id: info.id, info, segments: [] },
+                {
+                  id: 'other',
+                  info: {
+                    ...info,
+                    id: 'other',
+                    title: 'Unrelated',
+                    anchorMessageId: 'another',
+                  },
+                  segments: [],
+                },
+              ],
+            },
+          }}
+        >
+          <AssistantMessage
+            message={message}
+            messages={[message]}
+            collapseProcess={collapse}
+            showStreamingIndicator={false}
+          />
+        </WorkbenchContext.Provider>,
+      );
+      expect(screen.queryByText('Unrelated')).toBeNull();
+      const row = screen.getByText('Roof illustration');
+      if (collapse) {
+        expect(row).not.toBeVisible();
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: /Process|message\.process\.title/,
+          }),
+        );
+      }
+      expect(row).toBeVisible();
+      fireEvent.click(row);
+      expect(show).toHaveBeenCalledWith('job');
+      expect(screen.getByText('Queued.')).toBeVisible();
+    },
+  );
   it('renders a sub-agent execution at its dispatch position without a trailing aggregate row', () => {
     const dispatch = {
       ...createToolComponent('dispatch', {

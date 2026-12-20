@@ -227,6 +227,17 @@
             "clientCommandUnavailable": "未配置客户端命令 {{commandKey}} 的处理器。"
         },
         "externalAssistants": {
+            "backgroundTasks": "后台任务",
+            "closeTasks": "关闭后台任务",
+            "attempt": "{{name}} · 第 {{count}} 次",
+            "verdict": {
+                "accepted": "已验收",
+                "already_completed": "此前已完成",
+                "not_claimed": "未领取",
+                "blocked": "受阻",
+                "failed": "未验收",
+                "incomplete": "未完成"
+            },
             "backParent": "返回上级执行",
             "allRuns": "全部记录",
             "worker": {

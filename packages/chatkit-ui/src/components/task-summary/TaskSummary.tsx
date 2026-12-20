@@ -1,3 +1,4 @@
+import { useWorkbench } from '../../workbench/context';
 import { useTheme } from '../../providers/Theme';
 import { getSurfaceThemeStyle } from '../../lib/theme-surfaces';
 import { FileChangeList } from './FileActivity';
@@ -160,6 +161,7 @@ export function TaskSummaryContent({
   onOpenResource,
 }: TaskSummaryProps & { onSideChatOpened?: () => void }) {
   const { t } = useChatkitTranslation();
+  const { backgroundTasks } = useWorkbench();
   const [expanded, setExpanded] = React.useState<
     Partial<Record<TaskSummarySection, boolean>>
   >({});
@@ -315,6 +317,22 @@ export function TaskSummaryContent({
             onOpenResource={onOpenResource}
           />
           {sectionAction('fileChanges', summary.totals.fileChanges)}
+        </SummarySection>
+      )}
+
+      {!!backgroundTasks?.runs.length && (
+        <SummarySection
+          title={t('workbench.externalAssistants.backgroundTasks')}
+        >
+          <SummaryButton
+            title={t('workbench.externalAssistants.allRuns')}
+            metadata={String(backgroundTasks.runs.length)}
+            leading={<PlayCircle className="size-4" />}
+            onClick={() => {
+              backgroundTasks.show(null);
+              onSideChatOpened?.();
+            }}
+          />
         </SummarySection>
       )}
 

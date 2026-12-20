@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { RunWindow } from './RunWindow';
 import type { TMessageContentComplex } from '@xpert-ai/chatkit-types';
 import type { AgentRunInfo } from '../../lib/agent-runs';
 import {
@@ -156,8 +157,7 @@ function RunListItem({
     t('message.agentRun.defaultTitle');
   const activity = getExternalAssistantRunActivity(run);
   const timeLabel = getRunTimeLabel(run, i18n.language, now);
-  const activityLabel =
-    activity ?? t('workbench.externalAssistants.noRecentActivity');
+
   const normalizedStatus = normalizeRunStatus(run.info.status);
   const statusKey =
     normalizedStatus === 'succeeded'
@@ -168,6 +168,17 @@ function RunListItem({
   const statusLabel = t(`message.agentRun.status.${statusKey}`, {
     defaultValue: run.info.status ?? statusKey,
   });
+  const task = run.info.backgroundTask;
+  const activityLabel = task
+    ? [
+        statusLabel,
+        task.verdict
+          ? t('workbench.externalAssistants.verdict.' + task.verdict)
+          : undefined,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : (activity ?? t('workbench.externalAssistants.noRecentActivity'));
 
   return (
     <div
@@ -221,11 +232,13 @@ function RunListItem({
 
 export function ExternalAssistantRunList({
   runs,
+  scrollRef,
   onOpen,
   onCancel,
   cancelRequest,
 }: {
   runs: ExternalAssistantRun[];
+  scrollRef?: React.RefObject<HTMLDivElement | null>;
   onOpen: (id: string) => void;
   onCancel?: (run: ExternalAssistantRun) => void;
   cancelRequest?: (id: string) =>
@@ -239,11 +252,13 @@ export function ExternalAssistantRunList({
   const [now, setNow] = React.useState(Date.now);
   const orderedRuns = React.useMemo(
     () =>
-      [...runs].sort(
-        (left, right) =>
-          (getExternalAssistantRunLastActivityAt(right) ?? -Infinity) -
-          (getExternalAssistantRunLastActivityAt(left) ?? -Infinity),
-      ),
+      runs
+        .map((run) => ({
+          run,
+          time: getExternalAssistantRunLastActivityAt(run) ?? -Infinity,
+        }))
+        .sort((left, right) => right.time - left.time)
+        .map((item) => item.run),
     [runs],
   );
   const active = React.useMemo(
@@ -271,28 +286,38 @@ export function ExternalAssistantRunList({
         <h3 className="px-2 pb-2 pt-1 text-sm font-medium text-muted-foreground">
           {label}
         </h3>
-        <div className="space-y-0.5">
-          {items.map((run) => {
-            const request = cancelRequest?.(run.id);
-            return (
-              <React.Fragment key={run.id}>
-                <RunListItem
-                  run={run}
-                  now={now}
-                  onOpen={onOpen}
-                  onCancel={onCancel ? () => onCancel(run) : undefined}
-                  cancelPending={request?.pending}
-                  cancelRequested={Boolean(request && !request.error)}
-                />
-                {request?.error && (
-                  <p role="alert" className="px-2 text-sm text-destructive">
-                    {request.error}
-                  </p>
-                )}
-              </React.Fragment>
-            );
-          })}
-        </div>
+        <RunWindow
+          count={items.length}
+          scrollRef={
+            key === 'active' &&
+            items.some((item) => cancelRequest?.(item.id)?.error)
+              ? undefined
+              : scrollRef
+          }
+        >
+          {(start, end) =>
+            items.slice(start, end).map((run) => {
+              const request = cancelRequest?.(run.id);
+              return (
+                <React.Fragment key={run.id}>
+                  <RunListItem
+                    run={run}
+                    now={now}
+                    onOpen={onOpen}
+                    onCancel={onCancel ? () => onCancel(run) : undefined}
+                    cancelPending={request?.pending}
+                    cancelRequested={Boolean(request && !request.error)}
+                  />
+                  {request?.error && (
+                    <p role="alert" className="px-2 text-sm text-destructive">
+                      {request.error}
+                    </p>
+                  )}
+                </React.Fragment>
+              );
+            })
+          }
+        </RunWindow>
       </section>
     ) : null;
 
