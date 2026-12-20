@@ -10,7 +10,7 @@ export function WidgetPresentation({ value }: { value?: TWidgetPresentation }) {
   const validTime = timestamp && !Number.isNaN(timestamp.getTime());
   return (
     <footer className="mt-[var(--density-padding,1rem)] border-t border-border pt-[var(--density-gap,0.5rem)] text-xs text-muted-foreground">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="flex flex-wrap items-center gap-x-[var(--density-padding,1rem)] gap-y-[var(--density-gap,0.5rem)]">
         {value.summary && <span>{value.summary}</span>}
         {validTime && (
           <span>
@@ -30,16 +30,16 @@ export function WidgetPresentation({ value }: { value?: TWidgetPresentation }) {
       </div>
       {!!value.details?.length && (
         <details className="group/widget-details mt-[var(--density-gap,0.5rem)]">
-          <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded-chat-item py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+          <summary className="flex w-fit cursor-pointer list-none items-center gap-[var(--density-gap,0.5rem)] rounded-chat-item py-[calc(0.25rem*var(--chat-density-scale,1))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
             {t('chat.widgetDetails')}
             <ChevronDown
               className="size-3.5 group-open/widget-details:rotate-180"
               aria-hidden="true"
             />
           </summary>
-          <dl className="grid gap-2 py-2">
+          <dl className="grid gap-[var(--density-gap,0.5rem)] py-[var(--density-gap,0.5rem)]">
             {value.details.map((detail, index) => (
-              <div key={index} className="flex flex-wrap gap-x-3 gap-y-1">
+              <div key={index} className="flex flex-wrap gap-x-[var(--density-padding,1rem)] gap-y-[var(--density-gap,0.5rem)]">
                 <dt>{detail.label}</dt>
                 <dd className="min-w-0 break-words text-foreground">
                   {detail.value}

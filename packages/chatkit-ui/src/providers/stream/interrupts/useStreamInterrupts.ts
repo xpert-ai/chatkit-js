@@ -3,7 +3,12 @@ import type {
   ClientToolResponse,
   HITLResponse,
 } from '@xpert-ai/chatkit-types';
+import {
+  parseWidgetInteraction,
+  WIDGET_INTERACTION,
+} from './inline-widget';
 import { useCallback, useRef } from 'react';
+import { useInlineWidget } from './useInlineWidget';
 import { createConversationThreadSearchWhere } from '../../../lib/conversation-runtime-capabilities';
 import { buildHITLResumeRunInput, useHITLInterrupts } from '../../../lib/hitl';
 import type { useStreamHost } from '../host/useStreamHost';
@@ -44,7 +49,6 @@ type StreamInterruptsOptions = Pick<
   > & {
     assistantId: string;
     resumeContext?: Record<string, unknown>;
-    projectId: string | undefined;
   };
 
 export function useStreamInterrupts({
@@ -58,7 +62,6 @@ export function useStreamInterrupts({
   lastExecutionIdRef,
   submitRef,
   lastStreamOptionsRef,
-  projectId,
   rememberActiveRunId,
   setError,
   isParentAvailable,
@@ -115,7 +118,17 @@ export function useStreamInterrupts({
         Promise.resolve()
       );
     },
-    [assistantId, projectId, updateConversationId, getResumeOptions],
+    [
+      activeThreadIdRef,
+      assistantId,
+      clientRef,
+      conversationIdRef,
+      getResumeOptions,
+      lastExecutionIdRef,
+      submitRef,
+      updateConversationId,
+      valuesRef,
+    ],
   );
 
   const rememberHITLExecutionId = useCallback(
@@ -137,6 +150,9 @@ export function useStreamInterrupts({
     onExecutionId: rememberHITLExecutionId,
   });
 
+  const { setInlineWait, inlineWait, completeInlineWidget, inlineWidgetRetry } =
+    useInlineWidget({ activeThreadIdRef, clientRef, submitRef, getResumeOptions, setError });
+
   const handleInterrupt = useCallback(
     async (data: unknown, restoredExecutionId?: string) => {
       const requests = collectClientToolRequests(data);
@@ -145,6 +161,15 @@ export function useStreamInterrupts({
       for (const request of requests) {
         const calls = request.clientToolCalls ?? [];
         for (const call of calls) {
+          if (call.name === WIDGET_INTERACTION) {
+            const widget = parseWidgetInteraction(call);
+            const threadId = activeThreadIdRef.current;
+            const executionId = restoredExecutionId ?? lastExecutionIdRef.current;
+            if (widget && threadId && executionId) {
+              setInlineWait({ ...widget, threadId, executionId });
+            }
+            continue;
+          }
           let response: unknown;
           try {
             response = await resolveClientToolCallResponse(call, {
@@ -190,7 +215,12 @@ export function useStreamInterrupts({
       await handleHITLInterrupt(data);
     },
     [
+      activeThreadIdRef,
+      clientRef,
+      lastExecutionIdRef,
+      submitRef,
       handleHITLInterrupt,
+      setInlineWait,
       getResumeOptions,
       isParentAvailable,
       sendCommand,
@@ -198,13 +228,18 @@ export function useStreamInterrupts({
       waitForRequestUserInput,
     ],
   );
-  // Restore only built-in input forms. Never execute unrelated client tools while loading history.
+  // Restore only built-in inputs and inline widget waits. Never execute unrelated client tools while loading history.
   const hydratePendingHITLRequestFromOperation = useCallback(
     (operation: unknown, executionId?: string | null) => {
       const hitl = hydrateHITL(operation, executionId);
       const calls = collectClientToolRequests(operation).flatMap(
         (request) => request.clientToolCalls ?? [],
       );
+      if (calls.length === 1 && parseWidgetInteraction(calls[0])) {
+        void handleInterrupt(operation, executionId ?? undefined).catch(setError);
+        return true;
+      }
+      setInlineWait(null);
       if (
         !calls.length ||
         calls.some((call) => !normalizeRequestUserInputToolCall(call))
@@ -221,9 +256,12 @@ export function useStreamInterrupts({
       }
       return true;
     },
-    [hydrateHITL, hasPendingUserInput, handleInterrupt, setError],
+    [hydrateHITL, hasPendingUserInput, handleInterrupt, setError, setInlineWait],
   );
   return {
+    inlineWait,
+    completeInlineWidget,
+    inlineWidgetRetry,
     clearPendingHITLRequest,
     hydratePendingHITLRequestFromOperation,
     handleInterrupt,

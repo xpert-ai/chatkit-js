@@ -11,6 +11,7 @@
 @import '@fontsource-variable/geist';
 
 @source '../../chatkit-widgets/src/components';
+@source '../../chatkit-widgets/src/context/ThemeContext.tsx';
 
 @custom-variant dark (&:is(.dark *));
 

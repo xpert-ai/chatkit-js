@@ -19,6 +19,7 @@ import React, { useMemo, type ReactNode } from "react";
 import { Types } from "@a2ui/lit/0.8";
 import { useTheme } from "../../context/ThemeContext.js";
 import { cn, classMapToString } from "../../lib/utils.js";
+import { componentStyle } from "../../lib/component-style.js";
 import type { A2UIComponentProps } from "../../types/index.js";
 
 interface CardProps extends A2UIComponentProps {
@@ -26,12 +27,12 @@ interface CardProps extends A2UIComponentProps {
   children?: ReactNode;
 }
 
-export function Card({ children }: CardProps) {
+export function Card({ node, children }: CardProps) {
   const theme = useTheme();
 
   const themeClasses = useMemo(() => {
     return classMapToString(theme.components.Card);
   }, [theme]);
 
-  return <PrimitiveCard className={cn("ck-card", themeClasses)}>{children}</PrimitiveCard>;
+  return <PrimitiveCard className={cn("ck-card", themeClasses)} style={componentStyle(node)}>{children}</PrimitiveCard>;
 }

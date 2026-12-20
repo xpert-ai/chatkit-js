@@ -1,4 +1,10 @@
 {
+  "widget": {
+    "resumeUnconfirmed": "卡片已提交，尚未確認對話是否已恢復。",
+    "checkAndResume": "核對狀態並繼續",
+    "refreshFailed": "操作已提交，未能讀取最新卡片。",
+    "refresh": "重新讀取"
+  },
   "group": {
     "snapshotResource": {
       "record": "業務記錄",

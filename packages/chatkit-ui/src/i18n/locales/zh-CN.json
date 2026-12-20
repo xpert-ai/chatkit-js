@@ -1,5 +1,9 @@
 {
     "widget": {
+        "resumeUnconfirmed": "卡片已提交，尚未确认对话是否已恢复。",
+        "checkAndResume": "核对状态并继续",
+        "refreshFailed": "操作已提交，未能读取最新卡片。",
+        "refresh": "重新读取",
         "actionFailed": "操作提交失败。",
         "actionTooLarge": "提交的数据过大。",
         "actionSent": "已提交给助手。",

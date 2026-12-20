@@ -1,5 +1,9 @@
 {
     "widget": {
+        "resumeUnconfirmed": "Card submitted. Unable to confirm whether the conversation resumed.",
+        "checkAndResume": "Check status and continue",
+        "refreshFailed": "Action submitted. Unable to reload this card.",
+        "refresh": "Retry loading",
         "actionFailed": "Could not submit this action.",
         "actionTooLarge": "The submitted values are too large.",
         "actionSent": "Submitted to the assistant.",

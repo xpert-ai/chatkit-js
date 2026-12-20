@@ -19,6 +19,7 @@ import React, { useMemo } from "react";
 import { Types } from "@a2ui/lit/0.8";
 import { useTheme } from "../../context/ThemeContext.js";
 import { classMapToString } from "../../lib/utils.js";
+import { componentStyle } from "../../lib/component-style.js";
 import type { A2UIComponentProps } from "../../types/index.js";
 
 type DividerAxis = "horizontal" | "vertical";
@@ -40,5 +41,5 @@ export function Divider({ node }: DividerProps) {
     return classMapToString(theme.components.Divider);
   }, [theme]);
 
-  return <Separator orientation={axis} className={themeClasses} />;
+  return <Separator orientation={axis} className={themeClasses} style={componentStyle(node)} />;
 }

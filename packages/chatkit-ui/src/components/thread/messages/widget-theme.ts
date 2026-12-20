@@ -9,19 +9,13 @@ export const widgetTheme: Theme = {
       ...defaultTheme.components.Button,
       '[&_.text-foreground]:text-inherit': true,
     },
-    Column: {
-      flex: true,
-      'flex-col': true,
-      'min-w-0': true,
-      'gap-[var(--density-gap,0.5rem)]': true,
-    },
     // Each column retains a readable measure width and naturally stacks in narrow chat panels.
     Row: {
       flex: true,
       'flex-wrap': true,
       'gap-[var(--density-padding,1rem)]': true,
-      '[&>div]:flex-1': true,
-      '[&>div]:min-w-[min(100%,14rem)]': true,
+      '[&>div:not(.shrink-0)]:flex-1': true,
+      '[&>div:not(.shrink-0)]:min-w-[min(100%,14rem)]': true,
     },
     Text: {
       all: { 'min-w-0': true, 'break-words': true, '[&_p]:m-0': true },

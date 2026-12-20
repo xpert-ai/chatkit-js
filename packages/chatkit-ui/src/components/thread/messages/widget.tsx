@@ -1,3 +1,5 @@
+import { Button } from '../../ui/button';
+import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
 import { Fieldset } from '@xpert-ai/chatkit-primitives';
 import {
   findWidgetAgentAction,
@@ -36,6 +38,15 @@ export function WidgetMessage({
 }: WidgetMessageProps) {
   const stream = useContext(StreamContext);
   const widgets = Array.isArray(data.widgets) ? data.widgets : [];
+  // A server-resolved terminal card can also arrive on reload after the action committed.
+  const terminal = widgets.length === 1 && !widgets[0].serverActions?.length &&
+    !widgets[0].agentActions?.length && ['submitted', 'cancelled'].includes(widgets[0].name);
+  const { t } = useChatkitTranslation();
+  const retry = stream?.inlineWidgetRetry;
+  const wake = stream?.completeInlineWidget;
+  useEffect(() => {
+    if (!readOnly && terminal && widgetId) wake?.(messageId, widgetId);
+  }, [wake, terminal, readOnly, messageId, widgetId]);
   if (widgets.length === 0) return null;
 
   const baseSurfaceId = widgetId
@@ -44,7 +55,7 @@ export function WidgetMessage({
 
   return (
     <ThemeProvider theme={widgetTheme}>
-      <div className="chatkit-widget-surface min-w-0 space-y-3 [&_table]:w-full [&_table]:border-collapse [&_table]:text-sm [&_th]:border-b [&_th]:border-border [&_th]:px-3 [&_th]:py-2 [&_th]:text-start [&_th]:font-medium [&_td]:border-b [&_td]:border-border/50 [&_td]:px-3 [&_td]:py-2 [&_td]:align-top [&_td]:tabular-nums">
+      <div className="chatkit-widget-surface min-w-0 space-y-[var(--density-padding,1rem)] text-sm text-foreground">
         {widgets.map((widget, index) => {
           const config = widget?.config;
           const messages = Array.isArray(widget?.messages)
@@ -108,6 +119,14 @@ export function WidgetMessage({
             </div>
           );
         })}
+        {!readOnly && terminal && retry?.messageId === messageId && retry.widgetId === widgetId && (
+          <div role="status" className="flex flex-wrap items-center gap-2 text-sm">
+            {t('widget.resumeUnconfirmed')}
+            <Button type="button" size="sm" variant="outline" disabled={retry.checking} onClick={retry.retry}>
+              {t('widget.checkAndResume')}
+            </Button>
+          </div>
+        )}
       </div>
     </ThemeProvider>
   );

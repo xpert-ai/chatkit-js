@@ -10,6 +10,8 @@ import {
   type ReactNode,
 } from 'react';
 import type { AgentRunInfo } from '../../lib/agent-runs';
+import { reconcileWidget, widgetPart } from './messages/reconcile-widget';
+import { normalizeConversationMessagesPage } from './history/pagination';
 import { reconcileAgentRun } from './messages/reconcile-agent-run';
 import { createMissingApiConfigurationError } from '../../lib/api-config';
 import { createResumedRootExecutionHydrator } from '../../lib/resumed-root-executions';
@@ -132,7 +134,6 @@ export const StreamSession = ({
     ...userInput,
     resumeContext,
     assistantId,
-    projectId,
   });
 
   const apiConfigured =
@@ -402,7 +403,7 @@ export const StreamSession = ({
     runState.interruptedThreadId !== null &&
     runState.interruptedThreadId === scope.threadId;
   const hasPendingUserInput = Boolean(
-    interrupts.pendingHITLRequest || userInput.pendingRequestUserInput,
+    interrupts.pendingHITLRequest || userInput.pendingRequestUserInput || (interrupts.inlineWait && interrupts.inlineWait.threadId === scope.threadId),
   );
   const initialHistoryThread = normalizeThreadIdentifier(
     initialThread ?? scope.initialSelectedThreadRef.current,
@@ -432,7 +433,27 @@ export const StreamSession = ({
     [connection.recovery, credentials.readClient, scope.initialControlViewRef],
   );
 
+  const refreshWidget = useCallback<StreamContextType['refreshWidget']>(
+    async (threadId, messageId, widgetId, current) => {
+      const conversationId = scope.conversationId;
+      if (!conversationId || scope.activeThreadIdRef.current !== threadId) throw new Error('Conversation unavailable');
+      const message = await credentials.readClient.conversations.getMessage(conversationId, messageId);
+      if (!current() || scope.activeThreadIdRef.current !== threadId) return;
+      const [fresh] = normalizeConversationMessagesPage({ items: [message] }).messages;
+      const part = fresh && widgetPart(fresh, widgetId);
+      if (!part || fresh.id !== messageId || (message.conversationId && message.conversationId !== conversationId))
+        throw new Error('Widget unavailable');
+      setValues((previous) =>
+        scope.activeThreadIdRef.current === threadId && current()
+          ? reconcileWidget(previous, messageId, widgetId, part)
+          : previous,
+      );
+    },
+    [scope.conversationId, scope.activeThreadIdRef, credentials.readClient, setValues],
+  );
+
   const value: StreamContextType = {
+    refreshWidget,
     readThreadControl,
     readThreadBranches,
     connectionState: connection.connectionState,
@@ -470,6 +491,16 @@ export const StreamSession = ({
     todos: messages.todos,
     runtimeActivities: activities.runtimeActivities,
     pendingFollowUps: followUpState.pendingFollowUps,
+    completeInlineWidget: interrupts.completeInlineWidget,
+    inlineWidgetRetry:
+      interrupts.inlineWidgetRetry?.threadId === scope.threadId && interrupts.inlineWidgetRetry
+        ? {
+            messageId: interrupts.inlineWidgetRetry.messageId,
+            widgetId: interrupts.inlineWidgetRetry.widgetId,
+            checking: interrupts.inlineWidgetRetry.checking,
+            retry: () => interrupts.inlineWidgetRetry?.retry(threadLoading.loadThread),
+          }
+        : undefined,
     pendingRequestUserInput: userInput.pendingRequestUserInput,
     pendingHITLRequest: interrupts.pendingHITLRequest,
     // Waiting for a decision may retain a local resolver, but is not execution.

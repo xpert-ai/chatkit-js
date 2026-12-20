@@ -153,6 +153,14 @@ export type StreamContextType = {
   todos: TodoListSnapshot | null;
   runtimeActivities: RuntimeActivitiesState;
   pendingFollowUps: PendingFollowUp[];
+  refreshWidget: (threadId: string, messageId: string, widgetId: string, current: () => boolean) => Promise<void>;
+  inlineWidgetRetry?: {
+    messageId: string;
+    widgetId: string;
+    checking: boolean;
+    retry: () => void;
+  };
+  completeInlineWidget?: (messageId: string, widgetId: string) => void;
   pendingRequestUserInput: PendingRequestUserInput | null;
   pendingHITLRequest: PendingHITLRequest | null;
   readThreadControl?: (

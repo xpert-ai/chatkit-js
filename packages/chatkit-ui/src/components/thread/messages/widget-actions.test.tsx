@@ -70,6 +70,7 @@ function setup(
   generated = false,
 ) {
   const loadThread = vi.fn().mockResolvedValue(undefined);
+  const refreshWidget = vi.fn().mockResolvedValue(undefined);
   const host = vi.fn();
   const agentSubmit = vi
     .fn<StreamContextType['submit']>()
@@ -81,11 +82,15 @@ function setup(
     loading = false,
     requiresIdleThread = false,
     messages: StreamContextType['messages'] = [],
+    inlineWidgetRetry?: StreamContextType['inlineWidgetRetry'],
+    readOnly = false,
   ) {
     const stream = {
       threadId,
       isLoading: loading,
+      inlineWidgetRetry,
       loadThread,
+      refreshWidget,
       submit: agentSubmit,
       messages,
       client: { threads: { submitWidgetAction: submit } },
@@ -95,15 +100,16 @@ function setup(
         <A2UIProvider onAction={host}>
           {generated ? (
             <WidgetMessage
+              readOnly={readOnly}
               messageId="message"
               widgetId="widget"
               data={{
                 type: 'Widget',
                 widgets: [
                   {
-                    name: 'form',
-                    serverActions: ['review'],
-                    agentActions: ['submit_form'],
+                    name: inlineWidgetRetry ? 'submitted' : 'form',
+                    serverActions: inlineWidgetRetry ? [] : ['review'],
+                    agentActions: inlineWidgetRetry ? [] : ['submit_form'],
                     requiresIdleThread: true,
                     messages: [
                       {
@@ -190,10 +196,27 @@ function setup(
     );
   }
   const view = render(tree('original'));
-  return { view, tree, submit, agentSubmit, loadThread, host };
+  return { view, tree, submit, agentSubmit, loadThread, refreshWidget, host };
 }
 
 describe('Widget action destinations', () => {
+  it('offers a status check only on the failed terminal card and never resubmits its action', () => {
+    const { view, tree, submit } = setup(undefined, true);
+    const retry = vi.fn();
+    const info = { messageId: 'message', widgetId: 'widget', checking: false, retry };
+    const button = () => screen.queryByRole('button', { name: 'Check status and continue' });
+    view.rerender(tree('original', false, false, [], { ...info, widgetId: 'other' }));
+    expect(button()).toBeNull();
+    view.rerender(tree('original', false, false, [], info, true));
+    expect(button()).toBeNull();
+    view.rerender(tree('original', false, false, [], info));
+    fireEvent.click(screen.getByRole('button', { name: 'Check status and continue' }));
+    expect(retry).toHaveBeenCalledTimes(1);
+    view.rerender(tree('original', false, false, [], { ...info, checking: true }));
+    expect(button()).toBeDisabled();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
   it('shows loading only on the clicked button until the requested refresh completes', async () => {
     const { submit, loadThread, host } = setup(undefined, true);
     let finish!: () => void;
@@ -365,6 +388,25 @@ describe('Widget action destinations', () => {
       context: { choice: 'yes' },
     });
     expect(host).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads only the target card after a widget action and never loads thread history', async () => {
+    const { refreshWidget, loadThread, agentSubmit } = setup(vi.fn().mockResolvedValue({ refresh: 'widget' }));
+    fireEvent.click(screen.getByText('report.approve'));
+    await waitFor(() => expect(refreshWidget).toHaveBeenCalledExactlyOnceWith('original', 'message', 'widget', expect.any(Function)));
+    expect(loadThread).not.toHaveBeenCalled();
+    expect(agentSubmit).not.toHaveBeenCalled();
+  });
+
+  it('retries only the read when a committed action cannot be refreshed', async () => {
+    const { refreshWidget, submit, loadThread } = setup(vi.fn().mockResolvedValue({ refresh: 'widget' }));
+    refreshWidget.mockRejectedValueOnce(new Error('read failed'));
+    fireEvent.click(screen.getByText('report.approve'));
+    const retry = await screen.findByText('Retry loading');
+    fireEvent.click(retry);
+    await waitFor(() => expect(refreshWidget).toHaveBeenCalledTimes(2));
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(loadThread).not.toHaveBeenCalled();
   });
 
   it('submits once and ignores a refresh for a thread the user has left', async () => {

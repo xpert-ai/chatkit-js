@@ -189,8 +189,10 @@ describe("ThemeContext", () => {
       expect(imageTheme.largeFeature).toBeDefined();
       expect(imageTheme.header).toBeDefined();
 
-      // Check avatar has rounded-full
-      expect(imageTheme.avatar["rounded-full"]).toBe(true);
+      expect(imageTheme.avatar["rounded-chat-avatar"]).toBe(true);
+      for (const variant of ["smallFeature", "mediumFeature", "largeFeature", "header"]) {
+        expect(imageTheme[variant]["rounded-chat-item"]).toBe(true);
+      }
     });
   });
 });
