@@ -1,5 +1,34 @@
 # @xpert-ai/chatkit-ui
 
+## 0.33.0
+
+### Minor Changes
+
+- 41cfa01: Add `agent_call` to the ChatKit message types. Show sub-agent and external expert calls at their original position in the parent timeline. Use `@xpert-ai/xpert-sdk` 0.36.0 to display each transcript in Workbench and refresh the activity list as runs progress.
+- 42f2c71: Open independent background tasks in a read-only Workbench tab, switch between attempts and return to the originating message without replacing the active chat. Show the executing agent's avatar in the original message, task list and transcript header.
+
+  Limit rendering to the visible portion of long execution lists and preserve scroll position when returning from a transcript.
+
+- c409ea3: Distinguish delegated runs by their public task titles. Navigate between nested runs, siblings and the original call in chat, and restore the reading position when returning to a transcript or the run list.
+- ed5eac4: Support optional resource card groups in personal and group chats. Cards with a shared namespace and group key in one message can collapse together. Cards without a valid group stay independently visible.
+- 3b1ff86: Support optional scoped CSS for resource card shells, field lists and read-only A2UI content. Invalid styles fall back to the host theme without changing card actions.
+
+### Patch Changes
+
+- 9185bd2: Upgrade the Xpert SDK to 0.39.0. The model picker can return to the assistant's default after an explicit override. When creating a project, preview the initial pipeline and choose its assistants before confirming. Project setup requires the matching Xpert AI project APIs.
+- 94ad1d8: Move DOCX, PPTX and spreadsheet version previews to read-only Workbench plugin Views. Enable the new preview Views in the DOCX, PPTX and Office editor plugins before updating ChatKit. The embedded Office renderers have been removed. Markdown retains source editing and preview. File reviews load syntax highlighting for common languages and show other changes as plain text.
+
+  Workbench uses Xpert's `platform.workspace-files__files` View for file management. Shortcuts use View IDs. Direct file links continue to open the resolved editor.
+
+- 3794862: Keep Chat selected when auto tabs appear or a maximized view disappears, and clear the routed view when returning to Chat so a reload stays in the conversation.
+- 3b1ff86: Let a visible Workbench view suggest a removable selection in the main composer. Keep long record cards compact with accessible details and group related records within each reply.
+- 1acbc25: Keep the parent timeline and Workbench in sync through thread activity. Fetch incremental content for the open transcript when its revision changes and retain fallback reads for older servers. Link asynchronous follow-up messages to the originating sub-agent transcript.
+- Updated dependencies [41cfa01]
+- Updated dependencies [ed5eac4]
+- Updated dependencies [3b1ff86]
+  - @xpert-ai/chatkit-types@0.33.0
+  - @xpert-ai/chatkit-web-shared@0.33.0
+
 ## 0.32.1
 
 ### Patch Changes
