@@ -62,12 +62,14 @@ function restore() {
  parameters:{view:'workflow',projectId:query.get('bid')||'a',mode:'score',section:query.get('section')||'authoring',writingMode:'directory'}}};
  if(query.get('layoutField')==='first')state.view={viewKey:state.view.viewKey,layout:'maximized',...state.view};
  if(query.get('layoutField')==='last')state.view.layout='maximized';
+ if(query.has('closed'))state.view=null;
  apply();
 }
 function persist(next) {
  if(JSON.stringify(next)===JSON.stringify(state))return;
  state=next;
  const query=new URLSearchParams({project:next.projectId,bid:next.view?.selectionId||'',section:next.view?.parameters?.section||''});
+ if(!next.view)query.set('closed','1');
  history.pushState(null,'','/host?'+query);apply();
 }
 function apply() { element.setOptions({frameUrl:location.origin+'/index.html',sessionKey:'navigation-test',
@@ -346,7 +348,8 @@ for (const backward of [false, true]) {
 
 for (const layoutField of ['first', 'last']) {
   test(
-    'clears the resource URL with layout ' + layoutField,
+    'stays in Chat after reloading a dismissed resource with layout ' +
+      layoutField,
     async ({ page }) => {
       await installWorkbench(page);
       await page.setViewportSize({ width: 1250, height: 820 });
@@ -361,9 +364,21 @@ for (const layoutField of ['first', 'last']) {
       const chat = workbench.getByRole('tab').first();
       await chat.click();
       await expect(chat).toHaveAttribute('aria-selected', 'true');
-      await expect
-        .poll(() => new URL(page.url()).searchParams.get('bid'))
-        .toBe('');
+      await expect(page).toHaveURL(/closed=1/);
+      await page.reload();
+      await expect(
+        workbench.locator('[data-chatkit-workbench-root]'),
+      ).toHaveAttribute('aria-busy', 'false');
+      await expect(
+        workbench.locator('[data-slot="composer-body"] [role="textbox"]'),
+      ).toBeEditable();
+      await expect(workbench.locator('iframe[title="Bid Studio"]')).toHaveCount(
+        0,
+      );
+      await page.goBack();
+      await expect(
+        workbench.getByRole('tab', { name: 'Bid Studio' }),
+      ).toHaveAttribute('aria-selected', 'true');
     },
   );
 }
