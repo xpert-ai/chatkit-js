@@ -31,6 +31,7 @@ export type ModelPickerCopy = {
 
 export type ModelPickerProps = {
   selectionRequired?: boolean;
+  follow?: { active: boolean; label: string; reset: () => void };
   models: ModelOption[];
   selectedModelId: string | null;
   onSelect: (modelId: string) => void;
@@ -88,10 +89,16 @@ export function ModelPicker({
   onSelect,
   disabled = false,
   selectionRequired = false,
+  follow,
   copy,
 }: ModelPickerProps) {
   const enabledModels = models.filter((model) => !model.disabled);
-  if (!selectionRequired && enabledModels.length < 2) return null;
+  if (
+    !selectionRequired &&
+    enabledModels.length < 2 &&
+    (!follow || follow.active || !enabledModels.length)
+  )
+    return null;
 
   const selectedModel = enabledModels.find(
     (model) => model.id === selectedModelId,
@@ -155,10 +162,17 @@ export function ModelPicker({
           {copy.availableModels}
         </DropdownMenuLabel>
         <DropdownMenuRadioGroup
-          value={selectedModel?.id ?? ''}
-          onValueChange={onSelect}
+          value={follow?.active ? '' : (selectedModel?.id ?? '')}
+          onValueChange={(value) =>
+            value === '' && follow ? follow.reset() : onSelect(value)
+          }
           className="space-y-0.5 px-1.5 pb-1.5"
         >
+          {follow && enabledModels.some((m) => m.default) && (
+            <DropdownMenuRadioItem value="">
+              {follow.label}
+            </DropdownMenuRadioItem>
+          )}
           {models.map((model) => (
             <DropdownMenuRadioItem
               key={model.id}

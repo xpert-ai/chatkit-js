@@ -89,7 +89,11 @@ type AssistantComposerProps = Pick<
   Pick<ReturnType<typeof useChatModelState>, 'availableModels'> &
   Pick<
     ReturnType<typeof useChatModels>,
-    'handleModelSelect' | 'requiresModelSelection'
+    | 'handleModelSelect'
+    | 'requiresModelSelection'
+    | 'displayModelId'
+    | 'canFollow'
+    | 'following'
   > &
   Pick<
     ReturnType<typeof useChatRunControl>,
@@ -192,6 +196,9 @@ export function getAssistantComposerProps({
   availableModels,
   requiresModelSelection,
   handleModelSelect,
+  displayModelId,
+  canFollow,
+  following,
   isSendDisabled,
   controlStatus,
   stopRecovery,
@@ -286,15 +293,23 @@ export function getAssistantComposerProps({
         <ContextUsageIndicator
           className="size-8"
           modelName={
-            availableModels.find((model) => model.id === stream.selectedModelId)
-              ?.label
+            availableModels.find((model) => model.id === displayModelId)?.label
           }
         />
 
         <ModelPicker
           selectionRequired={requiresModelSelection}
+          follow={
+            canFollow
+              ? {
+                  active: following,
+                  label: t('chat.modelPicker.follow'),
+                  reset: () => handleModelSelect(null),
+                }
+              : undefined
+          }
           models={availableModels}
-          selectedModelId={stream.selectedModelId}
+          selectedModelId={displayModelId}
           onSelect={handleModelSelect}
           disabled={
             Boolean(missingConfig) ||

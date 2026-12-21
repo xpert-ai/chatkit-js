@@ -468,6 +468,7 @@
             "label": "Model",
             "title": "Choose a model",
             "description": "The selection applies to your next message.",
+            "follow": "Follow assistant default",
             "availableModels": "Available models",
             "defaultBadge": "Default",
             "unavailableBadge": "Unavailable",
