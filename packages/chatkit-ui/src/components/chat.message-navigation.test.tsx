@@ -1,284 +1,62 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ChatKitOptions } from '@xpert-ai/chatkit-types';
-import type { MessageNavigationItem } from '../lib/message-navigation';
-
-const mocks = vi.hoisted(() => ({
-  updateThread: vi.fn().mockResolvedValue(undefined),
-  refreshThreads: vi.fn().mockResolvedValue(undefined),
-  threads: [] as Array<{
-    id: string;
-    recordId: string;
-    title: string;
-    status: string;
-  }>,
-  stream: {
-    client: {
-      threads: { copy: vi.fn(), get: vi.fn(), getCapabilities: vi.fn() },
-      contexts: {
-        fetch: vi.fn(),
-        deleteFile: vi.fn(),
-      },
-      assistants: {
-        get: vi.fn(() => new Promise(() => undefined)),
-        getRuntimeCapabilities: vi.fn(() => new Promise(() => undefined)),
-      },
-      conversations: {
-        get: vi.fn(),
-        branch: vi.fn().mockResolvedValue({ id: 'branched-conversation', threadId: 'branched-thread' }),
-        listThreads: vi.fn().mockResolvedValue([]),
-        search: vi.fn().mockResolvedValue({ items: [] }),
-        update: vi.fn(),
-      },
-    },
-    apiUrl: 'https://api.example.com',
-    assistantId: 'assistant-1',
-    apiKey: 'secret',
-    organizationId: undefined,
-    threadId: 'thread-1' as string | null,
-    conversationId: 'conversation-1',
-    contextUsageByAgentKey: {},
-    values: {
-      messages: [] as Array<{
-        id?: string;
-        type: string;
-        content: unknown;
-        createdAt?: string;
-        updatedAt?: string;
-        inputCheckpoint?: unknown;
-      }>,
-    },
-    messages: [] as Array<{
-      id?: string;
-      type: string;
-      content: unknown;
-      createdAt?: string;
-      updatedAt?: string;
-      inputCheckpoint?: unknown;
-    }>,
-    historyMessagePagination: {
-      conversationId: null as string | null,
-      loadedCount: 0,
-      total: 0,
-      hasMore: false,
-      isLoadingMore: false,
-    },
-    todos: null,
-    runtimeActivities: {
-      sandboxServices: {
-        providerId: 'sandbox-services',
-        services: [],
-        isRefreshing: false,
-        refreshedAt: null,
-        error: null as unknown,
-      },
-    },
-    pendingFollowUps: [],
-    pendingRequestUserInput: null,
-    pendingHITLRequest: null,
-    isLoading: false,
-    isDisplayPaused: false,
-    displayPause: null as { executionId: string; pauseId: string } | null,
-    activeRunId: null as string | null,
-    resumeDisplay: vi.fn(),
-    isReady: true,
-    error: null as unknown,
-    loadThread: vi.fn(),
-    loadConversationMessages: vi.fn(),
-    loadMoreConversationMessages: vi.fn(),
-    submit: vi.fn(),
-    stop: vi.fn(),
-    pauseRun: vi.fn(),
-    resumeRun: vi.fn(),
-    reset: vi.fn(),
-    removePendingFollowUp: vi.fn(),
-    canSendPendingFollowUpNow: vi.fn().mockReturnValue(false),
-    sendPendingFollowUpNow: vi.fn(),
-    promotePendingFollowUpToSteer: vi.fn(),
-    submitRequestUserInput: vi.fn(),
-    submitHITLDecision: vi.fn(),
-    stopRuntimeActivityItem: vi.fn(),
-    setThreadId: vi.fn(),
-  },
-}));
-
-vi.mock('../providers/Stream', () => ({
-  useStreamContext: () => mocks.stream,
-}));
-
-vi.mock('../hooks/useStream', () => ({
-  useStreamManager: () => ({
-    stream: mocks.stream,
-    streamRef: { current: mocks.stream },
-    setStream: vi.fn(),
-  }),
-}));
-
-vi.mock('../hooks/useThreads', () => ({
-  useThreads: () => ({
-    threads: mocks.threads,
-    updateThread: mocks.updateThread,
-    deleteThread: vi.fn(),
-    refreshThreads: mocks.refreshThreads,
-    isLoading: false,
-  }),
-}));
-
-vi.mock('../i18n/useChatkitTranslation', () => ({
-  useChatkitTranslation: () => ({
-    t: (key: string, options?: { count?: number; defaultValue?: string }) => {
-      const labels: Record<string, string> = {
-        'chat.title': 'Chat',
-        'chat.statusOnline': 'Online',
-        'chat.youLabel': 'You',
-        'chat.placeholder': 'Type a message...',
-        'message.reasoning': 'Reasoning',
-        'message.navigation.label': 'Message navigation',
-        'message.navigation.system': 'System',
-        'message.navigation.tool': 'Tool',
-        'message.navigation.event': 'Event',
-        'message.navigation.message': 'Message',
-        'message.navigation.image': 'Image',
-        'message.navigation.memory': 'Memory',
-        'message.navigation.widget': 'Widget',
-        'message.navigation.mcpApp': 'MCP App',
-        'message.navigation.attachment': 'Attachment',
-        'message.navigation.reference': 'Reference',
-        'message.navigation.capability': 'Capability',
-        'message.navigation.moreTags': `+${options?.count ?? 0}`,
-      };
-      return labels[key] ?? options?.defaultValue ?? key;
-    },
-    i18n: { language: 'en-US' },
-  }),
-}));
-
-vi.mock('../providers/Theme', () => ({
-  useTheme: () => ({
-    theme: { radius: 'soft' },
-    isDarkMode: false,
-  }),
-}));
-
-vi.mock('../hooks/useParentMessenger', () => ({
-  useParentMessenger: () => undefined,
-}));
-
-vi.mock('./thread/MessageNavigator', () => ({
-  MessageNavigator: ({
-    items,
-    label,
-  }: {
-    items: MessageNavigationItem[];
-    label: string;
-  }) => (
-    <nav aria-label={label} data-count={items.length} data-testid="message-nav">
-      {items.map((item) => (
-        <button key={item.id} type="button">
-          {item.preview}
-        </button>
-      ))}
-    </nav>
-  ),
-}));
-
-vi.mock('./composer/ComposerMenu', () => ({
-  ComposerMenu: () => <div data-testid="composer-menu" />,
-}));
-
-vi.mock('./history/HistorySidebar', () => ({
-  HistorySidebar: () => null,
-}));
-
-vi.mock('./composer/pending-follow-ups', () => ({
-  PendingFollowUps: () => null,
-}));
-
-vi.mock('./composer/pending-todos', () => ({
-  PendingTodos: () => null,
-}));
-
-vi.mock('./composer/pending-runtime-services', () => ({
-  PendingRuntimeServices: () => null,
-}));
-
-vi.mock('./composer/request-user-input-panel', () => ({
-  RequestUserInputPanel: () => null,
-}));
-
-vi.mock('./composer/hitl-approval-panel', () => ({
-  HITLApprovalPanel: () => null,
-}));
-
-vi.mock('./thread/messages/ai', () => ({
-  AssistantMessage: ({
-    isStreaming,
-    collapseProcess,
-  }: {
-    isStreaming: boolean;
-    collapseProcess?: boolean;
-  }) => (
-    <span
-      data-testid="assistant-presentation"
-      data-collapse-process={Boolean(collapseProcess)}
-    >
-      {isStreaming ? <span data-testid="streaming-output" /> : null}
-    </span>
-  ),
-  AssistantStreamingIndicator: () => <span data-testid="streaming-output" />,
-}));
-
-vi.mock('./ui/chatkit-avatar', () => ({
-  ChatkitAvatar: () => null,
-  extractAssistantAvatar: () => null,
-}));
-
-vi.mock('./thread/context-usage-indicator', () => ({
-  ContextUsageIndicator: () => null,
-}));
-
-import { Chat } from './chat';
-
-const baseOptions: ChatKitOptions = {
-  api: {
-    apiUrl: 'https://api.example.com',
-    xpertId: 'assistant-1',
-    getClientSecret: async () => 'secret',
-  },
-};
-
-function setMessages(count = 3) {
-  mocks.stream.messages = Array.from({ length: count }, (_, index) => [
-    {
-      id: `human-${index + 1}`,
-      type: 'human',
-      content: `User message ${index + 1}`,
-    },
-    {
-      id: `assistant-${index + 1}`,
-      type: 'ai',
-      content: `AI message ${index + 1}`,
-    },
-  ]).flat();
-  mocks.stream.values = { messages: mocks.stream.messages };
-}
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  Chat,
+  baseOptions,
+  mocks,
+  resetMessageNavigation,
+  setMessages,
+} from './chat/testing/message-navigation-fixture';
 
 describe('Chat message navigation', () => {
+  beforeEach(resetMessageNavigation);
+
   it('reflects retry availability without a recovery panel or automatic navigation', async () => {
-    mocks.stream.client.threads.getCapabilities.mockResolvedValue({ canRetry: false });
+    // Retry is now owned by the authoritative control view as well. The first
+    // thread advertises retry=false and the replacement thread advertises it.
+    mocks.stream.client.threads.getControlView.mockImplementation(
+      async (threadId: string) => ({
+        version: 1,
+        threadId,
+        runId: 'source-run',
+        revision: '1',
+        state: 'idle' as const,
+        actions: {
+          canPause: false,
+          canResume: false,
+          canTerminate: false,
+          canSend: true,
+          canQueue: false,
+          canRetry: threadId === 'thread-2',
+          canRespond: false,
+        },
+      }),
+    );
     const { rerender } = render(<Chat options={baseOptions} />);
-    const retry = screen.getByRole('button', { name: 'messageActions.regenerate' });
-    await waitFor(() => expect(mocks.stream.client.threads.getCapabilities).toHaveBeenCalledWith('thread-1'));
+    const retry = await screen.findByRole('button', {
+      name: 'messageActions.regenerate',
+    });
     expect(retry).toBeDisabled();
     fireEvent.click(retry);
     expect(mocks.stream.submit).not.toHaveBeenCalled();
     expect(mocks.stream.loadThread).not.toHaveBeenCalled();
-    expect(screen.queryByText(/threadRecovery|checkpoint|sourceThreadId/i)).not.toBeInTheDocument();
-    mocks.stream.client.threads.getCapabilities.mockResolvedValue({ canRetry: true });
+    expect(
+      screen.queryByText(/threadRecovery|checkpoint|sourceThreadId/i),
+    ).not.toBeInTheDocument();
     mocks.stream.threadId = 'thread-2';
     rerender(<Chat options={baseOptions} />);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'messageActions.regenerate' })).toBeEnabled());
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'messageActions.regenerate' }),
+      ).toBeEnabled(),
+    );
     expect(mocks.stream.submit).not.toHaveBeenCalled();
   });
 
@@ -306,11 +84,20 @@ describe('Chat message navigation', () => {
     Object.assign(mocks.stream.messages[1], { branching: { available: true } });
     mocks.stream.isLoading = true;
     render(<Chat options={baseOptions} />);
-    fireEvent.click(screen.getByRole('button', { name: 'messageActions.branch' }));
-    await waitFor(() => expect(mocks.stream.loadThread).toHaveBeenCalledWith('branched-thread'));
-    expect(mocks.stream.client.conversations.branch).toHaveBeenCalledWith('conversation-1', {
-      sourceThreadId: 'thread-1', afterMessageId: 'assistant-1', requestId: expect.any(String),
-    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'messageActions.branch' }),
+    );
+    await waitFor(() =>
+      expect(mocks.stream.loadThread).toHaveBeenCalledWith('branched-thread'),
+    );
+    expect(mocks.stream.client.conversations.branch).toHaveBeenCalledWith(
+      'conversation-1',
+      {
+        sourceThreadId: 'thread-1',
+        afterMessageId: 'assistant-1',
+        requestId: expect.any(String),
+      },
+    );
     expect(mocks.stream.pauseRun).not.toHaveBeenCalled();
     expect(mocks.stream.stop).not.toHaveBeenCalled();
     expect(mocks.stream.submit).not.toHaveBeenCalled();
@@ -319,38 +106,14 @@ describe('Chat message navigation', () => {
 
   it('lets hosts disable conversation branching', () => {
     Object.assign(mocks.stream.messages[1], { branching: { available: true } });
-    render(<Chat options={{ ...baseOptions, threadItemActions: { branch: false } }} />);
-    expect(screen.queryByRole('button', { name: 'messageActions.branch' })).toBeNull();
-  });
-
-  beforeEach(() => {
-    localStorage.clear();
-    vi.clearAllMocks();
-    mocks.threads.splice(0);
-    mocks.stream.threadId = 'thread-1';
-    mocks.stream.isLoading = false;
-    mocks.stream.error = null;
-    mocks.stream.client.threads.getCapabilities.mockReset().mockResolvedValue({ canRetry: true });
-    mocks.stream.isDisplayPaused = false;
-    mocks.stream.displayPause = null;
-    mocks.stream.activeRunId = null;
-    mocks.stream.resumeDisplay.mockReset().mockResolvedValue(undefined);
-    mocks.stream.client.conversations.listThreads.mockResolvedValue([]);
-    mocks.stream.client.threads.get.mockReset().mockResolvedValue({
-      thread_id: 'thread-1',
-      status: 'busy',
-      runControl: { executionId: 'source-run', state: 'running' },
-    });
-    mocks.stream.pauseRun.mockReset().mockResolvedValue(undefined);
-    mocks.stream.resumeRun.mockReset().mockResolvedValue(undefined);
-    mocks.stream.client.threads.copy.mockReset().mockResolvedValue({
-      thread_id: 'edited-branch',
-    });
-    mocks.stream.loadThread.mockReset().mockImplementation(async (id: string) => {
-      mocks.stream.threadId = id;
-    });
-    mocks.stream.submit.mockReset().mockResolvedValue(undefined);
-    setMessages(3);
+    render(
+      <Chat
+        options={{ ...baseOptions, threadItemActions: { branch: false } }}
+      />,
+    );
+    expect(
+      screen.queryByRole('button', { name: 'messageActions.branch' }),
+    ).toBeNull();
   });
 
   async function editSecondMessage() {
@@ -360,13 +123,22 @@ describe('Chat message navigation', () => {
     ]);
     const rendered = render(<Chat options={baseOptions} />);
     await waitFor(() =>
-      expect(screen.getAllByRole('button', { name: 'threadControl.editMessage' })).toHaveLength(3),
+      expect(
+        screen.getAllByRole('button', { name: 'threadControl.editMessage' }),
+      ).toHaveLength(3),
     );
-    fireEvent.click(screen.getAllByRole('button', { name: 'threadControl.editMessage' })[1]);
-    fireEvent.change(screen.getByRole('textbox', { name: 'threadControl.editMessage' }), {
-      target: { value: 'Revised question' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'threadControl.saveBranch' }));
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'threadControl.editMessage' })[1],
+    );
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'threadControl.editMessage' }),
+      {
+        target: { value: 'Revised question' },
+      },
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'threadControl.saveBranch' }),
+    );
     return rendered;
   }
 
@@ -374,7 +146,10 @@ describe('Chat message navigation', () => {
     mocks.stream.client.conversations.listThreads.mockResolvedValue([
       { thread_id: 'thread-1', status: 'idle' },
     ]);
-    mocks.stream.messages[0] = { ...mocks.stream.messages[0], inputCheckpoint: null };
+    mocks.stream.messages[0] = {
+      ...mocks.stream.messages[0],
+      inputCheckpoint: null,
+    };
     mocks.stream.messages[2] = {
       ...mocks.stream.messages[2],
       inputCheckpoint: { version: 1, checkpoint: null, graphRevision: 'rev' },
@@ -382,14 +157,26 @@ describe('Chat message navigation', () => {
     mocks.stream.values = { messages: mocks.stream.messages };
     render(<Chat options={baseOptions} />);
     await waitFor(() =>
-      expect(screen.getAllByRole('button', { name: 'threadControl.editMessage' })).toHaveLength(2),
+      expect(
+        screen.getAllByRole('button', { name: 'threadControl.editMessage' }),
+      ).toHaveLength(2),
     );
     expect(screen.getByText('User message 2')).toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole('button', { name: 'threadControl.editMessage' })[0]);
-    expect(screen.getByRole('textbox', { name: 'threadControl.editMessage' })).toHaveValue('User message 2');
-    expect(screen.queryByText('User message 2', { ignore: 'script, style, textarea' })).toBeNull();
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'threadControl.editMessage' })[0],
+    );
+    expect(
+      screen.getByRole('textbox', { name: 'threadControl.editMessage' }),
+    ).toHaveValue('User message 2');
+    expect(
+      screen.queryByText('User message 2', {
+        ignore: 'script, style, textarea',
+      }),
+    ).toBeNull();
     expect(screen.queryByText('threadControl.editHint')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'threadControl.discardEdit' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'threadControl.discardEdit' }),
+    );
     expect(screen.getByText('User message 2')).toBeInTheDocument();
   });
 
@@ -446,7 +233,9 @@ describe('Chat message navigation', () => {
     });
 
     render(
-      <Chat options={{ ...baseOptions, header: { identity: { enabled: true } } }} />,
+      <Chat
+        options={{ ...baseOptions, header: { identity: { enabled: true } } }}
+      />,
     );
 
     expect(screen.getByText('Fix onboarding copy')).toBeInTheDocument();
@@ -461,74 +250,137 @@ describe('Chat message navigation', () => {
       status: 'idle',
     });
     render(
-      <Chat options={{ ...baseOptions, header: { identity: { enabled: true } } }} />,
+      <Chat
+        options={{ ...baseOptions, header: { identity: { enabled: true } } }}
+      />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'chat.conversationTitle.rename' }));
-    const input = screen.getByRole('textbox', { name: 'chat.conversationTitle.label' });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'chat.conversationTitle.rename' }),
+    );
+    const input = screen.getByRole('textbox', {
+      name: 'chat.conversationTitle.label',
+    });
     fireEvent.change(input, { target: { value: 'Renamed conversation' } });
     fireEvent.keyDown(input, { key: 'Enter' });
-    await waitFor(() => expect(mocks.updateThread).toHaveBeenCalledWith(
-      'conversation-1', { title: 'Renamed conversation' },
-    ));
+    await waitFor(() =>
+      expect(mocks.updateThread).toHaveBeenCalledWith('conversation-1', {
+        title: 'Renamed conversation',
+      }),
+    );
     expect(mocks.stream.submit).not.toHaveBeenCalled();
   });
 
-  it.each([true, false])('pauses from the composer and prevents duplicate requests (streaming: %s)', async (isLoading) => {
-    let acceptPause!: () => void;
-    mocks.stream.isLoading = isLoading;
-    mocks.stream.client.conversations.listThreads.mockResolvedValue([{
-      thread_id: 'thread-1', status: 'busy',
-      runControl: { executionId: 'source-run', state: 'running' },
-    }]);
-    mocks.stream.pauseRun.mockReturnValue(new Promise<void>((resolve) => { acceptPause = resolve; }));
-    render(<Chat options={baseOptions} />);
-    const button = await screen.findByRole('button', { name: 'threadControl.pause' });
-    expect(screen.getAllByRole('button', { name: 'threadControl.pause' })).toHaveLength(1);
-    expect(button.closest('form')).not.toBeNull();
-    expect(button).not.toBeDisabled();
-    fireEvent.click(button);
-    const resume = screen.getByRole('button', { name: 'threadControl.resume' });
-    expect(resume.querySelector('[data-icon-name="Play"]')).toBeInTheDocument();
-    expect(resume.querySelector('[data-icon-name="Square"]')).toBeNull();
-    expect(resume).toBeDisabled();
-    fireEvent.click(resume);
-    expect(mocks.stream.resumeRun).not.toHaveBeenCalled();
-    expect(mocks.stream.pauseRun).toHaveBeenCalledExactlyOnceWith('source-run');
-    expect(mocks.stream.stop).not.toHaveBeenCalled();
-    mocks.stream.client.conversations.listThreads.mockResolvedValue([{
-      thread_id: 'thread-1', status: 'paused',
-      runControl: { executionId: 'source-run', state: 'paused', pauseId: 'pause-1' },
-    }]);
-    await act(async () => { acceptPause(); });
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'threadControl.resume' })).not.toBeDisabled(),
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'threadControl.resume' }));
-    await waitFor(() => expect(mocks.stream.resumeRun).toHaveBeenCalledExactlyOnceWith('source-run', 'pause-1'));
-  });
+  it.each([true, false])(
+    'pauses from the composer and prevents duplicate requests (streaming: %s)',
+    async (isLoading) => {
+      let acceptPause!: () => void;
+      mocks.stream.isLoading = isLoading;
+      mocks.stream.client.conversations.listThreads.mockResolvedValue([
+        {
+          thread_id: 'thread-1',
+          status: 'busy',
+          runControl: { executionId: 'source-run', state: 'running' },
+        },
+      ]);
+      mocks.stream.pauseRun.mockReturnValue(
+        new Promise<void>((resolve) => {
+          acceptPause = resolve;
+        }),
+      );
+      render(<Chat options={baseOptions} />);
+      const button = await screen.findByRole('button', {
+        name: 'threadControl.pause',
+      });
+      expect(
+        screen.getAllByRole('button', { name: 'threadControl.pause' }),
+      ).toHaveLength(1);
+      expect(button.closest('form')).not.toBeNull();
+      expect(button).not.toBeDisabled();
+      fireEvent.click(button);
+      const resume = screen.getByRole('button', {
+        name: 'threadControl.resume',
+      });
+      expect(
+        resume.querySelector('[data-icon-name="Play"]'),
+      ).toBeInTheDocument();
+      expect(resume.querySelector('[data-icon-name="Square"]')).toBeNull();
+      expect(resume).toBeDisabled();
+      fireEvent.click(resume);
+      expect(mocks.stream.resumeRun).not.toHaveBeenCalled();
+      expect(mocks.stream.pauseRun).toHaveBeenCalledExactlyOnceWith(
+        'source-run',
+      );
+      expect(mocks.stream.stop).not.toHaveBeenCalled();
+      mocks.stream.client.conversations.listThreads.mockResolvedValue([
+        {
+          thread_id: 'thread-1',
+          status: 'paused',
+          runControl: {
+            executionId: 'source-run',
+            state: 'paused',
+            pauseId: 'pause-1',
+          },
+        },
+      ]);
+      await act(async () => {
+        acceptPause();
+      });
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'threadControl.resume' }),
+        ).not.toBeDisabled(),
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'threadControl.resume' }),
+      );
+      await waitFor(() =>
+        expect(mocks.stream.resumeRun).toHaveBeenCalledExactlyOnceWith(
+          'source-run',
+          'pause-1',
+        ),
+      );
+    },
+  );
 
-  it('uses the square button to pause without terminating the run', async () => {
+  it('uses the square button to pause without terminating a pausable run', async () => {
     mocks.stream.isLoading = true;
     mocks.stream.activeRunId = 'source-run';
+    mocks.stream.client.conversations.listThreads.mockResolvedValue([
+      { thread_id: 'thread-1', status: 'busy' },
+    ]);
     render(<Chat options={baseOptions} />);
-    const pause = await screen.findByRole('button', { name: 'threadControl.pause' });
+    const pause = await screen.findByRole('button', {
+      name: 'threadControl.pause',
+    });
     expect(pause.querySelector('[data-icon-name="Square"]')).toBeInTheDocument();
+    expect(pause).toHaveAttribute('title', 'threadControl.pause');
     expect(pause).toBeEnabled();
     fireEvent.click(pause);
-    await waitFor(() => expect(mocks.stream.pauseRun).toHaveBeenCalledExactlyOnceWith('source-run'));
+    await waitFor(() =>
+      expect(mocks.stream.pauseRun).toHaveBeenCalledExactlyOnceWith(
+        'source-run',
+      ),
+    );
     expect(mocks.stream.stop).not.toHaveBeenCalled();
   });
 
   it('lets the composer pause action retry after failure without cancelling the run', async () => {
     mocks.stream.isLoading = true;
-    mocks.stream.client.conversations.listThreads.mockResolvedValue([{
-      thread_id: 'thread-1', status: 'busy',
-      runControl: { executionId: 'source-run', state: 'running' },
-    }]);
+    mocks.stream.client.conversations.listThreads.mockResolvedValue([
+      {
+        thread_id: 'thread-1',
+        status: 'busy',
+        runControl: { executionId: 'source-run', state: 'running' },
+      },
+    ]);
     mocks.stream.pauseRun.mockRejectedValueOnce(new Error('Pause failed'));
     render(<Chat options={baseOptions} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'threadControl.pause' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('connection.actionUnconfirmed');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'threadControl.pause' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'connection.actionUnconfirmed',
+    );
     const retry = screen.getByRole('button', { name: 'threadControl.pause' });
     expect(retry.closest('form')).not.toBeNull();
     expect(retry).not.toBeDisabled();
@@ -547,51 +399,107 @@ describe('Chat message navigation', () => {
     expect(mocks.stream.stop).not.toHaveBeenCalled();
   });
 
-  it('keeps pause disabled until a run id exists', () => {
+  it('keeps termination disabled until a run id exists when the control view is unavailable', () => {
+    mocks.stream.client.threads.getControlView.mockReset();
     mocks.stream.isLoading = true;
+    mocks.stream.client.conversations.listThreads.mockResolvedValue([
+      { thread_id: 'thread-1', status: 'busy' },
+    ]);
     render(<Chat options={baseOptions} />);
-    const pause = screen.getByRole('button', { name: 'threadControl.pause' });
-    expect(pause).toBeDisabled();
-    fireEvent.click(pause);
+    const stop = screen.getByRole('button', { name: 'threadControl.stop' });
+    expect(stop).toBeDisabled();
+    fireEvent.click(stop);
     expect(mocks.stream.stop).not.toHaveBeenCalled();
     expect(mocks.stream.pauseRun).not.toHaveBeenCalled();
   });
 
-  it('pauses with the stream run id once it exists', async () => {
+  it('stops with the stream run id when no authoritative control view exists', async () => {
     mocks.stream.isLoading = true;
     mocks.stream.activeRunId = 'stream-run';
+    mocks.stream.client.threads.getControlView.mockReset();
+    mocks.stream.client.conversations.listThreads.mockResolvedValue([
+      { thread_id: 'thread-1', status: 'busy' },
+    ]);
     render(<Chat options={baseOptions} />);
-    fireEvent.click(screen.getByRole('button', { name: 'threadControl.pause' }));
-    await waitFor(() => expect(mocks.stream.pauseRun).toHaveBeenCalledExactlyOnceWith('stream-run'));
-    expect(mocks.stream.stop).not.toHaveBeenCalled();
+    const stop = screen.getByRole('button', { name: 'threadControl.stop' });
+    await waitFor(() => expect(stop).toBeEnabled());
+    expect(stop.querySelector('[data-icon-name="Square"]')).toBeInTheDocument();
+    expect(stop).toHaveAttribute('title', 'threadControl.stop');
+    fireEvent.click(stop);
+    await waitFor(() =>
+      expect(mocks.stream.stop).toHaveBeenCalledExactlyOnceWith('stream-run'),
+    );
+    expect(mocks.stream.pauseRun).not.toHaveBeenCalled();
   });
 
   it('does not require a display resume after natural completion', async () => {
     mocks.stream.displayPause = { executionId: 'finished', pauseId: 'legacy' };
-    mocks.stream.client.conversations.listThreads.mockResolvedValue([{ thread_id: 'thread-1', status: 'idle' }]);
+    mocks.stream.client.conversations.listThreads.mockResolvedValue([
+      { thread_id: 'thread-1', status: 'idle' },
+    ]);
     render(<Chat options={baseOptions} />);
-    await waitFor(() => expect(mocks.stream.client.conversations.listThreads).toHaveBeenCalled());
-    expect(screen.queryByRole('button', { name: 'threadControl.resume' })).toBeNull();
+    await waitFor(() =>
+      expect(mocks.stream.client.conversations.listThreads).toHaveBeenCalled(),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'threadControl.resume' }),
+    ).toBeNull();
     expect(mocks.stream.resumeDisplay).not.toHaveBeenCalled();
   });
 
   it('uses the composer to send a new instruction instead of resuming when edited', async () => {
     mocks.stream.isLoading = true;
-    mocks.stream.client.conversations.listThreads.mockResolvedValue([{
-      thread_id: 'thread-1', status: 'paused',
-      runControl: { executionId: 'source-run', state: 'paused', pauseId: 'pause-1' },
-    }]);
+    mocks.stream.client.threads.getControlView.mockResolvedValue({
+      version: 1,
+      threadId: 'thread-1',
+      runId: 'source-run',
+      revision: '1',
+      state: 'paused',
+      pauseId: 'pause-1',
+      actions: {
+        canPause: false,
+        canResume: true,
+        canTerminate: true,
+        canSend: true,
+        canQueue: false,
+        canRetry: false,
+        canRespond: false,
+      },
+    });
+    mocks.stream.client.conversations.listThreads.mockResolvedValue([
+      {
+        thread_id: 'thread-1',
+        status: 'paused',
+        runControl: {
+          executionId: 'source-run',
+          state: 'paused',
+          pauseId: 'pause-1',
+        },
+      },
+    ]);
     render(<Chat options={baseOptions} />);
-    const resume = await screen.findByRole('button', { name: 'threadControl.resume' });
+    const resume = await screen.findByRole('button', {
+      name: 'threadControl.resume',
+    });
     expect(resume.closest('form')).not.toBeNull();
-    expect(screen.getAllByRole('button', { name: 'threadControl.resume' })).toHaveLength(1);
-    expect(screen.queryByRole('button', { name: 'threadControl.cancelRun' })).toBeNull();
+    expect(
+      screen.getAllByRole('button', { name: 'threadControl.resume' }),
+    ).toHaveLength(1);
+    expect(
+      screen.queryByRole('button', { name: 'threadControl.cancelRun' }),
+    ).toBeNull();
     expect(screen.queryByRole('button', { name: 'chat.stop' })).toBeNull();
     const textbox = screen.getByRole('textbox');
     textbox.textContent = 'New instruction';
     fireEvent.input(textbox);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'chat.send' })).not.toBeDisabled());
-    expect(screen.queryByRole('button', { name: 'threadControl.resume' })).toBeNull();
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'chat.send' }),
+      ).not.toBeDisabled(),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'threadControl.resume' }),
+    ).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'chat.send' }));
     await waitFor(() => expect(mocks.stream.submit).toHaveBeenCalled());
     expect(mocks.stream.submit.mock.calls[0][1].followUpMode).toBeUndefined();
@@ -599,104 +507,152 @@ describe('Chat message navigation', () => {
   });
   it('resumes from the composer, blocks duplicate clicks, and allows retry after failure', async () => {
     let rejectResume!: (error: Error) => void;
-    mocks.stream.client.conversations.listThreads.mockResolvedValue([{
-      thread_id: 'thread-1', status: 'paused',
-      runControl: { executionId: 'source-run', state: 'paused', pauseId: 'pause-1' },
-    }]);
-    mocks.stream.resumeRun.mockReturnValueOnce(new Promise((_resolve, reject) => { rejectResume = reject; }));
+    mocks.stream.client.conversations.listThreads.mockResolvedValue([
+      {
+        thread_id: 'thread-1',
+        status: 'paused',
+        runControl: {
+          executionId: 'source-run',
+          state: 'paused',
+          pauseId: 'pause-1',
+        },
+      },
+    ]);
+    mocks.stream.resumeRun.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        rejectResume = reject;
+      }),
+    );
     render(<Chat options={baseOptions} />);
-    const resume = await screen.findByRole('button', { name: 'threadControl.resume' });
+    const resume = await screen.findByRole('button', {
+      name: 'threadControl.resume',
+    });
     fireEvent.click(resume);
     expect(resume).toBeDisabled();
     fireEvent.click(resume);
-    expect(mocks.stream.resumeRun).toHaveBeenCalledExactlyOnceWith('source-run', 'pause-1');
-    await act(async () => { rejectResume(new Error('Resume failed')); });
-    expect(await screen.findByRole('alert')).toHaveTextContent('connection.actionUnconfirmed');
+    expect(mocks.stream.resumeRun).toHaveBeenCalledExactlyOnceWith(
+      'source-run',
+      'pause-1',
+    );
+    await act(async () => {
+      rejectResume(new Error('Resume failed'));
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'connection.actionUnconfirmed',
+    );
     expect(resume).not.toBeDisabled();
     fireEvent.click(resume);
-    await waitFor(() => expect(mocks.stream.resumeRun).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(mocks.stream.resumeRun).toHaveBeenCalledTimes(2),
+    );
     expect(mocks.stream.submit).not.toHaveBeenCalled();
   });
 
   it.each([
     undefined,
     {
-      state: { human: { businessId: 'order-42', input: 'must be replaced' }, locale: 'zh-CN' },
-      context: { targetXpertId: 'target-xpert', env: { workspaceId: 'workspace-1' } },
+      state: {
+        human: { businessId: 'order-42', input: 'must be replaced' },
+        locale: 'zh-CN',
+      },
+      context: {
+        targetXpertId: 'target-xpert',
+        env: { workspaceId: 'workspace-1' },
+      },
       config: { recursion_limit: 30 },
     },
-  ])('forks the selected message and pauses the source before continuing with request defaults %j', async (request) => {
-    mocks.stream.isLoading = true;
-    mocks.stream.client.conversations.listThreads.mockResolvedValue([
-      { thread_id: 'thread-1', status: 'busy' },
-    ]);
-    mocks.stream.client.threads.copy.mockResolvedValue({
-      thread_id: 'edited-branch',
-    });
-    mocks.stream.loadThread.mockImplementation(async (id: string) => {
-      mocks.stream.threadId = id;
-    });
-    mocks.stream.submit.mockResolvedValue(undefined);
-    render(<Chat options={{ ...baseOptions, request }} />);
-    await waitFor(() =>
+  ])(
+    'forks the selected message and pauses the source before continuing with request defaults %j',
+    async (request) => {
+      mocks.stream.isLoading = true;
+      mocks.stream.client.conversations.listThreads.mockResolvedValue([
+        { thread_id: 'thread-1', status: 'busy' },
+      ]);
+      mocks.stream.client.threads.copy.mockResolvedValue({
+        thread_id: 'edited-branch',
+      });
+      mocks.stream.loadThread.mockImplementation(async (id: string) => {
+        mocks.stream.threadId = id;
+      });
+      mocks.stream.submit.mockResolvedValue(undefined);
+      render(<Chat options={{ ...baseOptions, request }} />);
+      await waitFor(() =>
+        expect(
+          screen.getAllByRole('button', { name: 'threadControl.editMessage' }),
+        ).toHaveLength(3),
+      );
+      fireEvent.click(
+        screen.getAllByRole('button', { name: 'threadControl.editMessage' })[1],
+      );
+      fireEvent.change(
+        screen.getByRole('textbox', { name: 'threadControl.editMessage' }),
+        { target: { value: 'Revised question' } },
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'threadControl.saveBranch' }),
+      );
+      await waitFor(() => expect(mocks.stream.submit).toHaveBeenCalled());
+      expect(mocks.stream.client.threads.copy).toHaveBeenCalledWith(
+        'thread-1',
+        {
+          beforeMessageId: 'human-2',
+          requestId: expect.any(String),
+        },
+      );
+      expect(mocks.stream.loadThread).toHaveBeenCalledWith('edited-branch');
+      expect(mocks.stream.pauseRun).toHaveBeenCalledWith('source-run');
       expect(
-        screen.getAllByRole('button', { name: 'threadControl.editMessage' }),
-      ).toHaveLength(3),
-    );
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'threadControl.editMessage' })[1],
-    );
-    fireEvent.change(
-      screen.getByRole('textbox', { name: 'threadControl.editMessage' }),
-      { target: { value: 'Revised question' } },
-    );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'threadControl.saveBranch' }),
-    );
-    await waitFor(() => expect(mocks.stream.submit).toHaveBeenCalled());
-    expect(mocks.stream.client.threads.copy).toHaveBeenCalledWith('thread-1', {
-      beforeMessageId: 'human-2',
-      requestId: expect.any(String),
-    });
-    expect(mocks.stream.loadThread).toHaveBeenCalledWith('edited-branch');
-    expect(mocks.stream.pauseRun).toHaveBeenCalledWith('source-run');
-    expect(mocks.stream.client.threads.copy.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.stream.pauseRun.mock.invocationCallOrder[0],
-    );
-    expect(mocks.stream.pauseRun.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.stream.loadThread.mock.invocationCallOrder[0],
-    );
-    expect(mocks.stream.submit).toHaveBeenCalledWith(
-      expect.objectContaining({
-        input: expect.objectContaining({ input: 'Revised question' }),
-      }),
-      expect.objectContaining({
-        threadId: 'edited-branch',
-        joinExistingThread: true,
-      }),
-    );
-    expect(mocks.stream.stop).not.toHaveBeenCalled();
-    if (request) {
+        mocks.stream.client.threads.copy.mock.invocationCallOrder[0],
+      ).toBeLessThan(mocks.stream.pauseRun.mock.invocationCallOrder[0]);
+      expect(mocks.stream.pauseRun.mock.invocationCallOrder[0]).toBeLessThan(
+        mocks.stream.loadThread.mock.invocationCallOrder[0],
+      );
       expect(mocks.stream.submit).toHaveBeenCalledWith(
         expect.objectContaining({
-          state: {
-            human: expect.objectContaining({ businessId: 'order-42', input: 'Revised question' }),
-            locale: 'zh-CN',
-          },
+          input: expect.objectContaining({ input: 'Revised question' }),
         }),
-        expect.objectContaining({ context: request.context, config: request.config }),
+        expect.objectContaining({
+          threadId: 'edited-branch',
+          joinExistingThread: true,
+        }),
       );
-    }
-  });
+      expect(mocks.stream.stop).not.toHaveBeenCalled();
+      if (request) {
+        expect(mocks.stream.submit).toHaveBeenCalledWith(
+          expect.objectContaining({
+            state: {
+              human: expect.objectContaining({
+                businessId: 'order-42',
+                input: 'Revised question',
+              }),
+              locale: 'zh-CN',
+            },
+          }),
+          expect.objectContaining({
+            context: request.context,
+            config: request.config,
+          }),
+        );
+      }
+    },
+  );
 
   it('waits for pause acceptance before starting the new branch', async () => {
     let acceptPause!: () => void;
-    mocks.stream.pauseRun.mockReturnValue(new Promise<void>((resolve) => { acceptPause = resolve; }));
+    mocks.stream.pauseRun.mockReturnValue(
+      new Promise<void>((resolve) => {
+        acceptPause = resolve;
+      }),
+    );
     await editSecondMessage();
-    await waitFor(() => expect(mocks.stream.pauseRun).toHaveBeenCalledWith('source-run'));
+    await waitFor(() =>
+      expect(mocks.stream.pauseRun).toHaveBeenCalledWith('source-run'),
+    );
     expect(mocks.stream.loadThread).not.toHaveBeenCalled();
     expect(mocks.stream.submit).not.toHaveBeenCalled();
-    await act(async () => { acceptPause(); });
+    await act(async () => {
+      acceptPause();
+    });
     await waitFor(() => expect(mocks.stream.submit).toHaveBeenCalled());
     // No polling for full pause completion is needed before starting the fork.
     expect(mocks.stream.client.threads.get).toHaveBeenCalledTimes(1);
@@ -704,8 +660,12 @@ describe('Chat message navigation', () => {
   });
 
   it.each(['idle', 'paused', 'pausing', 'interrupted', 'error'])(
-    'continues without another pause when the source is %s', async (status) => {
-      mocks.stream.client.threads.get.mockResolvedValue({ thread_id: 'thread-1', status });
+    'continues without another pause when the source is %s',
+    async (status) => {
+      mocks.stream.client.threads.get.mockResolvedValue({
+        thread_id: 'thread-1',
+        status,
+      });
       await editSecondMessage();
       await waitFor(() => expect(mocks.stream.submit).toHaveBeenCalled());
       expect(mocks.stream.pauseRun).not.toHaveBeenCalled();
@@ -716,59 +676,93 @@ describe('Chat message navigation', () => {
   it('keeps the edit and source selected on pause failure and reuses the fork request on retry', async () => {
     mocks.stream.pauseRun.mockRejectedValueOnce(new Error('Pause unavailable'));
     await editSecondMessage();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Pause unavailable');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Pause unavailable',
+    );
     expect(mocks.stream.threadId).toBe('thread-1');
     expect(mocks.stream.reset).not.toHaveBeenCalled();
     expect(mocks.stream.submit).not.toHaveBeenCalled();
-    expect(screen.getByRole('textbox', { name: 'threadControl.editMessage' })).toHaveValue('Revised question');
-    fireEvent.click(screen.getByRole('button', { name: 'threadControl.saveBranch' }));
+    expect(
+      screen.getByRole('textbox', { name: 'threadControl.editMessage' }),
+    ).toHaveValue('Revised question');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'threadControl.saveBranch' }),
+    );
     await waitFor(() => expect(mocks.stream.submit).toHaveBeenCalledTimes(1));
-    expect(mocks.stream.client.threads.copy.mock.calls[1]).toEqual(mocks.stream.client.threads.copy.mock.calls[0]);
+    expect(mocks.stream.client.threads.copy.mock.calls[1]).toEqual(
+      mocks.stream.client.threads.copy.mock.calls[0],
+    );
     expect(mocks.stream.stop).not.toHaveBeenCalled();
   });
 
   it('continues when the source finishes before the pause request arrives', async () => {
-    mocks.stream.client.threads.get.mockResolvedValueOnce({
-      thread_id: 'thread-1', status: 'busy',
-      runControl: { executionId: 'source-run', state: 'running' },
-    }).mockResolvedValueOnce({ thread_id: 'thread-1', status: 'idle' });
-    mocks.stream.pauseRun.mockRejectedValueOnce(new Error('Run no longer active'));
+    mocks.stream.client.threads.get
+      .mockResolvedValueOnce({
+        thread_id: 'thread-1',
+        status: 'busy',
+        runControl: { executionId: 'source-run', state: 'running' },
+      })
+      .mockResolvedValueOnce({ thread_id: 'thread-1', status: 'idle' });
+    mocks.stream.pauseRun.mockRejectedValueOnce(
+      new Error('Run no longer active'),
+    );
     await editSecondMessage();
     await waitFor(() => expect(mocks.stream.submit).toHaveBeenCalled());
     expect(mocks.stream.pauseRun).toHaveBeenCalledTimes(1);
   });
 
   it('does not pause a replacement run or start the fork after a run identity conflict', async () => {
-    mocks.stream.client.threads.get.mockResolvedValueOnce({
-      thread_id: 'thread-1', status: 'busy',
-      runControl: { executionId: 'source-run', state: 'running' },
-    }).mockResolvedValueOnce({
-      thread_id: 'thread-1', status: 'busy',
-      runControl: { executionId: 'replacement-run', state: 'running' },
-    });
-    mocks.stream.pauseRun.mockRejectedValueOnce(new Error('Run no longer active'));
+    mocks.stream.client.threads.get
+      .mockResolvedValueOnce({
+        thread_id: 'thread-1',
+        status: 'busy',
+        runControl: { executionId: 'source-run', state: 'running' },
+      })
+      .mockResolvedValueOnce({
+        thread_id: 'thread-1',
+        status: 'busy',
+        runControl: { executionId: 'replacement-run', state: 'running' },
+      });
+    mocks.stream.pauseRun.mockRejectedValueOnce(
+      new Error('Run no longer active'),
+    );
     await editSecondMessage();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Run no longer active');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Run no longer active',
+    );
     expect(mocks.stream.pauseRun).toHaveBeenCalledExactlyOnceWith('source-run');
     expect(mocks.stream.submit).not.toHaveBeenCalled();
   });
 
   it('blocks continuation if an active source has no pause identity', async () => {
-    mocks.stream.client.threads.get.mockResolvedValue({ thread_id: 'thread-1', status: 'busy' });
+    mocks.stream.client.threads.get.mockResolvedValue({
+      thread_id: 'thread-1',
+      status: 'busy',
+    });
     await editSecondMessage();
-    expect(await screen.findByRole('alert')).toHaveTextContent('threadControl.sourcePauseUnavailable');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'threadControl.sourcePauseUnavailable',
+    );
     expect(mocks.stream.pauseRun).not.toHaveBeenCalled();
     expect(mocks.stream.submit).not.toHaveBeenCalled();
   });
 
   it('does not pause or switch branches when a fork response arrives after navigation', async () => {
     let finishCopy!: (branch: { thread_id: string }) => void;
-    mocks.stream.client.threads.copy.mockReturnValue(new Promise((resolve) => { finishCopy = resolve; }));
+    mocks.stream.client.threads.copy.mockReturnValue(
+      new Promise((resolve) => {
+        finishCopy = resolve;
+      }),
+    );
     const { rerender } = await editSecondMessage();
-    await waitFor(() => expect(mocks.stream.client.threads.copy).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(mocks.stream.client.threads.copy).toHaveBeenCalled(),
+    );
     mocks.stream.threadId = 'other-thread';
     rerender(<Chat options={baseOptions} />);
-    await act(async () => { finishCopy({ thread_id: 'edited-branch' }); });
+    await act(async () => {
+      finishCopy({ thread_id: 'edited-branch' });
+    });
     expect(mocks.stream.pauseRun).not.toHaveBeenCalled();
     expect(mocks.stream.loadThread).not.toHaveBeenCalled();
     expect(mocks.stream.submit).not.toHaveBeenCalled();
@@ -791,7 +785,9 @@ describe('Chat message navigation', () => {
     const { rerender } = await editSecondMessage();
     await waitFor(() => expect(mocks.stream.submit).toHaveBeenCalled());
     rerender(<Chat options={baseOptions} />);
-    const pause = await screen.findByRole('button', { name: 'threadControl.pause' });
+    const pause = await screen.findByRole('button', {
+      name: 'threadControl.pause',
+    });
     expect(pause).not.toBeDisabled();
     fireEvent.click(pause);
     await waitFor(() =>

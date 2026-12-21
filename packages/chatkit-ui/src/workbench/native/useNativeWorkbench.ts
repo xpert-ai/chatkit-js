@@ -2,9 +2,8 @@ import type { EditorLifecycle } from '../editors/editor-lifecycle';
 import * as React from 'react';
 import type { XpertWorkspaceFile } from '@xpert-ai/xpert-sdk';
 
-export type NativeTool = 'files' | 'terminal' | 'side-chat';
+export type NativeTool = 'terminal' | 'side-chat';
 export type NativeTab = { key: string } & (
-  | { kind: 'files'; preview?: XpertWorkspaceFile }
   | { kind: 'terminal' }
   | { kind: 'file'; file: XpertWorkspaceFile }
 );
@@ -110,24 +109,10 @@ export function useNativeWorkbench(scope: string, editors: EditorLifecycle) {
     pending,
     setPending,
     register,
-    openTool: (kind: 'files' | 'terminal') =>
-      open({ key: `${NATIVE_PREFIX}${kind}`, kind }),
+    openTerminal: () =>
+      open({ key: `${NATIVE_PREFIX}terminal`, kind: 'terminal' }),
     openFile: (file: XpertWorkspaceFile) =>
       open({ key: nativeFileKey(file.filePath), kind: 'file', file }),
-    previewFile: (file: XpertWorkspaceFile | null) =>
-      update((data) => ({
-        tabs: data.tabs.map((tab) =>
-          tab.kind === 'files' ? { ...tab, preview: file ?? undefined } : tab,
-        ),
-        recent: file
-          ? [
-              { file, openedAt: Date.now() },
-              ...data.recent.filter(
-                (item) => item.file.filePath !== file.filePath,
-              ),
-            ].slice(0, 30)
-          : data.recent,
-      })),
     requestClose: (key: string) => {
       if (editors.isDirty(key)) {
         setPending(key);

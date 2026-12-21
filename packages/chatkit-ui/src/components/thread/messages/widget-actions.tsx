@@ -49,6 +49,7 @@ export function WidgetActions({
     null,
   );
   const submitting = submission !== null;
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [sent, setSent] = useState(false);
   const pending = useRef(false);
   const threadId = stream?.threadId;
@@ -69,11 +70,23 @@ export function WidgetActions({
     pending.current = false;
     setSubmission(null);
     setSent(false);
+    setRefreshFailed(false);
     setError('');
     return () => {
       scope.current = null;
     };
   }, [threadId, messageId, widgetId, widgetName, surfaceId]);
+
+  async function readWidget(origin: object | null) {
+    if (!stream || !threadId || !widgetId || !origin) return;
+    try {
+      await stream.refreshWidget(threadId, messageId, widgetId, () => origin === scope.current);
+      if (origin === scope.current) setRefreshFailed(false);
+    } catch {
+      // The action already committed. Retry only the read, never the action.
+      if (origin === scope.current) setRefreshFailed(true);
+    }
+  }
 
   async function dispatch(action: A2UIActionEvent, buttonId?: string) {
     const toServer = serverActions.includes(action.actionId);
@@ -128,8 +141,9 @@ export function WidgetActions({
         action: action.actionId,
         context: action.context,
       });
-      if (origin === scope.current && result.refresh === 'thread')
-        await stream.loadThread(threadId);
+      if (origin !== scope.current) return;
+      if (result.refresh === 'thread') await stream.loadThread(threadId);
+      else if (result.refresh === 'widget') await readWidget(origin);
     } catch (err) {
       if (origin === scope.current)
         setError(actionErrorMessage(err, t('widget.actionFailed')));
@@ -148,7 +162,7 @@ export function WidgetActions({
     >
       <Fieldset
         disabled={
-          !threadId || !widgetId || waitForIdle || submitting || submitted
+          !threadId || !widgetId || waitForIdle || submitting || submitted || refreshFailed
         }
         aria-busy={submitting}
         className="min-w-0"
@@ -159,6 +173,22 @@ export function WidgetActions({
         <p role="status" className="text-xs text-muted-foreground">
           {t(submitted ? 'widget.actionSent' : 'widget.actionStartsTurn')}
         </p>
+      )}
+      {refreshFailed && (
+        <div role="alert" className="text-sm text-destructive">
+          {t('widget.refreshFailed')}{' '}
+          <button type="button" className="underline" disabled={submitting} onClick={async () => {
+            if (pending.current) return;
+            const origin = scope.current;
+            pending.current = true;
+            setSubmission({});
+            await readWidget(origin);
+            if (origin === scope.current) {
+              pending.current = false;
+              setSubmission(null);
+            }
+          }}>{t('widget.refresh')}</button>
+        </div>
       )}
       {error && (
         <div role="alert" className="text-sm text-destructive">

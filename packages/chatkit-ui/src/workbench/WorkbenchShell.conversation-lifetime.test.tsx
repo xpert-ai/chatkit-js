@@ -17,6 +17,7 @@ const {
   writeWorkbenchLayout,
   setObservedWidth,
   manifest,
+  filesManifest,
   baseOptions,
 } = fixture;
 
@@ -175,7 +176,7 @@ describe('Workbench conversation lifetime', () => {
         expect(mocks.listSlotViews).toHaveBeenLastCalledWith(
           'agent',
           'agent-1',
-          'agent.workbench.fixed',
+          'agent.workbench',
           expect.objectContaining({
             runtimeScope: { projectId: projectId ?? null, conversationId },
           }),
@@ -196,8 +197,8 @@ describe('Workbench conversation lifetime', () => {
     fireEvent.submit(screen.getByRole('search'));
     const frame = await waitFor(() => {
       const frame = document.querySelector('iframe');
-      expect(frame).not.toBeNull();
-      return frame!;
+      if (!frame) throw new Error('Waiting for the website iframe');
+      return frame;
     });
     const browsingContext = frame.contentWindow;
     expect(browsingContext).not.toBeNull();
@@ -213,24 +214,39 @@ describe('Workbench conversation lifetime', () => {
     }
   });
 
-  it('retains an Assistant file browser while creating a conversation', async () => {
-    mocks.listSlotViews.mockResolvedValue([]);
+  it('keeps the Assistant resource library View mounted when creating a conversation and drops late editor resolutions', async () => {
+    const library = { ...filesManifest, title: { en_US: 'Resource library' } };
+    mocks.listSlotViews.mockResolvedValue([library]);
     const shell = openShell(null);
     await screen.findByRole('tab', { name: 'New tab' });
-    fireEvent.click(screen.getByRole('button', { name: 'Files / folders' }));
-    const tab = await screen.findByRole('tab', { name: 'Open file' });
-    const panel = document.getElementById(`${tab.id}-panel`);
-    await waitFor(() =>
-      expect(mocks.stream.client.workbench.listFiles).toHaveBeenCalled(),
+    fireEvent.click(screen.getByRole('button', { name: 'Resource library' }));
+    const tab = await screen.findByRole('tab', { name: 'Resource library' });
+    const frame = await screen.findByTestId('remote-view');
+    let resolve!: (result: { viewKey: string }) => void;
+    mocks.stream.client.content.resolveFile.mockReturnValueOnce(
+      new Promise((done) => {
+        resolve = done;
+      }),
     );
-    const requests = mocks.stream.client.workbench.listFiles.mock.calls.length;
+    const opening = mocks.remoteViewProps?.onClientCommand(
+      'workspace.files.editor.open',
+      { path: 'tables/prices.xlsx' },
+      library,
+    );
+    expect(mocks.stream.client.content.resolveFile).toHaveBeenCalledWith(
+      { assistantId: 'agent-1' },
+      { path: 'tables/prices.xlsx' },
+    );
     shell.transition('conversation-created');
     await waitFor(() => expect(mocks.listSlotViews).toHaveBeenCalledTimes(2));
-    expect(screen.getByRole('tab', { name: 'Open file' })).toBe(tab);
-    expect(document.getElementById(`${tab.id}-panel`)).toBe(panel);
-    expect(mocks.stream.client.workbench.listFiles).toHaveBeenCalledTimes(
-      requests,
-    );
+    resolve({ viewKey: manifest.key });
+    await expect(opening).resolves.toMatchObject({
+      success: false,
+      code: 'stale_context',
+    });
+    expect(screen.getByRole('tab', { name: 'Resource library' })).toBe(tab);
+    expect(screen.getByTestId('remote-view')).toBe(frame);
+    expect(mocks.stream.client.workbench.listFiles).not.toHaveBeenCalled();
   });
 
   it('keeps browser navigation but removes conversation file evidence', async () => {

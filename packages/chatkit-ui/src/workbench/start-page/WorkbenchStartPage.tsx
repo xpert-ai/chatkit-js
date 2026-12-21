@@ -87,9 +87,26 @@ export function WorkbenchStartPage({
       .toLocaleLowerCase(locale)
       .includes(needle),
   );
-  const shortcuts = needle
+  const pinnedActions = pins.flatMap(
+    (id) => actions.find((a) => a.id === id) ?? [],
+  );
+  const isViewAction = (action: (typeof actions)[number]) =>
+    action.id.startsWith('view:');
+  const commonViews = needle
+    ? []
+    : [
+        ...pinnedActions.filter(isViewAction),
+        ...actions.filter(
+          (action) =>
+            isViewAction(action) && action.opened && !pins.includes(action.id),
+        ),
+        ...actions.filter(
+          (action) => isViewAction(action) && !pins.includes(action.id),
+        ),
+      ].slice(0, 4);
+  const toolShortcuts = needle
     ? visible
-    : pins.flatMap((id) => actions.find((a) => a.id === id) ?? []);
+    : pinnedActions.filter((action) => !isViewAction(action));
   const suggestions: AddressSuggestion[] = [
     ...openTabs,
     ...actions.map((a) => ({
@@ -146,6 +163,24 @@ export function WorkbenchStartPage({
   const sectionId = React.useId();
   const tile =
     'flex min-w-0 flex-col items-start gap-[calc(0.75rem*var(--chat-density-scale,1))] rounded-chat-panel bg-muted/60 p-[calc(1.25rem*var(--chat-density-scale,1))] text-left text-sm hover:bg-muted disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-ring';
+  const renderAction = (action: (typeof actions)[number]) => (
+    <button
+      key={action.id}
+      type="button"
+      className={tile}
+      disabled={action.disabled}
+      title={action.reason}
+      onClick={action.run}
+    >
+      <span className="flex size-[max(1rem,calc(1rem*var(--chat-density-scale,1)))] shrink-0 items-center justify-center [&>*]:max-h-full [&>*]:max-w-full">
+        {action.icon}
+      </span>
+      <span className="w-full truncate">{action.title}</span>
+      {action.reason && (
+        <span className="text-xs text-muted-foreground">{action.reason}</span>
+      )}
+    </button>
+  );
   return (
     <div className="h-full overflow-y-auto overscroll-contain [container-type:size]">
       <div className="mx-auto w-[calc(100%-2rem)] max-w-xl pb-[calc(2rem*var(--chat-density-scale,1))] pt-[clamp(3rem,24cqh,14rem)]">
@@ -180,6 +215,22 @@ export function WorkbenchStartPage({
             {t('workbench.loading')}
           </p>
         )}
+        {commonViews.length > 0 && (
+          <section
+            aria-labelledby={`${sectionId}-views`}
+            className="mt-[calc(2rem*var(--chat-density-scale,1))]"
+          >
+            <h2
+              id={`${sectionId}-views`}
+              className="mb-[calc(0.5rem*var(--chat-density-scale,1))] text-sm text-muted-foreground"
+            >
+              {t('workbench.start.commonViews')}
+            </h2>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-[calc(0.5rem*var(--chat-density-scale,1))]">
+              {commonViews.map(renderAction)}
+            </div>
+          </section>
+        )}
         <section
           aria-labelledby={`${sectionId}-tools`}
           className="mt-[calc(2rem*var(--chat-density-scale,1))]"
@@ -209,28 +260,19 @@ export function WorkbenchStartPage({
               <LauncherMenu actions={actions} pins={pins} save={save} />
             </div>
           </div>
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-[calc(0.5rem*var(--chat-density-scale,1))]">
-            {shortcuts.map((action) => (
-              <button
-                key={action.id}
-                type="button"
-                className={tile}
-                disabled={action.disabled}
-                title={action.reason}
-                onClick={action.run}
-              >
-                <span className="flex size-[max(1rem,calc(1rem*var(--chat-density-scale,1)))] shrink-0 items-center justify-center [&>*]:max-h-full [&>*]:max-w-full">
-                  {action.icon}
-                </span>
-                <span className="w-full truncate">{action.title}</span>
-                {action.reason && (
-                  <span className="text-xs text-muted-foreground">
-                    {action.reason}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
+          {toolShortcuts.length > 0 ? (
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-[calc(0.5rem*var(--chat-density-scale,1))]">
+              {toolShortcuts.map(renderAction)}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {t(
+                needle
+                  ? 'workbench.start.noResults'
+                  : 'workbench.start.noTools',
+              )}
+            </p>
+          )}
         </section>
         {(recentDocuments.length > 0 || recentFiles.length > 0) && (
           <section

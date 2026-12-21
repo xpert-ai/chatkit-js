@@ -58,6 +58,61 @@ function options(
   return { value, view };
 }
 describe('authoritative controls and delayed acknowledgements', () => {
+  it('allows termination while the control view is still unavailable, without guessing pause support', async () => {
+    const { value } = options('running');
+    value.branchState.current!.controlView = undefined;
+    value.branchState.current!.runControl = {
+      executionId: 'run',
+      state: 'running',
+    };
+    value.stream.isLoading = true;
+    value.stream.isThreadInterrupted = false;
+    const { result } = renderHook(() => useChatRunControl(value));
+
+    expect(result.current.canPauseRun).toBe(false);
+    expect(result.current.canStopRun).toBe(true);
+    await act(() => result.current.handleComposerRunControl('pause'));
+    expect(value.stream.pauseRun).not.toHaveBeenCalled();
+    await act(() => result.current.handleComposerRunControl('stop'));
+    expect(value.stream.stop).toHaveBeenCalledWith('run');
+  });
+
+  it('does not resume from an old pause id without a current control view', async () => {
+    const { value } = options('paused');
+    value.branchState.current!.controlView = undefined;
+    value.branchState.current!.status = 'paused';
+    const { result } = renderHook(() => useChatRunControl(value));
+
+    expect(result.current.canResumeRun).toBe(false);
+    await act(() => result.current.handleComposerRunControl('resume'));
+    expect(value.stream.resumeRun).not.toHaveBeenCalled();
+  });
+
+  it('closes both controls while the public view belongs to a replacement run', () => {
+    const { value } = options('running', {
+      canPause: true,
+      canTerminate: true,
+    });
+    value.stream.isLoading = true;
+    value.stream.activeRunId = 'replacement';
+    const { result } = renderHook(() => useChatRunControl(value));
+
+    expect(result.current.canPauseRun).toBe(false);
+    expect(result.current.canStopRun).toBe(false);
+  });
+
+  it('does not expose a stop capability from an unavailable public view', () => {
+    const { value } = options('running', {
+      canPause: false,
+      canTerminate: true,
+    });
+    value.branchState.controlUnavailable = true;
+    const { result } = renderHook(() => useChatRunControl(value));
+
+    expect(result.current.canPauseRun).toBe(false);
+    expect(result.current.canStopRun).toBe(false);
+  });
+
   it('keeps execution controls stable through repeated output reconnects until confirmed completion', () => {
     const { value, view } = options('running', {
       canPause: true,
@@ -259,6 +314,7 @@ describe('authoritative controls and delayed acknowledgements', () => {
     await act(() => result.current.handleComposerRunControl('stop'));
     expect(value.stream.stop).not.toHaveBeenCalled();
     expect(result.current.canPauseRun).toBe(false);
+    expect(result.current.canStopRun).toBe(false);
     expect(result.current.canSubmit).toBe(false);
   });
 });

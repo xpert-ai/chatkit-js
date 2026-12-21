@@ -11,12 +11,14 @@ export function AssistantProcess({
   enabled = true,
   renderContent,
   process,
+  replySource,
   children,
   running,
   forceExpanded,
   durationMs,
 }: {
   process: React.ReactNode;
+  replySource?: React.ReactNode;
   children?: React.ReactNode;
   enabled?: boolean;
   renderContent?: (expanded: boolean) => React.ReactNode;
@@ -44,43 +46,57 @@ export function AssistantProcess({
       className="space-y-3 in-data-[density=compact]:space-y-2 in-data-[density=spacious]:space-y-4"
       data-assistant-presentation={enabled ? 'final-answer' : undefined}
     >
-      <div hidden={!enabled}>
-        <div className="border-b border-border/60 pb-2">
-          <button
-            type="button"
-            className="group/process inline-flex max-w-full items-center gap-1 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-expanded={expanded}
-            aria-controls={
-              renderContent ? `${contentId} ${contentId}-content` : contentId
-            }
-            aria-disabled={forceExpanded}
-            onClick={() => {
-              if (!forceExpanded) setUserExpanded(!expanded);
-            }}
-          >
-            {running && (
-              <Loader2
-                aria-hidden="true"
-                className="mr-1 h-3.5 w-3.5 animate-spin"
-              />
-            )}
-            <span>
-              {running
-                ? t('message.process.running')
-                : duration
-                  ? t('message.process.duration', { duration })
-                  : t('message.process.title')}
-            </span>
-            <ChevronRight
-              aria-hidden="true"
-              className={cn(
-                'h-4 w-4 shrink-0 transition-transform motion-reduce:transition-none',
-                expanded && 'rotate-90',
+      {/* The source opens a transcript, independently of the process disclosure. */}
+      <div hidden={!enabled && !replySource && !process}>
+        <div
+          className={cn(
+            'flex min-w-0 items-center gap-3',
+            enabled && 'border-b border-border/60 pb-2',
+          )}
+        >
+          {replySource}
+          {enabled && (
+            <button
+              type="button"
+              className="group/process inline-flex shrink-0 max-w-full items-center gap-1 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              data-process-toggle=""
+              aria-expanded={expanded}
+              aria-controls={
+                renderContent ? `${contentId} ${contentId}-content` : contentId
+              }
+              aria-disabled={forceExpanded}
+              onClick={() => {
+                if (!forceExpanded) setUserExpanded(!expanded);
+              }}
+            >
+              {running && (
+                <Loader2
+                  aria-hidden="true"
+                  className="mr-1 h-3.5 w-3.5 animate-spin"
+                />
               )}
-            />
-          </button>
+              <span>
+                {running
+                  ? t('message.process.running')
+                  : duration
+                    ? t('message.process.duration', { duration })
+                    : t('message.process.title')}
+              </span>
+              <ChevronRight
+                aria-hidden="true"
+                className={cn(
+                  'h-4 w-4 shrink-0 transition-transform motion-reduce:transition-none',
+                  expanded && 'rotate-90',
+                )}
+              />
+            </button>
+          )}
         </div>
-        <AnimatedDisclosure open={expanded} keepMounted id={contentId}>
+        <AnimatedDisclosure
+          open={!enabled || expanded}
+          keepMounted
+          id={contentId}
+        >
           <div className="mt-3 space-y-3">{process}</div>
         </AnimatedDisclosure>
       </div>

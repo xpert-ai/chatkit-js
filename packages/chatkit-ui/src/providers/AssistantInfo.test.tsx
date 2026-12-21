@@ -15,7 +15,10 @@ import { AssistantInfoProvider } from './AssistantInfo';
 let stream: Pick<
   StreamContextType,
   'client' | 'assistantId' | 'apiUrl' | 'apiKey' | 'organizationId'
->;
+> &
+  Partial<
+    Pick<StreamContextType, 'threadId' | 'runtimeScopeReady' | 'historyLoad'>
+  >;
 const renders: Array<Assistant | undefined> = [];
 vi.mock('./Stream', () => ({ useStreamContext: () => stream }));
 const host = vi.hoisted(() => ({ updates: new Set<() => void>() }));
@@ -35,7 +38,7 @@ function refreshFromHost() {
   act(() => host.updates.forEach((handler) => handler()));
 }
 
-function profile(id = 'bid'): Assistant {
+function profile(id = 'bid'): Assistant & { name: string } {
   const config = {
     configurable: {},
     options: { messagePresentation: { mode: 'bubbles' } },
@@ -93,13 +96,41 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('Assistant identity across project lifecycles', () => {
+  it.each(['loaded', 'error'] as const)(
+    'prioritizes only the initial routed history and releases catalogs on %s',
+    async (status) => {
+      const get = vi
+        .spyOn(stream.client.assistants, 'get')
+        .mockResolvedValue(profile());
+      const view = () => (
+        <AssistantInfoProvider initialViewThread="initial">
+          <ChatProbe />
+        </AssistantInfoProvider>
+      );
+      stream.threadId = 'initial';
+      stream.runtimeScopeReady = false;
+      stream.historyLoad = { threadId: 'initial', status: 'loading' };
+      const { rerender } = render(view());
+      expect(get).not.toHaveBeenCalled();
+      stream.runtimeScopeReady = status === 'loaded';
+      stream.historyLoad = { threadId: 'initial', status };
+      rerender(view());
+      await screen.findByText('Assistant bid');
+      stream.runtimeScopeReady = false;
+      stream.historyLoad = { threadId: 'initial', status: 'loading' };
+      rerender(view());
+      expect(screen.getByText('Assistant bid')).toBeInTheDocument();
+      expect(get).toHaveBeenCalledOnce();
+    },
+  );
+
   it('keeps the full profile synchronously when Chat remounts without another request', async () => {
     const assistant = profile();
     const get = vi
       .spyOn(stream.client.assistants, 'get')
       .mockResolvedValue(assistant);
     const { rerender } = render(session('existing-project'));
-    await screen.findByText(assistant.name!);
+    await screen.findByText(assistant.name);
     renders.length = 0;
 
     for (const project of [
@@ -109,7 +140,7 @@ describe('Assistant identity across project lifecycles', () => {
     ]) {
       rerender(session(project));
       fireEvent.focus(window);
-      expect(screen.getByText(assistant.name!)).toBeVisible();
+      expect(screen.getByText(assistant.name)).toBeVisible();
     }
     expect(renders.length).toBeGreaterThan(0);
     expect(renders.every((value) => value === assistant)).toBe(true);

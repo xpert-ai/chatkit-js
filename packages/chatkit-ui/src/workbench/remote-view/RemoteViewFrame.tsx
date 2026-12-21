@@ -1,3 +1,5 @@
+import { useFrameSelection } from '../selection';
+import type { TakeInitialManifest } from './useInitialViewManifest';
 import { hasViewTarget, viewAccessStatus } from './recovery';
 import { createLocalDraftBridge } from '@xpert-ai/xpert-sdk/workbench/browser';
 import { viewProjectType, ViewRecoveryNotice } from './ProjectViewRecovery';
@@ -15,7 +17,7 @@ import type {
   XpertViewRuntimeScopeInput,
 } from '@xpert-ai/xpert-sdk';
 import { useTheme } from '../../providers/Theme';
-import { createRemoteTheme } from './remote-theme';
+import { createRemoteTheme, withInitialRemoteTheme } from './remote-theme';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import { isWorkbenchDebugEnabled, workbenchDebug } from '../debug';
 import { matchesHostEventSubscription } from '../host-events';
@@ -62,6 +64,7 @@ type RemoteViewFrameProps = {
   hostId: string;
   runtimeScope?: XpertViewRuntimeScopeInput;
   contextReady?: boolean;
+  takeInitialManifest?: TakeInitialManifest;
   locale: string;
   title: string;
   hostEvent: XpertRemoteViewHostEventMessage | null;
@@ -90,6 +93,7 @@ export function RemoteViewFrame({
   hostId,
   runtimeScope,
   contextReady = true,
+  takeInitialManifest,
   locale,
   title,
   hostEvent,
@@ -191,6 +195,11 @@ export function RemoteViewFrame({
   );
   const [validatedRevision, setValidatedRevision] = React.useState(-1);
   const blocked = !contextReady || loading || validatedRevision !== revision;
+  const publishSelection = useFrameSelection(
+    instanceId,
+    revision,
+    visible && !blocked && !error,
+  );
   const initializedRef = React.useRef<{
     instanceId: string;
     revision: number;
@@ -291,14 +300,30 @@ export function RemoteViewFrame({
 
     // A long-lived Workbench may retain an older slot listing after deployment.
     // Revalidate the exact manifest before loading code; never broaden its allowlist locally.
-    void viewHosts
-      .getManifest('agent', hostId, listedManifest.key, {
+    const readManifest = () =>
+      takeInitialManifest?.(
+        viewHosts,
+        hostId,
+        listedManifest.key,
+        runtimeScope,
+        controller.signal,
+      ) ??
+      viewHosts.getManifest('agent', hostId, listedManifest.key, {
         signal: controller.signal,
         runtimeScope,
-      })
+      });
+    // StrictMode discards the first mount. Don't spend the one-shot response
+    // or cancel its shared request until the frame survives that cleanup.
+    const exactManifest = takeInitialManifest
+      ? Promise.resolve().then(() =>
+          controller.signal.aborted ? null : readManifest(),
+        )
+      : readManifest();
+    void exactManifest
       .then(async (current) => {
         if (controller.signal.aborted) return null;
         if (
+          !current ||
           current.key !== listedManifest.key ||
           current.hostType !== 'agent' ||
           current.visible === false ||
@@ -352,6 +377,7 @@ export function RemoteViewFrame({
   }, [
     hostId,
     listedManifest,
+    takeInitialManifest,
     revokeSession,
     runtimeScope,
     contextReady,
@@ -731,6 +757,12 @@ export function RemoteViewFrame({
                 `Client command '${commandKey ?? ''}' is not available.`,
               );
             }
+            const selectionResult = publishSelection(
+              commandKey,
+              message.payload,
+              message.scopeRevision,
+            );
+            if (selectionResult) return selectionResult;
             if (commandKey === 'workbench.content.draft') {
               if (message.scopeRevision !== revision)
                 throw new Error('Stale editor context.');
@@ -776,6 +808,7 @@ export function RemoteViewFrame({
     stateIdentity,
     ensureFileAccessSession,
     localDraft,
+    publishSelection,
     blocked,
     revision,
     hostId,
@@ -922,13 +955,14 @@ export function RemoteViewFrame({
 
   return (
     <div className="relative h-full w-full" aria-busy={blocked}>
-      <iframe
+      <RemoteViewDocument
         ref={frameRef}
         key={instanceId}
         className="block h-full w-full border-0 bg-background"
         title={title}
         inert={blocked}
-        srcDoc={html}
+        html={html}
+        theme={remoteTheme}
         referrerPolicy="no-referrer"
         // OAuth popups need their normal browser context; the embedded View keeps its opaque origin.
         sandbox="allow-downloads allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-scripts"
@@ -937,6 +971,20 @@ export function RemoteViewFrame({
       {blocked && <div className="absolute inset-0" />}
     </div>
   );
+}
+
+function RemoteViewDocument({
+  html,
+  theme,
+  ...props
+}: React.ComponentPropsWithRef<'iframe'> & {
+  html: string;
+  theme: ReturnType<typeof createRemoteTheme>;
+}) {
+  // Keyed by instanceId. Rewriting srcDoc on a live theme change would
+  // navigate the frame and discard drafts. The bridge handles later updates.
+  const [srcDoc] = React.useState(() => withInitialRemoteTheme(html, theme));
+  return <iframe {...props} srcDoc={srcDoc} />;
 }
 
 function createInitialQuery(manifest: XpertExtensionViewManifest) {

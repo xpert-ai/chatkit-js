@@ -21,7 +21,7 @@ export function openNativeTool(options: {
         )
         .catch(options.onError);
     } else {
-      const key = options.native.openTool(tool);
+      const key = options.native.openTerminal();
       options.replaceNewTab(fromTab, key);
       options.setActiveViewKey(key);
       options.setOpen(true);

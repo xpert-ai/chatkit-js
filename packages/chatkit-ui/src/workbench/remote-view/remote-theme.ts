@@ -5,6 +5,33 @@ type RemoteTheme = {
   tokens: Record<string, string>;
 };
 
+/** The remote template defaults to white until its bridge handles the first init. */
+export function withInitialRemoteTheme(
+  html: string,
+  { mode, tokens }: RemoteTheme,
+) {
+  const colors = {
+    background: tokens.colorBackground,
+    foreground: tokens.colorForeground,
+    card: tokens.colorCard,
+    'card-foreground': tokens.colorCardForeground,
+  };
+  const rules = [`color-scheme:${mode}`];
+  for (const [name, value] of Object.entries(colors)) {
+    // Only serialize CSS colors into the style element, never raw theme strings.
+    const { style } = document.createElement('span');
+    style.color = value;
+    if (style.color && !/[<>{};]/.test(style.color))
+      rules.push(`--xui-color-${name}:${style.color}`);
+  }
+  const style = `<style>:root:not([data-theme]){${rules.join(';')};background-color:var(--xui-color-background)}</style>`;
+  // Preserve the doctype and insert before the View's own CSS and scripts.
+  return html.replace(
+    /^\s*(?:<!doctype\s[^>]*>\s*)?(?:<html\b[^>]*>\s*)?(?:<head\b[^>]*>)?/i,
+    (prefix) => prefix + style,
+  );
+}
+
 export function createRemoteTheme(
   element: HTMLElement,
   isDarkMode: boolean,

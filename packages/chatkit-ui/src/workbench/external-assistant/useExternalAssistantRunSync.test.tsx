@@ -2,7 +2,7 @@ import * as React from 'react';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Client, type Run } from '@xpert-ai/xpert-sdk';
-import { useExternalAssistantRunSync } from './useExternalAssistantRunSync';
+import { useExternalAssistantRunSync } from '../agent-runs/legacy/useExternalAssistantRunSync';
 import type { ExternalAssistantRun } from './external-assistant-runs';
 
 const runs: ExternalAssistantRun[] = [
@@ -117,6 +117,42 @@ describe('persisted external assistant status reconciliation', () => {
       await vi.advanceTimersByTimeAsync(10000);
     });
     expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it('uses the lightweight status endpoint for background runs while the panel is closed', async () => {
+    const client = new Client({ apiUrl: 'https://example.test' });
+    const getStatus = vi
+      .spyOn(client.runs, 'getStatus')
+      .mockResolvedValue(response('interrupted'));
+    const get = vi
+      .spyOn(client.runs, 'get')
+      .mockResolvedValue(response('success'));
+    const props = {
+      client,
+      threadId: 'thread',
+      runs: [
+        {
+          ...runs[0],
+          info: {
+            ...runs[0].info,
+            invocationKind: 'sub_agent' as const,
+            worker: { context: 'task' as const, returnMode: 'async' as const },
+          },
+        },
+      ],
+      active: true,
+      statusOnly: true,
+      onRunUpdate: vi.fn(),
+    };
+    const hook = renderHook(() => useExternalAssistantRunSync(props));
+    await act(async () => {});
+    expect(getStatus).toHaveBeenCalledWith('thread', 'writer');
+    expect(get).not.toHaveBeenCalled();
+    expect(hook.result.current.runs[0].info.status).toBe('interrupted');
+    expect(props.onRunUpdate).toHaveBeenCalledWith(
+      'thread',
+      expect.objectContaining({ status: 'interrupted' }),
+    );
   });
 
   it('repairs a missed end event on the next tick, then stops polling the finished execution', async () => {

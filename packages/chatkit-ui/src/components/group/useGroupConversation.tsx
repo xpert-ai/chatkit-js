@@ -1,4 +1,4 @@
-import { useGroupQuotes, groupMessageText } from './useGroupQuotes';
+import { useGroupQuotes, useGroupSelection } from './useGroupQuotes';
 import { useGroupResourceNavigation } from './artifacts/useGroupResourceNavigation';
 import { useGroupResourceCardActions } from './artifacts/useGroupResourceCardActions';
 import { safeRandomUUID } from '@xpert-ai/chatkit-web-shared';
@@ -207,11 +207,18 @@ export function useGroupConversation(props: ChatProps): ChatViewModel {
       pending.current = null;
     },
   );
-  const publicText = groupMessageText(text, quotes.items);
+  const selection = useGroupSelection(
+    text,
+    quotes.items,
+    recipients,
+    members,
+    props.surface === 'side',
+  );
+  const { publicText } = selection;
   const composerKey = JSON.stringify(composer.input);
   useEffect(() => {
     pending.current = null;
-  }, [composerKey]);
+  }, [composerKey, selection.reference]);
   const continuation = useGroupProjectContinuation({
     groupId,
     draftKey: JSON.stringify([
@@ -509,7 +516,8 @@ export function useGroupConversation(props: ChatProps): ChatViewModel {
             onOpenResourceCard: openResourceCard,
             recordActions: {
               group,
-              execute: (request, options) => client.resourceCards.execute(request, options),
+              execute: (request, options) =>
+                client.resourceCards.execute(request, options),
               append: (content) => {
                 const prefix = text.trim() ? text + '\n' : '';
                 draft.setComposerText(prefix + '「' + content + '」 ');
@@ -629,42 +637,44 @@ export function useGroupConversation(props: ChatProps): ChatViewModel {
       },
       beforeEditor: (
         <>
+          {selection.content}
           {quotes.content}
-          {quotes.items.length > 0 && !quotes.stale && (
-            <div
-              className="mb-2 flex max-w-full flex-wrap gap-1"
-              role="group"
-              aria-label={t('group.sendTo')}
-            >
-              {members
-                .filter(
-                  (member) =>
-                    member.active &&
-                    member.kind === 'assistant' &&
-                    member.id !== primary?.id,
-                )
-                .slice(0, 4)
-                .map((member) => {
-                  const selected = boundMentions.some(
-                    (m) => m.participantId === member.id,
-                  );
-                  return (
-                    <Button
-                      key={member.id}
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      title={member.name}
-                      disabled={sending || selected}
-                      className="max-w-40 text-xs"
-                      onClick={() => selectMention(member.id)}
-                    >
-                      <span className="truncate">@{member.name}</span>
-                    </Button>
-                  );
-                })}
-            </div>
-          )}
+          {(quotes.items.length > 0 || selection.reference) &&
+            !quotes.stale && (
+              <div
+                className="mb-2 flex max-w-full flex-wrap gap-1"
+                role="group"
+                aria-label={t('group.sendTo')}
+              >
+                {members
+                  .filter(
+                    (member) =>
+                      member.active &&
+                      member.kind === 'assistant' &&
+                      member.id !== primary?.id,
+                  )
+                  .slice(0, 4)
+                  .map((member) => {
+                    const selected = boundMentions.some(
+                      (m) => m.participantId === member.id,
+                    );
+                    return (
+                      <Button
+                        key={member.id}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        title={member.name}
+                        disabled={sending || selected}
+                        className="max-w-40 text-xs"
+                        onClick={() => selectMention(member.id)}
+                      >
+                        <span className="truncate">@{member.name}</span>
+                      </Button>
+                    );
+                  })}
+              </div>
+            )}
           {composer.attachments}
           {reply && (
             <div className="mb-2 flex items-center justify-between gap-2 border-l-2 border-border px-2 py-1 text-xs text-muted-foreground">

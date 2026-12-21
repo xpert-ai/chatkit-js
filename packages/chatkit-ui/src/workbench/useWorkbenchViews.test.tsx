@@ -7,7 +7,7 @@ const manifest: XpertExtensionViewManifest = {
   key: 'documents',
   title: { en_US: 'Documents' },
   hostType: 'agent',
-  slot: 'agent.workbench.fixed',
+  slot: 'agent.workbench',
   source: { provider: 'documents' },
   view: {
     type: 'remote_component',
@@ -69,6 +69,26 @@ describe('Workbench view loading', () => {
     ]);
   });
 
+  it('keeps Office preview commands out of menus and navigation, and drops them when the scope changes', async () => {
+    const { props, listSlotViews } = setup();
+    const preview = {
+      ...manifest,
+      key: 'office.files__office.preview',
+      clientCommands: [
+        { key: 'workbench.office.preview.read', required: true },
+      ],
+    };
+    listSlotViews.mockResolvedValue([manifest, preview]);
+    const { result, rerender } = renderHook(useWorkbenchViews, {
+      initialProps: props,
+    });
+    await waitFor(() => expect(result.current.officeViews).toEqual([preview]));
+    expect(result.current.views).toEqual([manifest]);
+    expect(result.current.menuViews).toEqual([manifest]);
+    rerender({ ...props, ready: false, scopeKey: 'changed' });
+    expect(result.current.officeViews).toEqual([]);
+  });
+
   it('loads once after the restored conversation and Project scope are ready', async () => {
     const { props, listSlotViews } = setup();
     const { result, rerender } = renderHook(useWorkbenchViews, {
@@ -99,7 +119,7 @@ describe('Workbench view loading', () => {
     expect(listSlotViews).toHaveBeenCalledWith(
       'agent',
       'assistant-1',
-      'agent.workbench.fixed',
+      'agent.workbench',
       expect.objectContaining({ runtimeScope: finalScope }),
     );
   });
@@ -278,4 +298,137 @@ describe('Workbench view loading', () => {
       expect(result.current.views).toEqual(views);
     },
   );
+});
+
+describe('discovery during history restoration', () => {
+  it('overlaps the message read and exposes nothing before the scope is ready', async () => {
+    const { props, listSlotViews } = setup();
+    const input = {
+      ...props,
+      ready: false,
+      preload: true,
+      runtimeScope: { projectId: 'project', conversationId: 'conversation' },
+    };
+    const { result, rerender } = renderHook(useWorkbenchViews, {
+      initialProps: input,
+    });
+    await act(async () => {});
+    expect(listSlotViews).toHaveBeenCalledOnce();
+    expect(result.current.views).toEqual([]);
+    expect(result.current.viewsScope).toBeNull();
+    rerender({ ...input, ready: true, preload: false });
+    await waitFor(() => expect(result.current.views).toEqual([manifest]));
+    expect(listSlotViews).toHaveBeenCalledOnce();
+  });
+
+  it('discards an abandoned restoration and retries in the next scope', async () => {
+    const { props, listSlotViews } = setup();
+    const stale = deferred();
+    listSlotViews.mockReturnValueOnce(stale.promise);
+    const input = {
+      ...props,
+      ready: false,
+      preload: true,
+      runtimeScope: { projectId: 'first', conversationId: 'old' },
+    };
+    const { result, rerender } = renderHook(useWorkbenchViews, {
+      initialProps: input,
+    });
+    const signal = listSlotViews.mock.calls[0][3].signal;
+    rerender({
+      ...input,
+      ready: true,
+      preload: false,
+      scopeKey: 'new',
+      runtimeScope: { projectId: 'second', conversationId: 'new' },
+    });
+    expect(signal.aborted).toBe(true);
+    await act(async () => stale.resolve([{ ...manifest, key: 'stale' }]));
+    await waitFor(() => expect(result.current.views).toEqual([manifest]));
+    expect(listSlotViews).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('initial view manifest', () => {
+  it('requests the exact manifest with the restored scope and hands it off once, only for that client and view', async () => {
+    const { props, listSlotViews } = setup();
+    const client = {
+      listSlotViews,
+      getManifest: vi.fn().mockResolvedValue(manifest),
+    };
+    const runtimeScope = {
+      projectId: 'project',
+      conversationId: 'conversation',
+    };
+    const input = {
+      ...props,
+      ready: false,
+      preload: true,
+      client,
+      runtimeScope,
+      navigation: { projectId: 'project', view: { viewKey: manifest.key } },
+    };
+    const { result, rerender } = renderHook(useWorkbenchViews, {
+      initialProps: input,
+    });
+    expect(client.getManifest).toHaveBeenCalledWith(
+      'agent',
+      props.hostId,
+      manifest.key,
+      expect.objectContaining({ runtimeScope }),
+    );
+    rerender({ ...input, ready: true, preload: false });
+    await waitFor(() => expect(result.current.views).toEqual([manifest]));
+    const take = result.current.takeInitialManifest;
+    const { signal } = new AbortController();
+    expect(
+      take(client, props.hostId, 'other', runtimeScope, signal),
+    ).toBeUndefined();
+    expect(
+      take({ ...client }, props.hostId, manifest.key, runtimeScope, signal),
+    ).toBeUndefined();
+    expect(
+      take(
+        client,
+        props.hostId,
+        manifest.key,
+        { ...runtimeScope, projectId: 'other' },
+        signal,
+      ),
+    ).toBeUndefined();
+    await expect(
+      take(client, props.hostId, manifest.key, runtimeScope, signal),
+    ).resolves.toEqual(manifest);
+    expect(
+      take(client, props.hostId, manifest.key, runtimeScope, signal),
+    ).toBeUndefined();
+    expect(client.getManifest).toHaveBeenCalledOnce();
+  });
+
+  it('avoids a mismatched route and aborts unconsumed metadata when history fails', async () => {
+    const { props, listSlotViews } = setup();
+    const client = {
+      listSlotViews,
+      getManifest: vi.fn().mockResolvedValue(manifest),
+    };
+    const input = {
+      ...props,
+      client,
+      preload: true,
+      ready: false,
+      runtimeScope: { projectId: 'server', conversationId: 'c' },
+      navigation: { projectId: 'route', view: { viewKey: manifest.key } },
+    };
+    const { rerender } = renderHook(useWorkbenchViews, { initialProps: input });
+    expect(client.getManifest).not.toHaveBeenCalled();
+    const confirmed = {
+      ...input,
+      navigation: { ...input.navigation, projectId: 'server' },
+    };
+    rerender(confirmed);
+    expect(client.getManifest).toHaveBeenCalledOnce();
+    const first = client.getManifest.mock.calls[0][3].signal;
+    rerender({ ...confirmed, preload: false });
+    expect(first.aborted).toBe(true);
+  });
 });

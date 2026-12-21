@@ -31,6 +31,8 @@ Keep your host's shadcn semantic color variables (`background`, `foreground`, `p
 
 Standalone hosts that need live radius/density and scoped portals can install `@xpert-ai/chatkit-primitives`, apply `getSurfaceThemeStyle(theme)` to their theme root, and pass its ref and theme to `PrimitiveThemeProvider`. The A2UI `ThemeProvider` remains available for class-map overrides.
 
+When composing widgets, use the `Text.usageHint` hierarchy and built-in `Card` and `Button` styling. For custom layout, use `var(--density-gap)` and `var(--density-padding)` for spacing, `var(--chat-panel-radius)` for panels, and `var(--chat-item-radius)` for nested controls. Use matching semantic pairs such as `var(--accent)` and `var(--accent-foreground)`. These values update on an open surface. Explicit component styles take precedence, including fixed values in previously saved messages.
+
 ### 2. Wrap your app with providers
 
 ```tsx

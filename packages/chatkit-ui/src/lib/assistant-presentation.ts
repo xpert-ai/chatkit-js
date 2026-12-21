@@ -53,6 +53,14 @@ function isAnswerUnit(unit: AssistantRenderUnit) {
   );
 }
 
+function isFoldedSubAgentUnit(unit: AssistantRenderUnit) {
+  return (
+    unit.type === 'agent' &&
+    (unit.node.info.invocationKind === 'sub_agent' ||
+      unit.node.info.transcriptVersion !== undefined)
+  );
+}
+
 function isFoldableProcessUnit(
   unit: AssistantRenderUnit,
   allowRunning = false,
@@ -106,8 +114,15 @@ export function getAssistantPresentation(
   const tree = buildAssistantRenderTree(message);
   let boundary = tree.units.length;
   while (boundary > 0 && isAnswerUnit(tree.units[boundary - 1])) boundary -= 1;
-  const answer = tree.units.slice(boundary);
-  const process = tree.units.slice(0, boundary);
+  const trailingAnswer = tree.units.slice(boundary);
+  // A sub-agent may have been dispatched in a preceding process message while
+  // its execution record is attached to this final reply. Treat its inline
+  // execution row as process content so the parent disclosure folds it too.
+  const answer = trailingAnswer.filter((unit) => !isFoldedSubAgentUnit(unit));
+  const process = [
+    ...tree.units.slice(0, boundary),
+    ...trailingAnswer.filter(isFoldedSubAgentUnit),
+  ].sort((left, right) => left.order - right.order);
   const hasRootText = answer.some(
     (unit) =>
       unit.type === 'entry' &&

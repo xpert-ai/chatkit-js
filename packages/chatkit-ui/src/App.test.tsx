@@ -195,6 +195,12 @@ const options = {
   },
 } satisfies ChatKitOptions;
 
+async function renderApp(ui: React.ReactElement) {
+  const result = render(ui);
+  await screen.findByTestId('chat');
+  return result;
+}
+
 describe('App', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -204,8 +210,8 @@ describe('App', () => {
     parentMessengerMocks.isParentAvailable = true;
   });
 
-  it('keeps group chat outside the private project creation runtime', () => {
-    render(
+  it('keeps group chat outside the private project creation runtime', async () => {
+    await renderApp(
       <App
         clientSecret="secret"
         options={{ ...options, group: { id: 'group-1' } }}
@@ -219,8 +225,8 @@ describe('App', () => {
     ).toBeUndefined();
   });
 
-  it('renders the chat shell while the parent client secret is initializing', () => {
-    render(
+  it('renders the chat shell while the parent client secret is initializing', async () => {
+    await renderApp(
       <App clientSecret="" options={options} isClientSecretInitializing />,
     );
 
@@ -245,8 +251,8 @@ describe('App', () => {
     );
   });
 
-  it('mounts the StreamProvider once a client secret is available', () => {
-    render(
+  it('mounts the StreamProvider once a client secret is available', async () => {
+    await renderApp(
       <App
         clientSecret="secret"
         organizationId="org-1"
@@ -269,8 +275,8 @@ describe('App', () => {
     );
   });
 
-  it('mounts the workbench shell for native external assistants by default', () => {
-    const { rerender } = render(
+  it('mounts the workbench shell for native external assistants by default', async () => {
+    const { rerender } = await renderApp(
       <App clientSecret="secret" options={options} />,
     );
     expect(screen.getByTestId('workbench-shell')).toBeInTheDocument();
@@ -287,8 +293,8 @@ describe('App', () => {
     expect(screen.getByTestId('chat')).toBeInTheDocument();
   });
 
-  it('mounts the workbench shell when remote views are enabled', () => {
-    render(
+  it('mounts the workbench shell when remote views are enabled', async () => {
+    await renderApp(
       <App
         clientSecret="secret"
         options={{
@@ -302,7 +308,7 @@ describe('App', () => {
     expect(screen.getByTestId('chat')).toBeInTheDocument();
   });
 
-  it('keeps project and connector controls disabled for custom APIs by default', () => {
+  it('keeps project and connector controls disabled for custom APIs by default', async () => {
     const customOptions = {
       api: {
         url: '/chatkit',
@@ -311,7 +317,7 @@ describe('App', () => {
       },
     } satisfies ChatKitOptions;
 
-    render(<App clientSecret="secret" options={customOptions} />);
+    await renderApp(<App clientSecret="secret" options={customOptions} />);
 
     expect(StreamProvider).toHaveBeenLastCalledWith(
       expect.objectContaining({ projectId: undefined }),
@@ -327,12 +333,12 @@ describe('App', () => {
     );
   });
 
-  it('switches hosted project scope once and does not restore a stale configured id', () => {
+  it('switches hosted project scope once and does not restore a stale configured id', async () => {
     const scopedOptions = {
       ...options,
       initialThread: 'thread-1',
     } satisfies ChatKitOptions;
-    const { rerender } = render(
+    const { rerender } = await renderApp(
       <App clientSecret="secret" options={scopedOptions} />,
     );
 
@@ -418,8 +424,8 @@ describe('App', () => {
     expect(parentMessengerMocks.sendEvent).toHaveBeenCalledTimes(1);
   });
 
-  it('emits selected Connector binding ids through the public event', () => {
-    render(<App clientSecret="secret" options={options} />);
+  it('emits selected Connector binding ids through the public event', async () => {
+    await renderApp(<App clientSecret="secret" options={options} />);
 
     fireEvent.click(screen.getByTestId('select-connectors'));
 
@@ -432,8 +438,8 @@ describe('App', () => {
     );
   });
 
-  it('does not resume history when the user explicitly starts a new conversation', () => {
-    render(<App clientSecret="secret" options={options} />);
+  it('does not resume history when the user explicitly starts a new conversation', async () => {
+    await renderApp(<App clientSecret="secret" options={options} />);
     fireEvent.click(screen.getByTestId('select-project'));
     expect(StreamProvider).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -452,8 +458,8 @@ describe('App', () => {
     );
   });
 
-  it('keeps a project lookup through the host echo but lets an explicit thread win', () => {
-    const { rerender } = render(
+  it('keeps a project lookup through the host echo but lets an explicit thread win', async () => {
+    const { rerender } = await renderApp(
       <App clientSecret="secret" options={options} />,
     );
     fireEvent.click(screen.getByTestId('select-project'));
@@ -486,8 +492,8 @@ describe('App', () => {
 
   it.each(['assistant', 'organization'] as const)(
     'does not reuse a project lookup after the %s changes',
-    (scope) => {
-      const { rerender } = render(
+    async (scope) => {
+      const { rerender } = await renderApp(
         <App clientSecret="secret" organizationId="org-1" options={options} />,
       );
       fireEvent.click(screen.getByTestId('select-project'));
@@ -509,8 +515,8 @@ describe('App', () => {
     },
   );
 
-  it('clears an optional hosted project scope and emits the nullable public event', () => {
-    render(<App clientSecret="secret" options={options} />);
+  it('clears an optional hosted project scope and emits the nullable public event', async () => {
+    await renderApp(<App clientSecret="secret" options={options} />);
 
     fireEvent.click(screen.getByTestId('clear-project'));
 
@@ -532,13 +538,13 @@ describe('App', () => {
     );
   });
 
-  it('keeps explicit no-project across rerenders and distinguishes it from automatic creation', () => {
+  it('keeps explicit no-project across rerenders and distinguishes it from automatic creation', async () => {
     const autoOptions = {
       ...options,
       api: { ...options.api, projectId: undefined },
       composer: { projects: { enabled: true, autoNewEnabled: true } },
     } satisfies ChatKitOptions;
-    const { rerender } = render(
+    const { rerender } = await renderApp(
       <App clientSecret="secret" options={autoOptions} />,
     );
     expect(StreamProvider).toHaveBeenLastCalledWith(
@@ -579,9 +585,9 @@ describe('App', () => {
     );
   });
 
-  it('clears the old Project and thread when automatic creation is explicitly selected', () => {
+  it('clears the old Project and thread when automatic creation is explicitly selected', async () => {
     const scopedOptions = { ...options, initialThread: 'existing-thread' };
-    const { rerender } = render(
+    const { rerender } = await renderApp(
       <App clientSecret="secret" options={scopedOptions} />,
     );
     fireEvent.click(screen.getByTestId('auto-new-project'));
@@ -612,7 +618,7 @@ describe('App', () => {
     };
     projectMocks.typeEntry.mockResolvedValue(entry);
     const scopedOptions = { ...options, initialThread: 'old-thread' };
-    const { rerender } = render(
+    const { rerender } = await renderApp(
       <App clientSecret="secret" options={scopedOptions} />,
     );
     await waitFor(() =>
@@ -694,7 +700,7 @@ describe('App', () => {
       ...options,
       api: { ...options.api, projectId: undefined },
     };
-    const { rerender } = render(
+    const { rerender } = await renderApp(
       <App clientSecret="secret" options={desktopOptions} />,
     );
     await waitFor(() =>
@@ -773,8 +779,8 @@ describe('App', () => {
     });
   });
 
-  it('does not expose Project creation when the host disables it', () => {
-    render(
+  it('does not expose Project creation when the host disables it', async () => {
+    await renderApp(
       <App
         clientSecret="secret"
         options={{
@@ -795,19 +801,21 @@ describe('App', () => {
     expect(parentMessengerMocks.sendEvent).not.toHaveBeenCalled();
   });
 
-  it('leaves direct Project creation inside ChatKit without a host effect', () => {
-    render(<App clientSecret="secret" options={options} />);
-    expect(vi.mocked(Chat).mock.calls.at(-1)?.[0].onProjectCreate).toBeUndefined();
+  it('leaves direct Project creation inside ChatKit without a host effect', async () => {
+    await renderApp(<App clientSecret="secret" options={options} />);
+    expect(
+      vi.mocked(Chat).mock.calls.at(-1)?.[0].onProjectCreate,
+    ).toBeUndefined();
     fireEvent.click(screen.getByTestId('create-project'));
     expect(parentMessengerMocks.sendEvent).not.toHaveBeenCalled();
   });
 });
 
 describe('embedded thread state', () => {
-  it('uses memory and the shared credential resolver inside the host', () => {
+  it('uses memory and the shared credential resolver inside the host', async () => {
     parentMessengerMocks.isParentAvailable = true;
     const getClientSecret = vi.fn().mockResolvedValue({ secret: 'cs-x-ready' });
-    render(
+    await renderApp(
       <App
         clientSecret=""
         options={options}
@@ -820,9 +828,9 @@ describe('embedded thread state', () => {
       undefined,
     );
   });
-  it('preserves standalone URL navigation', () => {
+  it('preserves standalone URL navigation', async () => {
     parentMessengerMocks.isParentAvailable = false;
-    render(<App clientSecret="cs-x-standalone" options={options} />);
+    await renderApp(<App clientSecret="cs-x-standalone" options={options} />);
     expect(StreamProvider).toHaveBeenLastCalledWith(
       expect.objectContaining({ threadStateMode: 'url' }),
       undefined,

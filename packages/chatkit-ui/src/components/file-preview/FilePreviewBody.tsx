@@ -1,13 +1,11 @@
+import { OfficePreview } from '../../workbench/office-preview/OfficePreview';
 import './file-preview.css';
 import * as React from 'react';
 import { Check, Copy } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import type { FilePreviewContent } from './types';
 import { ImagePreview } from './ImagePreview';
-const MarkdownEditor = React.lazy(
-  () => import('../markdown-editor/MarkdownEditor'),
-);
-const OfficeFilePreview = React.lazy(() => import('./OfficeFilePreview'));
+const MarkdownPreview = React.lazy(() => import('./MarkdownPreview'));
 const CodeEditor = React.lazy(() => import('../code-editor/CodeEditor'));
 
 /** Shared format rendering; authorization and file origins belong to adapters. */
@@ -69,7 +67,7 @@ export function FilePreviewBody({
           <React.Suspense
             fallback={<p className="p-4">{t('workbench.files.loading')}</p>}
           >
-            <MarkdownEditor value={content.text} readOnly />
+            <MarkdownPreview text={content.text} />
           </React.Suspense>
         ) : kind === 'html' && !source ? (
           <iframe
@@ -92,22 +90,10 @@ export function FilePreviewBody({
         )}
       </div>
     );
-  if (['docx', 'spreadsheet', 'pptx'].includes(kind) && content.blob)
-    return (
-      <React.Suspense
-        fallback={<p className="p-4">{t('workbench.files.loading')}</p>}
-      >
-        <OfficeFilePreview
-          blob={content.blob}
-          name={content.fileName}
-          kind={kind}
-        />
-      </React.Suspense>
-    );
+  if (['docx', 'spreadsheet', 'pptx'].includes(kind))
+    return <OfficePreview content={content} title={title} onError={onError} />;
   if (kind === 'image')
-    return (
-      <ImagePreview src={content.url} title={title} onError={onError} />
-    );
+    return <ImagePreview src={content.url} title={title} onError={onError} />;
   if (kind === 'pdf')
     return (
       <iframe

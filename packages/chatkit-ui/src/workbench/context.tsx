@@ -26,6 +26,7 @@ import {
 } from '../components/ui/tooltip';
 
 import type { PresentationWorkbenchPreview } from './preview/types';
+import type { ExternalAssistantRun } from './external-assistant/external-assistant-runs';
 
 export type WorkbenchContextValue = {
   bindComposerDraft?: React.RefObject<((threadId: string) => void) | null>;
@@ -41,6 +42,10 @@ export type WorkbenchContextValue = {
     messageId: string;
     participantId: string;
   }) => void;
+  openProjectAssistant?: (
+    projectId: string,
+    assistantId: string,
+  ) => Promise<unknown>;
   openProject?: (projectId: string, viewKey?: string) => Promise<unknown>;
   openArtifact?: (
     resource: ArtifactIdentity,
@@ -69,8 +74,20 @@ export type WorkbenchContextValue = {
   sideChats?: ReturnType<typeof useWorkbenchSideChat>;
   sideChatEnabled: boolean;
   askInSideChat: (reference?: ChatKitReference) => Promise<void>;
+  backgroundTasks?: Pick<
+    ReturnType<
+      typeof import('./agent-runs/useBackgroundTasks').useBackgroundTasks
+    >,
+    'runs' | 'byMessage' | 'show'
+  >;
   externalAssistantsEnabled?: boolean;
   openExternalAssistant?: (executionId: string) => void;
+  /** Global execution index shared by the parent transcript and Workbench. */
+  externalAssistantRuns?: ExternalAssistantRun[];
+  /** First assistant message in a resumed turn → originating async sub-agent. */
+  continuationSources?: ReadonlyMap<string, ExternalAssistantRun>;
+  externalAssistantMessageRunIds?: ReadonlyMap<string, readonly string[]>;
+  externalAssistantAnchorRunIds?: ReadonlyMap<string, readonly string[]>;
 };
 
 export const disabledWorkbenchContext: WorkbenchContextValue = {

@@ -22,6 +22,7 @@ type StreamCredentialsOptions = Pick<
 > &
   Pick<ReturnType<typeof useStreamRunState>, 'lastEventIdRef'> &
   Pick<ReturnType<typeof useStreamScope>, 'clientRef'> & {
+    agentTranscripts?: boolean;
     apiKey: string;
     organizationId: string | undefined;
     getClientSecret:
@@ -32,6 +33,7 @@ type StreamCredentialsOptions = Pick<
   };
 
 export function useStreamCredentials({
+  agentTranscripts,
   apiKey,
   organizationId,
   isParentAvailable,
@@ -160,11 +162,20 @@ export function useStreamCredentials({
   // standalone key identifies a client directly; hosted keys rotate in place.
   const standaloneApiKey =
     isParentAvailable && getClientSecret ? undefined : apiKey;
+  const separateRuns =
+    agentTranscripts &&
+    'supportsAgentTranscript' in Client &&
+    Client.supportsAgentTranscript === true;
   const client = useMemo(
     () =>
       new Client<StateType>({
         apiUrl,
-        defaultHeaders: createLanguageHeaders(locale),
+        defaultHeaders: separateRuns
+          ? {
+              ...createLanguageHeaders(locale),
+              'X-Xpert-Agent-Transcript': '1',
+            }
+          : createLanguageHeaders(locale),
         callerOptions: {
           fetch: fetchWithClientSecretRefresh,
         },
@@ -186,6 +197,7 @@ export function useStreamCredentials({
       locale,
       runtimeOrganizationId,
       standaloneApiKey,
+      separateRuns,
     ],
   );
 
@@ -194,7 +206,12 @@ export function useStreamCredentials({
       new Client<StateType>({
         apiUrl,
         timeoutMs: 10_000,
-        defaultHeaders: createLanguageHeaders(locale),
+        defaultHeaders: separateRuns
+          ? {
+              ...createLanguageHeaders(locale),
+              'X-Xpert-Agent-Transcript': '1',
+            }
+          : createLanguageHeaders(locale),
         callerOptions: {
           fetch: fetchWithClientSecretRefresh,
           maxRetries: 0,
@@ -217,6 +234,7 @@ export function useStreamCredentials({
       locale,
       runtimeOrganizationId,
       standaloneApiKey,
+      separateRuns,
     ],
   );
 

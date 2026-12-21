@@ -1,4 +1,11 @@
 import {
+  fileEditorPayload,
+  fileEditorTarget,
+  OPEN_FILE_EDITOR,
+  WORKSPACE_FILES_PROVIDER,
+  WORKSPACE_FILES_VIEW,
+} from '../../content/workspace-files';
+import {
   parseComposerInsert,
   composerInsertPayload,
 } from '../../composer-insert';
@@ -61,6 +68,7 @@ type WorkbenchClientCommandsOptions = {
     React.SetStateAction<{ level: 'success' | 'error'; message: string } | null>
   >;
   views: ReturnType<typeof useWorkbenchViews>['views'];
+  viewsReady: boolean;
   setViewQueries: React.Dispatch<
     React.SetStateAction<Record<string, XpertViewQuery>>
   >;
@@ -87,6 +95,7 @@ export function useWorkbenchClientCommands({
   stream,
   setNotification,
   views,
+  viewsReady,
   setViewQueries,
   selectView,
   setOpen,
@@ -136,6 +145,20 @@ export function useWorkbenchClientCommands({
     () => () => filePreviews.clear(),
     [filePreviews, contextKey, stream.runtimeScopeReady],
   );
+  const filesView = React.useRef<XpertExtensionViewManifest | undefined>(
+    undefined,
+  );
+  filesView.current =
+    viewsReady && stream.runtimeScopeReady !== false
+      ? views.find(
+          (view) =>
+            view.key === WORKSPACE_FILES_VIEW &&
+            view.source.provider === WORKSPACE_FILES_PROVIDER &&
+            view.clientCommands?.some(
+              (command) => command.key === OPEN_FILE_EDITOR,
+            ),
+        )
+      : undefined;
   const fileScopeReady = React.useRef(true);
   fileScopeReady.current = stream.runtimeScopeReady !== false;
   const currentContext = React.useRef({
@@ -175,6 +198,45 @@ export function useWorkbenchClientCommands({
     ): Promise<unknown> => {
       const context = currentContext.current;
       const userActivated = navigator.userActivation?.isActive === true;
+      if (commandKey === OPEN_FILE_EDITOR) {
+        const source = filesView.current;
+        if (resourceCard || !source || manifest.key !== source.key)
+          return unsupportedCommand(commandKey);
+        const input = fileEditorPayload.safeParse(payload);
+        if (!input.success) return { success: false, code: 'invalid_payload' };
+        const scope = fileEditorTarget(
+          { filePath: input.data.path },
+          stream.assistantId,
+          stream.projectId,
+        );
+        const unavailable = { success: false, code: 'editor_unavailable' };
+        if (
+          scope === 'native' ||
+          scope === 'unavailable' ||
+          !stream.client.content
+        )
+          return unavailable;
+        try {
+          const resolved = await stream.client.content.resolveFile(
+            scope,
+            input.data,
+          );
+          if (
+            !mounted.current ||
+            currentContext.current !== context ||
+            filesView.current !== source ||
+            signal?.aborted
+          )
+            return { success: false, code: 'stale_context' };
+          return await executeClientCommand(
+            'workbench.navigation.open',
+            { target: 'workbench.view', ...resolved },
+            manifest,
+          );
+        } catch {
+          return unavailable;
+        }
+      }
       if (commandKey === 'workbench.resource.open') {
         if (stream.runtimeScopeReady === false || !stream.projectId)
           return { success: false, code: 'resource_unavailable' };

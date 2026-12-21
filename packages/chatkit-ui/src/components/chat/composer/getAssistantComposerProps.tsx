@@ -38,6 +38,7 @@ type AssistantComposerProps = Pick<
     | 'theme'
     | 'missingConfig'
     | 'isHistoryLoading'
+    | 'deferCatalogReads'
     | 'composer'
     | 'xpertPlatformClient'
     | 'stream'
@@ -89,7 +90,11 @@ type AssistantComposerProps = Pick<
   Pick<ReturnType<typeof useChatModelState>, 'availableModels'> &
   Pick<
     ReturnType<typeof useChatModels>,
-    'handleModelSelect' | 'requiresModelSelection'
+    | 'handleModelSelect'
+    | 'requiresModelSelection'
+    | 'displayModelId'
+    | 'canFollow'
+    | 'following'
   > &
   Pick<
     ReturnType<typeof useChatRunControl>,
@@ -159,6 +164,7 @@ export function getAssistantComposerProps({
   composerInputRef,
   missingConfig,
   isHistoryLoading,
+  deferCatalogReads,
   hasPendingInteractiveRequest,
   handleComposerInput,
   handleComposerCompositionStart,
@@ -192,6 +198,9 @@ export function getAssistantComposerProps({
   availableModels,
   requiresModelSelection,
   handleModelSelect,
+  displayModelId,
+  canFollow,
+  following,
   isSendDisabled,
   controlStatus,
   stopRecovery,
@@ -286,15 +295,23 @@ export function getAssistantComposerProps({
         <ContextUsageIndicator
           className="size-8"
           modelName={
-            availableModels.find((model) => model.id === stream.selectedModelId)
-              ?.label
+            availableModels.find((model) => model.id === displayModelId)?.label
           }
         />
 
         <ModelPicker
           selectionRequired={requiresModelSelection}
+          follow={
+            canFollow
+              ? {
+                  active: following,
+                  label: t('chat.modelPicker.follow'),
+                  reset: () => handleModelSelect(null),
+                }
+              : undefined
+          }
           models={availableModels}
-          selectedModelId={stream.selectedModelId}
+          selectedModelId={displayModelId}
           onSelect={handleModelSelect}
           disabled={
             Boolean(missingConfig) ||
@@ -352,9 +369,14 @@ export function getAssistantComposerProps({
         !isPauseActive &&
         (isRunActive || canPauseRun) &&
         (!hasComposerInput || hasPendingInteractiveRequest),
-      stopDisabled: isChangingBranch || isStoppingRun || !canPauseRun,
-      onStop: () => void handleComposerRunControl('pause'),
-      stopLabel: t('threadControl.pause'),
+      // Some runtimes expose termination while pause is unavailable. Keep the
+      // primary composer control usable so a long-running run can still be
+      // stopped without relying on the secondary conversation menu.
+      stopDisabled:
+        isChangingBranch || isStoppingRun || (!canPauseRun && !canStopRun),
+      onStop: () =>
+        void handleComposerRunControl(canPauseRun ? 'pause' : 'stop'),
+      stopLabel: t(canPauseRun ? 'threadControl.pause' : 'threadControl.stop'),
       showResume: isPauseActive && !hasComposerInput,
       resumeDisabled:
         Boolean(
@@ -420,7 +442,7 @@ export function getAssistantComposerProps({
       project:
         projectsEnabled && (isProjectScopeLocked || !isProjectSelectionLocked)
           ? {
-              ready: stream.isReady,
+              ready: stream.isReady && !deferCatalogReads,
               client: xpertPlatformClient,
               xpertId: stream.assistantId,
               activeProjectId,

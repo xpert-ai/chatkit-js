@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 import { setupWorkbenchTests, fixture } from './WorkbenchShell.test-fixture';
 const {
   act,
@@ -233,7 +233,7 @@ describe('WorkbenchShell', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'View execution: Internal reviewer' }),
     );
-    const runs = screen.getByRole('tabpanel', { name: 'Agent runs' });
+    const runs = screen.getByRole('tabpanel', { name: 'Sub-agents' });
     expect(
       within(runs).getByText('Unchanged sub-agent output'),
     ).toBeInTheDocument();
@@ -251,7 +251,7 @@ describe('WorkbenchShell', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'View execution: External review' }),
     );
-    expect(screen.getByRole('tab', { name: 'Agent runs' })).toHaveAttribute(
+    expect(screen.getByRole('tab', { name: 'Experts' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
@@ -260,11 +260,11 @@ describe('WorkbenchShell', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'View execution: External review' }),
     );
-    expect(screen.getAllByRole('tab', { name: 'Agent runs' })).toHaveLength(1);
+    expect(screen.getAllByRole('tab', { name: 'Experts' })).toHaveLength(1);
     mocks.stream.messages = externalMessages('External response updated');
     rerender(tree());
     expect(screen.getByText('External response updated')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Close agent runs' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close experts' }));
     expect(
       screen.queryByText('External response updated'),
     ).not.toBeInTheDocument();
@@ -278,7 +278,7 @@ describe('WorkbenchShell', () => {
     mocks.stream.messages = [];
     rerender(tree());
     expect(
-      screen.queryByRole('tab', { name: 'Agent runs' }),
+      screen.queryByRole('tab', { name: 'Experts' }),
     ).not.toBeInTheDocument();
   });
 
@@ -307,7 +307,7 @@ describe('WorkbenchShell', () => {
     await act(async () => {
       rejectViews(new Error('Remote views failed'));
     });
-    expect(screen.getByRole('tab', { name: 'Agent runs' })).toHaveAttribute(
+    expect(screen.getByRole('tab', { name: 'Experts' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
@@ -337,14 +337,14 @@ describe('WorkbenchShell', () => {
       </WorkbenchShell>
     );
     const view = render(tree());
-    const panel = await screen.findByRole('tabpanel', { name: 'Agent runs' });
+    const panel = await screen.findByRole('tabpanel', { name: 'Sub-agents' });
     expect(
       within(panel).getByText('Unchanged sub-agent output'),
     ).toBeInTheDocument();
     expect(
       within(panel).queryByText('External response'),
     ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Close agent runs' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close sub-agents' }));
     mocks.stream.messages = externalMessages().map((message) => ({
       ...message,
       historical: true,
@@ -381,15 +381,15 @@ describe('WorkbenchShell', () => {
       </WorkbenchShell>
     );
     const view = render(tree('navigation-1'));
-    await screen.findByRole('tabpanel', { name: 'Agent runs' });
-    fireEvent.click(screen.getByRole('button', { name: 'Close agent runs' }));
+    await screen.findByRole('tabpanel', { name: 'Experts' });
+    fireEvent.click(screen.getByRole('button', { name: 'Close experts' }));
     view.rerender(tree('navigation-1'));
     expect(
-      screen.queryByRole('tabpanel', { name: 'Agent runs' }),
+      screen.queryByRole('tabpanel', { name: 'Experts' }),
     ).not.toBeInTheDocument();
     view.rerender(tree('navigation-2'));
     const panel = await screen.findByRole('tabpanel', {
-      name: 'Agent runs',
+      name: 'Experts',
     });
     expect(within(panel).getByText('External response')).toBeInTheDocument();
     expect(mocks.submit).not.toHaveBeenCalled();
@@ -397,8 +397,9 @@ describe('WorkbenchShell', () => {
 
   it('does not display a null execution error or null input from persisted history', () => {
     mocks.stream.messages = externalMessages();
-    mocks.stream.messages[0].agentRuns![0] = {
-      ...mocks.stream.messages[0].agentRuns![0],
+    assert.isDefined(mocks.stream.messages[0].agentRuns);
+    mocks.stream.messages[0].agentRuns[0] = {
+      ...mocks.stream.messages[0].agentRuns[0],
       status: 'success',
       error: null,
       inputs: null,
@@ -415,7 +416,7 @@ describe('WorkbenchShell', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'View execution: External review' }),
     );
-    const panel = screen.getByRole('tabpanel', { name: 'Agent runs' });
+    const panel = screen.getByRole('tabpanel', { name: 'Experts' });
     expect(within(panel).queryByRole('alert')).not.toBeInTheDocument();
     expect(within(panel).queryByText('null')).not.toBeInTheDocument();
     expect(within(panel).getByText('External response')).toBeInTheDocument();
@@ -423,7 +424,8 @@ describe('WorkbenchShell', () => {
 
   it('shows the expert avatar in the call row, execution header and execution list', () => {
     mocks.stream.messages = externalMessages();
-    mocks.stream.messages[0].agentRuns![0].avatar = {
+    assert.isDefined(mocks.stream.messages[0].agentRuns);
+    mocks.stream.messages[0].agentRuns[0].avatar = {
       emoji: { id: 'memo', unified: '1f4dd' },
     };
     render(
@@ -442,7 +444,7 @@ describe('WorkbenchShell', () => {
     });
     expect(within(call).getByText('\u{1f4dd}')).toBeInTheDocument();
     fireEvent.click(call);
-    const panel = screen.getByRole('tabpanel', { name: 'Agent runs' });
+    const panel = screen.getByRole('tabpanel', { name: 'Experts' });
     expect(within(panel).getByText('\u{1f4dd}')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Back to executions' }));
     const row = within(panel).getByRole('button', {
@@ -453,7 +455,8 @@ describe('WorkbenchShell', () => {
 
   it('uses the shared transcript for input, Markdown, copying and streaming without allowing retry', () => {
     mocks.stream.messages = externalMessages('**Expert response**');
-    const info = mocks.stream.messages[0].agentRuns![0];
+    assert.isDefined(mocks.stream.messages[0].agentRuns);
+    const info = mocks.stream.messages[0].agentRuns[0];
     info.inputs = { input: 'Review this document' };
     const tree = () => (
       <WorkbenchShell
@@ -468,10 +471,11 @@ describe('WorkbenchShell', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'View execution: External review' }),
     );
-    const panel = screen.getByRole('tabpanel', { name: 'Agent runs' });
-    const transcript = panel.querySelector(
+    const panel = screen.getByRole('tabpanel', { name: 'Experts' });
+    const transcript = panel.querySelector<HTMLElement>(
       '[data-slot="chatkit-message-list"]',
-    )! as HTMLElement;
+    );
+    assert.isNotNull(transcript);
     expect(within(transcript).getByText('Review this document')).toHaveClass(
       'text-sm',
     );
@@ -702,7 +706,7 @@ describe('WorkbenchShell', () => {
       expect(mocks.listSlotViews).toHaveBeenCalledWith(
         'agent',
         'agent-1',
-        'agent.workbench.fixed',
+        'agent.workbench',
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       ),
     );
@@ -728,7 +732,7 @@ describe('WorkbenchShell', () => {
       expect(mocks.listSlotViews).toHaveBeenCalledWith(
         'agent',
         'agent-1',
-        'agent.workbench.fixed',
+        'agent.workbench',
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       ),
     );
@@ -801,7 +805,7 @@ describe('WorkbenchShell', () => {
         expect(mocks.listSlotViews).toHaveBeenLastCalledWith(
           'agent',
           mocks.stream.assistantId,
-          'agent.workbench.fixed',
+          'agent.workbench',
           expect.objectContaining({
             runtimeScope: {
               projectId: mocks.stream.projectId,
@@ -871,7 +875,7 @@ describe('WorkbenchShell', () => {
       expect(mocks.listSlotViews).toHaveBeenLastCalledWith(
         'agent',
         'agent-1',
-        'agent.workbench.fixed',
+        'agent.workbench',
         expect.objectContaining({
           runtimeScope: {
             projectId: 'project-1',

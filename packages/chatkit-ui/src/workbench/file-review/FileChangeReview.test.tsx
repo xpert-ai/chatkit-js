@@ -397,6 +397,20 @@ describe('immutable review loading and bounded diff', () => {
       (await options.load('selected', new AbortController().signal))[0].report,
     ).toBeUndefined();
   });
+  it('keeps syntax detection for bundled grammars and preserves change lines for unbundled ones', () => {
+    const input = {
+      ...first,
+      before: revision('old\n'),
+      after: revision('new\n'),
+    };
+    const ts = createReviewDiff({ ...input, workspacePath: 'example.ts' });
+    expect(ts).not.toBeNull();
+    expect(ts?.lang).toBeUndefined();
+    const other = createReviewDiff({ ...input, workspacePath: 'example.cpp' });
+    expect(other?.lang).toBe('text');
+    expect(other?.additionLines).toEqual(ts?.additionLines);
+    expect(other?.deletionLines).toEqual(ts?.deletionLines);
+  });
   it('aligns changes with line counts and handles additions, deletion, CRLF and large inputs', () => {
     for (const [before, after] of [
       ['a\nold\nz\n', 'a\nnew\nz\n'],

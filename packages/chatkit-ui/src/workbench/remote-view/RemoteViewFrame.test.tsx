@@ -27,6 +27,9 @@ import {
 import { RemoteViewFrame } from './RemoteViewFrame';
 import { REMOTE_COMPONENT_CHANNEL } from '../protocol';
 
+const entryHtml =
+  '<!doctype html><html><body><div id="root"></div></body></html>';
+
 describe('RemoteViewFrame', () => {
   afterEach(() => vi.unstubAllGlobals());
   beforeEach(() => {
@@ -35,9 +38,7 @@ describe('RemoteViewFrame', () => {
         mocks.client.viewHosts[key as keyof typeof mocks.client.viewHosts];
       method.mockReset();
     }
-    mocks.client.viewHosts.getRemoteComponentEntry.mockResolvedValue(
-      '<!doctype html><html><body><div id="root"></div></body></html>',
-    );
+    mocks.client.viewHosts.getRemoteComponentEntry.mockResolvedValue(entryHtml);
     mocks.client.viewHosts.getManifest.mockResolvedValue(manifest);
     mocks.client.viewHosts.getData.mockResolvedValue({
       items: [{ id: 'doc-1' }],
@@ -546,6 +547,7 @@ describe('RemoteViewFrame', () => {
     };
     const view = renderFrame(lightTheme);
     const iframe = (await screen.findByTitle('Documents')) as HTMLIFrameElement;
+    const initialDocument = iframe.srcdoc;
     const postMessage = vi.spyOn(getContentWindow(iframe), 'postMessage');
 
     fireEvent.load(iframe);
@@ -584,6 +586,8 @@ describe('RemoteViewFrame', () => {
         '*',
       ),
     );
+    expect(screen.getByTitle('Documents')).toBe(iframe);
+    expect(iframe.srcdoc).toBe(initialDocument);
   });
 
   it('updates iframe radius tokens when only the radius preset changes', async () => {
@@ -872,7 +876,7 @@ describe('RemoteViewFrame', () => {
     );
     rerender(renderFrameElement(undefined, { ...runtimeScope }));
     expect(iframe).toHaveAttribute('inert');
-    await act(async () => finish(iframe.srcdoc));
+    await act(async () => finish(entryHtml));
 
     expect(iframe).not.toHaveAttribute('inert');
     expect(screen.getByTitle('Documents')).toBe(iframe);

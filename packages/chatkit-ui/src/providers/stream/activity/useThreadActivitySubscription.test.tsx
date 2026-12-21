@@ -70,10 +70,11 @@ function fixture() {
   const publish = async (
     runs: Run[],
     cards: ThreadActivitySnapshot['cards'] = [],
+    extension: Pick<ThreadActivitySnapshot, 'agentRuns'> = {},
   ) => {
     await act(async () => {
       await Promise.resolve();
-      receive?.({ version: 1, threadId: 'thread', runs, cards });
+      receive?.({ version: 1, threadId: 'thread', runs, cards, ...extension });
       await Promise.resolve();
     });
   };
@@ -86,6 +87,32 @@ function fixture() {
 describe('background answer discovery', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
+  it('shares a single stream, replaces complete child snapshots and clears them on thread switches', async () => {
+    const f = fixture();
+    const view = renderHook(
+      (options) => useThreadActivitySubscription(options),
+      { initialProps: f.options },
+    );
+    const child = {
+      id: 'child',
+      invocationKind: 'sub_agent',
+      transcriptVersion: 1,
+      worker: {
+        context: 'task',
+        returnMode: 'async',
+        continuationExecutionId: 'follow-up',
+      },
+    } as const;
+    await f.publish([], [], { agentRuns: [child] });
+    expect(view.result.current?.[0]).toMatchObject(child);
+    await f.publish([], [], { agentRuns: [] });
+    expect(view.result.current).toEqual([]);
+    expect(f.watchActivity).toHaveBeenCalledTimes(1);
+    expect(f.options.runStream).not.toHaveBeenCalled();
+    view.rerender({ ...f.options, threadId: 'other' });
+    expect(view.result.current).toBeUndefined();
+    view.unmount();
+  });
   it('reuses complete message versions and recovers a reply committed during history loading', async () => {
     const f = fixture();
     const stamp = '2026-10-06T12:00:01.000Z';

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 import { Client } from '@xpert-ai/xpert-sdk';
 import {
   fixture,
@@ -115,7 +115,7 @@ describe('groups in the original WorkbenchShell', () => {
         expect(views).toHaveBeenCalledWith(
           'agent',
           'main-assistant',
-          'agent.workbench.fixed',
+          'agent.workbench',
           expect.objectContaining({
             runtimeScope: {
               projectId: 'main-project',
@@ -158,7 +158,8 @@ describe('groups in the original WorkbenchShell', () => {
       expect(stream.group?.sendMessage).toHaveBeenCalledWith(
         expect.objectContaining({ text: 'Continue in the group' }),
       );
-      vi.mocked(stream.group!.sendMessage).mockResolvedValue(false);
+      assert.isDefined(stream.group);
+      vi.mocked(stream.group.sendMessage).mockResolvedValue(false);
       expect(
         await mocks.remoteViewProps?.onClientCommand(
           'assistant.chat.send_message',

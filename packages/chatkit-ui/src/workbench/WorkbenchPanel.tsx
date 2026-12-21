@@ -1,3 +1,6 @@
+import { OfficePreviewContext } from './office-preview/OfficePreview';
+import { BACKGROUND_TASKS_VIEW_KEY } from './agent-runs/background-task';
+import type { TakeInitialManifest } from './remote-view/useInitialViewManifest';
 import {
   WorkbenchTabMenuProvider,
   type WorkbenchMenuTab,
@@ -92,7 +95,7 @@ type WorkbenchPanelProps = {
   native?: ReturnType<typeof useNativeWorkbench>;
   onOpenNative?: (tool: NativeTool, fromTab?: string) => void;
   onOpenNativeFile?: (file: XpertWorkspaceFile, fromTab?: string) => void;
-  onCloseNative?: (key: string) => void | boolean;
+  onCloseNative?: (key: string) => boolean;
   sideChatEnabled?: boolean;
   previews: WorkbenchPreview[];
   newTabs: string[];
@@ -107,10 +110,15 @@ type WorkbenchPanelProps = {
   visible: boolean;
   views: XpertExtensionViewManifest[];
   availableViews?: XpertExtensionViewManifest[];
-  onCloseView?: (key: string) => void | boolean | Promise<void | boolean>;
+  officeViews?: XpertExtensionViewManifest[];
+  onCloseView?: (key: string) => Promise<boolean>;
   activeView: XpertExtensionViewManifest | null;
   activeViewKey: string | null;
   sideChats: ReturnType<typeof useWorkbenchSideChat>;
+  background?: ReturnType<
+    typeof import('./agent-runs/useBackgroundTasks').useBackgroundTasks
+  >;
+  onCloseBackground?: () => void;
   externalViewOpen: boolean;
   externalRuns: ExternalAssistantRun[];
   groupRecord?: ReturnType<typeof useGroupExecutionRecord>;
@@ -124,6 +132,7 @@ type WorkbenchPanelProps = {
   hostId: string;
   runtimeScope: XpertViewRuntimeScopeInput;
   contextReady?: boolean;
+  takeInitialManifest?: TakeInitialManifest;
   reloadVersion?: number;
   locale: string;
   hostEvent: XpertRemoteViewHostEventMessage | null;
@@ -173,10 +182,13 @@ export function WorkbenchPanel({
   onClosePreview,
   views,
   availableViews = views,
+  officeViews = [],
   onCloseView,
   activeView,
   activeViewKey,
   sideChats,
+  background,
+  onCloseBackground,
   externalViewOpen,
   externalRuns,
   groupRecord,
@@ -190,6 +202,7 @@ export function WorkbenchPanel({
   hostId,
   runtimeScope,
   contextReady = true,
+  takeInitialManifest,
   reloadVersion = 0,
   locale,
   hostEvent,
@@ -215,7 +228,10 @@ export function WorkbenchPanel({
   const { conversationId, threadId } = stream;
   const hasSubAgents =
     !groupRecord &&
-    externalRuns.some((run) => run.info.invocationKind === 'sub_agent');
+    (selectedExternalId
+      ? externalRuns.find((run) => run.id === selectedExternalId)?.info
+          .invocationKind === 'sub_agent'
+      : externalRuns.some((run) => run.info.invocationKind === 'sub_agent'));
   const mainChat = useWorkbenchChat();
   const terminalScope = JSON.stringify([
     stream.apiUrl,
@@ -238,10 +254,6 @@ export function WorkbenchPanel({
     },
     [terminalScope],
   );
-  const [fileRevision, refreshFiles] = React.useReducer(
-    (value) => value + 1,
-    0,
-  );
   const fileScope = React.useMemo<WorkspaceFileScope | null>(
     () =>
       workspaceFileScope({
@@ -252,6 +264,7 @@ export function WorkbenchPanel({
     [stream.projectId, stream.conversationId, stream.assistantId],
   );
   const { theme } = useTheme();
+  const backgroundId = React.useId();
   const externalTabId = React.useId();
   const mainChatTabId = React.useId();
   const frameScope = JSON.stringify([
@@ -306,6 +319,9 @@ export function WorkbenchPanel({
       key: tab.key,
       close: onCloseNative ? () => onCloseNative(tab.key) : undefined,
     })) ?? []),
+    ...(background?.opened
+      ? [{ key: BACKGROUND_TASKS_VIEW_KEY, close: onCloseBackground }]
+      : []),
     ...(externalViewOpen
       ? [{ key: EXTERNAL_ASSISTANTS_VIEW_KEY, close: onCloseExternal }]
       : []),
@@ -334,6 +350,16 @@ export function WorkbenchPanel({
     })),
     ...newTabs.map((key) => ({ key, close: () => onCloseNewTab(key) })),
   ];
+  const selectHeaderView = React.useCallback(
+    (viewKey: string) => {
+      if (activeViewKey && newTabs.includes(activeViewKey)) {
+        onNavigateNewTab(activeViewKey, viewKey);
+      } else {
+        onSelect(viewKey);
+      }
+    },
+    [activeViewKey, newTabs, onNavigateNewTab, onSelect],
+  );
   const panel = (
     <div
       className="flex h-full min-h-0 flex-col bg-background"
@@ -344,6 +370,16 @@ export function WorkbenchPanel({
         onToggleExpanded={onToggleExpanded}
         onClose={onClose}
         onNewTab={onNewTab}
+        viewMenu={
+          availableViews.length > 0
+            ? {
+                views: availableViews,
+                locale,
+                onSelect: selectHeaderView,
+                openedViewKeys: views.map((view) => view.key),
+              }
+            : undefined
+        }
       >
         {mainChatHost ||
         (native?.tabs.length ?? 0) > 0 ||
@@ -351,6 +387,7 @@ export function WorkbenchPanel({
         previews.length > 0 ||
         newTabs.length > 0 ||
         sideChats.sessions.some((session) => session.opened) ||
+        background?.opened ||
         externalViewOpen ? (
           <WorkbenchTabs activeKey={activeViewKey} order={tabOrder}>
             {mainChatHost && (
@@ -378,6 +415,21 @@ export function WorkbenchPanel({
                   onClose={onCloseNative}
                 />
               ))}
+            {background?.opened && (
+              <WorkbenchTab
+                key={BACKGROUND_TASKS_VIEW_KEY}
+                id={backgroundId}
+                panelId={backgroundId + '-panel'}
+                label={t('workbench.externalAssistants.backgroundTasks')}
+                icon={<Bot size={16} />}
+                selected={activeViewKey === BACKGROUND_TASKS_VIEW_KEY}
+                onSelect={() => onSelect(BACKGROUND_TASKS_VIEW_KEY)}
+                close={{
+                  label: t('workbench.externalAssistants.closeTasks'),
+                  onClick: () => onCloseBackground?.(),
+                }}
+              />
+            )}
             {externalViewOpen && (
               <WorkbenchTab
                 key={EXTERNAL_ASSISTANTS_VIEW_KEY}
@@ -534,7 +586,7 @@ export function WorkbenchPanel({
             }
           />
         )}
-        {native && onOpenNativeFile && (
+        {native && (
           <NativeWorkbenchContent
             tabs={native.tabs}
             activeKey={activeViewKey}
@@ -544,10 +596,6 @@ export function WorkbenchPanel({
             conversationId={stream.conversationId}
             projectId={stream.projectId}
             register={native.register}
-            onOpenFile={onOpenNativeFile}
-            onPreviewFile={native.previewFile}
-            revision={fileRevision}
-            onSaved={refreshFiles}
             terminalUnavailable={terminalUnavailable}
             onTerminalUnavailable={onTerminalUnavailable}
           />
@@ -614,6 +662,41 @@ export function WorkbenchPanel({
               />
             </div>
           ))}
+        {background?.opened && (
+          <div
+            role="tabpanel"
+            className="h-full min-h-0"
+            id={backgroundId + '-panel'}
+            aria-labelledby={backgroundId}
+            hidden={activeViewKey !== BACKGROUND_TASKS_VIEW_KEY}
+          >
+            <ExternalAssistantView
+              background
+              client={stream.client}
+              threadId={stream.threadId}
+              runs={background.runs}
+              selectedId={background.selectedId}
+              onSelect={background.show}
+              onShowMessage={
+                onFocusMessage && conversationId && threadId
+                  ? (messageId, runId) =>
+                      void onFocusMessage({
+                        runId,
+                        messageId,
+                        conversationId,
+                        threadId,
+                      })
+                  : undefined
+              }
+              active={visible && activeViewKey === BACKGROUND_TASKS_VIEW_KEY}
+              messages={workbenchMessages}
+              organizationId={stream.organizationId}
+              apiUrl={stream.apiUrl}
+              messagePresentation={options?.messagePresentation}
+              onLoadMore={() => {}}
+            />
+          </div>
+        )}
         {externalViewOpen && (
           <div
             role="tabpanel"
@@ -641,8 +724,9 @@ export function WorkbenchPanel({
                 onSelect={onSelectExternal}
                 onShowMessage={
                   !groupRecord && onFocusMessage && conversationId && threadId
-                    ? (messageId) => {
+                    ? (messageId, runId) => {
                         void onFocusMessage({
+                          runId,
                           messageId,
                           conversationId,
                           threadId,
@@ -688,10 +772,27 @@ export function WorkbenchPanel({
                 onNavigate={(next) => onNavigateBrowser?.(preview.key, next)}
               />
             ) : (
-              <WorkbenchPreviewContent
-                preview={preview}
-                visible={activeViewKey === preview.key}
-              />
+              <OfficePreviewContext.Provider
+                value={
+                  contextReady &&
+                  preview.kind === 'resource-file' &&
+                  preview.savedVersion
+                    ? {
+                        views: officeViews,
+                        client: viewHosts,
+                        hostId,
+                        runtimeScope,
+                        locale,
+                        visible: visible && activeViewKey === preview.key,
+                      }
+                    : null
+                }
+              >
+                <WorkbenchPreviewContent
+                  preview={preview}
+                  visible={activeViewKey === preview.key}
+                />
+              </OfficePreviewContext.Provider>
             )}
           </div>
         ))}
@@ -777,6 +878,7 @@ export function WorkbenchPanel({
                 title={resolveManifestText(view.title, view.key, locale)}
                 hostEvent={hostEvent}
                 viewHosts={viewHosts}
+                takeInitialManifest={takeInitialManifest}
                 onNotify={onNotify}
                 onClientCommand={(command, payload, manifest) =>
                   onClientCommand(command, payload, {
@@ -791,7 +893,8 @@ export function WorkbenchPanel({
         {(mainChatHost && activeViewKey === MAIN_CHAT_VIEW_KEY) ||
         native?.tabs.some((tab) => tab.key === activeViewKey) ||
         newTabs.includes(activeViewKey ?? '') ||
-        activePreview ? null : activeViewKey ===
+        activePreview ||
+        activeViewKey === BACKGROUND_TASKS_VIEW_KEY ? null : activeViewKey ===
           EXTERNAL_ASSISTANTS_VIEW_KEY ? null : isSideChatView(
             activeViewKey,
           ) ? null : activeView ? null : loading && !error ? (

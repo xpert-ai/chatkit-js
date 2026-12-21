@@ -1,6 +1,9 @@
 import * as React from 'react';
 import type { XpertExtensionViewManifest } from '@xpert-ai/xpert-sdk';
-import { PanelsTopLeft } from '@xpert-ai/chatkit-primitives/components/ui/icons';
+import {
+  PanelsTopLeft,
+  Search,
+} from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { IconDefinitionRenderer } from '../components/ui/icon-definition';
 import {
   Popover,
@@ -11,11 +14,14 @@ import { useChatkitTranslation } from '../i18n/useChatkitTranslation';
 import { resolveManifestText } from './manifest-text';
 import { useTheme } from '../providers/Theme';
 import { getDensitySpacing } from '../lib/theme-surfaces';
+import { Input } from '../components/ui/input';
+import { cn } from '../lib/utils';
 
 export type WorkbenchViewMenuProps = {
   views: XpertExtensionViewManifest[];
   locale: string;
   onSelect: (key: string) => void;
+  openedViewKeys?: string[];
   children: React.ReactElement;
 };
 
@@ -23,6 +29,7 @@ export function WorkbenchViewMenu({
   views,
   locale,
   onSelect,
+  openedViewKeys = [],
   children,
 }: WorkbenchViewMenuProps) {
   const { t } = useChatkitTranslation();
@@ -36,8 +43,10 @@ export function WorkbenchViewMenu({
   const keyboardOpen = React.useRef(false);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const contentRef = React.useRef<HTMLDivElement>(null);
+  const searchRef = React.useRef<HTMLInputElement>(null);
   const firstViewRef = React.useRef<HTMLButtonElement>(null);
   const titleId = React.useId();
+  const [query, setQuery] = React.useState('');
 
   const cancelClose = () => clearTimeout(closeTimer.current);
   const close = () => {
@@ -51,6 +60,25 @@ export function WorkbenchViewMenu({
     }, 150);
   };
   React.useEffect(() => () => clearTimeout(closeTimer.current), []);
+  React.useEffect(() => {
+    if (!open) setQuery('');
+  }, [open]);
+
+  const visibleViews = React.useMemo(() => {
+    const needle = query.trim().toLocaleLowerCase(locale);
+    if (!needle) return views;
+    return views.filter((view) => {
+      const label = resolveManifestText(
+        view.workbench?.menu?.label ?? view.title,
+        view.key,
+        locale,
+      );
+      const description = resolveManifestText(view.description, '', locale);
+      return `${label} ${description} ${view.key}`
+        .toLocaleLowerCase(locale)
+        .includes(needle);
+    });
+  }, [locale, query, views]);
 
   return (
     <Popover
@@ -75,7 +103,6 @@ export function WorkbenchViewMenu({
           cancelClose();
           keyboardOpen.current = true;
           setOpen(true);
-          firstViewRef.current?.focus();
         }}
         // The child keeps its direct-click workbench action.
         onClick={(event) => event.preventDefault()}
@@ -92,7 +119,7 @@ export function WorkbenchViewMenu({
         className="w-72 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-chat-panel border-border/60 p-[calc(0.25rem*var(--chat-density-scale,1))] shadow-lg"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
-          if (keyboardOpen.current) firstViewRef.current?.focus();
+          if (keyboardOpen.current) searchRef.current?.focus();
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
@@ -104,15 +131,35 @@ export function WorkbenchViewMenu({
         onFocusCapture={cancelClose}
         onBlurCapture={scheduleClose}
       >
-        <div
-          id={titleId}
-          className="px-[calc(0.5rem*var(--chat-density-scale,1))] py-[calc(0.375rem*var(--chat-density-scale,1))] text-sm font-medium text-muted-foreground"
-        >
+        <span id={titleId} className="sr-only">
           {t('workbench.views')}
+        </span>
+        <div className="pb-[calc(0.375rem*var(--chat-density-scale,1))]">
+          <div className="flex items-center gap-[calc(0.5rem*var(--chat-density-scale,1))] rounded-chat-item border border-transparent px-[calc(0.5rem*var(--chat-density-scale,1))] focus-within:border-ring">
+            <span className="flex size-[calc(1.5rem*var(--chat-density-scale,1))] shrink-0 items-center justify-center">
+              <Search
+                size={iconSize}
+                className="shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+            </span>
+            <Input
+              ref={searchRef}
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onPointerEnter={cancelClose}
+              aria-label={t('workbench.viewSearch')}
+              placeholder={t('workbench.viewSearch')}
+              autoComplete="off"
+              spellCheck={false}
+              className="h-8 min-w-0 appearance-none rounded-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+            />
+          </div>
         </div>
         {/* Keep scrollbar space on the right so headings and item icons share a left edge. */}
         <div className="max-h-72 space-y-[calc(0.125rem*var(--chat-density-scale,1))] overflow-y-auto overscroll-contain [scrollbar-gutter:stable] [scrollbar-width:thin]!">
-          {views.map((view, index) => {
+          {visibleViews.map((view, index) => {
             const label = resolveManifestText(
               view.workbench?.menu?.label ?? view.title,
               view.key,
@@ -124,7 +171,10 @@ export function WorkbenchViewMenu({
                 ref={index === 0 ? firstViewRef : undefined}
                 type="button"
                 title={label}
-                className="flex w-full items-center gap-[calc(0.5rem*var(--chat-density-scale,1))] rounded-chat-item px-[calc(0.5rem*var(--chat-density-scale,1))] py-[calc(0.25rem*var(--chat-density-scale,1))] text-left text-sm transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                className={cn(
+                  'flex w-full items-center gap-[calc(0.5rem*var(--chat-density-scale,1))] rounded-chat-item px-[calc(0.5rem*var(--chat-density-scale,1))] py-[calc(0.25rem*var(--chat-density-scale,1))] text-left text-sm transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+                  openedViewKeys.includes(view.key) && 'bg-muted/50',
+                )}
                 onClick={() => {
                   close();
                   onSelect(view.key);
@@ -144,9 +194,19 @@ export function WorkbenchViewMenu({
                   />
                 </span>
                 <span className="min-w-0 truncate">{label}</span>
+                {openedViewKeys.includes(view.key) && (
+                  <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+                    {t('workbench.opened')}
+                  </span>
+                )}
               </button>
             );
           })}
+          {!visibleViews.length && (
+            <p className="px-2 py-3 text-sm text-muted-foreground">
+              {t('workbench.noViewMatches')}
+            </p>
+          )}
         </div>
       </PopoverContent>
     </Popover>

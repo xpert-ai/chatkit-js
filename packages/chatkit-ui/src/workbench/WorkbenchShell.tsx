@@ -1,3 +1,7 @@
+import { projectNavigation } from './shell/commands/project-navigation';
+import { useWorkbenchWidth } from './shell/useWorkbenchWidth';
+import { useBackgroundTasks } from './agent-runs/useBackgroundTasks';
+import { BACKGROUND_TASKS_VIEW_KEY } from './agent-runs/background-task';
 import { openNativeTool } from './shell/open-native-tool';
 import { workbenchStorageScope } from './shell/workbench-storage-scope';
 import { useSideChatShortcut } from './side-chat/useSideChatShortcut';
@@ -22,7 +26,6 @@ import {
 import { useMessageFocus } from './useMessageFocus';
 import { workbenchPreviewActions } from './shell/preview-actions';
 import type {
-  XpertRemoteViewHostEventMessage,
   XpertViewQuery,
   XpertViewRuntimeScopeInput,
 } from '@xpert-ai/xpert-sdk';
@@ -34,14 +37,9 @@ import type { WorkbenchContextValue } from './context';
 import { useOutputResourceActions } from './artifact-preview/useOutputResourceActions';
 import {
   agentRunScope,
-  collectExternalAssistantRuns,
   EXTERNAL_ASSISTANTS_VIEW_KEY,
-  toWorkbenchMessages,
 } from './external-assistant/external-assistant-runs';
-import {
-  CHATKIT_INTERNAL_PARENT_EVENT,
-  normalizeChatKitHostEvent,
-} from './host-events';
+import { useWorkbenchHostEvent } from './shell/useWorkbenchHostEvent';
 import { workbenchLayoutKey } from './layout-storage';
 import { useNativeWorkbench } from './native/useNativeWorkbench';
 import { getErrorMessage } from './shell/commands/request-context';
@@ -61,6 +59,7 @@ import { useWorkbenchViews } from './useWorkbenchViews';
 import { useWorkbenchViewTabs } from './useWorkbenchViewTabs';
 import { MAIN_CHAT_VIEW_KEY, WorkbenchPanel } from './WorkbenchPanel';
 import { WorkbenchChatProvider } from './floating-chat/context';
+import { useWorkbenchAgentRuns } from './agent-runs/useWorkbenchAgentRuns';
 import { useWorkbenchClientCommands } from './shell/commands/useWorkbenchClientCommands';
 import { WorkbenchShellLayout } from './shell/layout/WorkbenchShellLayout';
 import { WORKBENCH_NARROW_BREAKPOINT as NARROW_BREAKPOINT } from './shell/layout/WorkbenchFrame';
@@ -104,19 +103,19 @@ function WorkbenchContent({
   const externalAssistantsEnabled =
     options?.workbench?.externalAssistants?.enabled !== false;
 
-  const workbenchMessages = React.useMemo(
-    () => toWorkbenchMessages(stream.messages ?? []),
-    [stream.messages],
-  );
-  const externalRuns = React.useMemo(
-    () => collectExternalAssistantRuns(workbenchMessages),
-    [workbenchMessages],
+  const { workbenchMessages, externalRuns, runLinks } = useWorkbenchAgentRuns(
+    stream,
+    externalAssistantsEnabled,
   );
   const hasExternalRuns =
     externalAssistantsEnabled &&
     (externalRuns.length > 0 || !!groupRecord.target);
-  const enabled =
-    remoteViewsEnabled || sideChatEnabled || hasExternalRuns || !!stream.group;
+
+  const hasTasks =
+    externalAssistantsEnabled &&
+    stream.agentActivity?.some((item) => item.backgroundTask);
+  const nativeViews = hasExternalRuns || hasTasks || !!stream.group;
+  const enabled = remoteViewsEnabled || sideChatEnabled || nativeViews;
   const externalScope = agentRunScope(stream);
   const [externalSession, setExternalSession] = React.useState<{
     scope: string;
@@ -137,7 +136,7 @@ function WorkbenchContent({
   );
 
   const rootRef = React.useRef<HTMLDivElement>(null);
-  const [containerWidth, setContainerWidth] = React.useState(0);
+  const containerWidth = useWorkbenchWidth(rootRef);
   const [activeViewKey, setActiveViewKey] = React.useState<string | null>(null);
   const [viewQueries, setViewQueries] = React.useState<
     Record<string, XpertViewQuery>
@@ -150,9 +149,10 @@ function WorkbenchContent({
   const { notification, setNotification, reload, notify } =
     useWorkbenchFeedback(editors, setReloadVersion, t('contentReview.Unsaved'));
 
-  const [hostEvent, setHostEvent] =
-    React.useState<XpertRemoteViewHostEventMessage | null>(null);
-
+  const [hostEvent, setHostEvent] = useWorkbenchHostEvent(
+    enabled,
+    stream.threadId,
+  );
   const contextsRef = React.useRef(
     new Map<string, WorkbenchAssistantContext>(),
   );
@@ -213,6 +213,8 @@ function WorkbenchContent({
     enabled:
       remoteViewsEnabled && authenticated && Boolean(stream.assistantId.trim()),
     ready: stream.runtimeScopeReady !== false,
+    preload: stream.viewDiscoveryReady,
+    navigation: options?.workbench?.navigation,
     locale,
     revision: reloadVersion,
   });
@@ -246,6 +248,13 @@ function WorkbenchContent({
     dismiss,
   } = useWorkbenchLayout(layoutKey, containerWidth, isNarrow);
 
+  const background = useBackgroundTasks(
+    stream,
+    JSON.stringify([externalScope, stream.projectId]),
+    externalAssistantsEnabled && authenticated && !stream.group,
+    setActiveViewKey,
+    setOpen,
+  );
   const sideChats = useWorkbenchSideChat({
     sideChatEnabled: sideChatEnabled && authenticated,
     stream,
@@ -283,7 +292,8 @@ function WorkbenchContent({
     authenticated &&
     (!restoring ||
       (containerWidth >= NARROW_BREAKPOINT &&
-        (externalViewOpen ||
+        (background.opened ||
+          externalViewOpen ||
           sideChats.sessions.some((session) => session.opened) ||
           (viewsScope === viewScopeKey && (views.length > 0 || !expanded)))));
 
@@ -309,6 +319,7 @@ function WorkbenchContent({
   } = useWorkbenchShellTabs({
     native,
     externalViewOpen,
+    backgroundOpen: background.opened,
     sideChats,
     previews,
     storePreview,
@@ -328,17 +339,6 @@ function WorkbenchContent({
     sideChatsReady:
       !sideChatEnabled || !stream.conversationId || sideChats.ready,
   });
-
-  React.useEffect(() => {
-    const element = rootRef.current;
-    if (!element || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(([entry]) => {
-      const nextWidth = Math.round(entry?.contentRect.width ?? 0);
-      setContainerWidth(nextWidth);
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
 
   useWorkbenchScopeReset({
     workspaceScope: startPageScope,
@@ -378,20 +378,6 @@ function WorkbenchContent({
     clearPreviews,
     error,
   ]);
-
-  React.useEffect(() => {
-    if (!enabled) return;
-    const handleHostEvent = (event: Event) => {
-      const normalized = normalizeChatKitHostEvent(event, stream.threadId);
-      if (normalized) setHostEvent(normalized);
-    };
-    window.addEventListener(CHATKIT_INTERNAL_PARENT_EVENT, handleHostEvent);
-    return () =>
-      window.removeEventListener(
-        CHATKIT_INTERNAL_PARENT_EVENT,
-        handleHostEvent,
-      );
-  }, [enabled, stream.threadId]);
 
   React.useEffect(() => {
     if (
@@ -557,6 +543,7 @@ function WorkbenchContent({
       stream,
       setNotification,
       views,
+      viewsReady: viewsScope === viewScopeKey,
       setViewQueries,
       selectView,
       setOpen,
@@ -565,7 +552,10 @@ function WorkbenchContent({
       isNarrow,
       parentMessenger,
       onNavigate,
-      openExecution,
+      openExecution: (ref) =>
+        ref.conversationId === stream.conversationId
+          ? openExecution(ref)
+          : background.openReference(ref),
       openMessage,
     });
 
@@ -595,7 +585,7 @@ function WorkbenchContent({
   const available = workbenchAvailable({
     groupReady: Boolean(stream.group && stream.runtimeScopeReady),
     authenticated,
-    external: hasExternalRuns,
+    external: hasExternalRuns || background.runs.length > 0,
     enabled,
     assistantId: stream.assistantId,
     sideChat: sideChats.sessions.some((session) => session.opened),
@@ -606,7 +596,7 @@ function WorkbenchContent({
   });
 
   const disabledReason = workbenchDisabledReason({
-    external: hasExternalRuns,
+    external: hasExternalRuns || background.runs.length > 0,
     assistantId: stream.assistantId,
     authenticated,
     loading,
@@ -695,6 +685,9 @@ function WorkbenchContent({
       sideChats: sideChatActions,
       externalAssistantsEnabled: externalAssistantsEnabled && !stream.group,
       openExternalAssistant,
+      externalAssistantRuns: externalRuns,
+      backgroundTasks: background,
+      ...runLinks,
       openGroupAssistant: stream.group
         ? (target) => {
             groupRecord.select(target);
@@ -723,12 +716,7 @@ function WorkbenchContent({
         setActiveViewKey,
         reviewTitle: t('fileActivity.review'),
       }),
-      openProject: (projectId, viewKey) =>
-        executeClientCommand(
-          'workbench.navigation.open',
-          { target: 'assistant.project', projectId, viewKey },
-          { key: viewKey ?? 'chatkit.project-recovery' },
-        ),
+      ...projectNavigation(executeClientCommand),
       toggle: () => {
         if (!available) return;
         if (open) {
@@ -737,6 +725,8 @@ function WorkbenchContent({
           if (hasExternalRuns && !activeViewKey) {
             setExternalSession({ scope: externalScope, selectedId: null });
             setActiveViewKey(EXTERNAL_ASSISTANTS_VIEW_KEY);
+          } else if (!activeViewKey && background.runs.length) {
+            background.show(null);
           } else if (!activeViewKey && menuViews[0]) {
             selectView(menuViews[0].key);
           }
@@ -768,6 +758,9 @@ function WorkbenchContent({
       closeSideChatTab,
       externalAssistantsEnabled,
       openExternalAssistant,
+      background,
+      externalRuns,
+      runLinks,
       hasExternalRuns,
       activeViewKey,
       menuViews,
@@ -883,10 +876,20 @@ function WorkbenchContent({
       }}
       views={scopedViews}
       availableViews={menuViews}
+      officeViews={discovery.officeViews}
       onCloseView={closeEditorView}
       activeView={activeView}
       activeViewKey={panelViewKey}
       sideChats={sideChatActions}
+      background={background}
+      onCloseBackground={() => {
+        background.close();
+        if (activeViewKey === BACKGROUND_TASKS_VIEW_KEY) {
+          const next = adjacentTab(BACKGROUND_TASKS_VIEW_KEY);
+          setActiveViewKey(next);
+          if (!next) closeWorkbench();
+        }
+      }}
       externalViewOpen={externalViewOpen}
       externalRuns={externalRuns}
       onFocusMessage={openMessage}
@@ -918,6 +921,7 @@ function WorkbenchContent({
       locale={locale}
       hostEvent={hostEvent}
       viewHosts={viewHosts}
+      takeInitialManifest={discovery.takeInitialManifest}
       error={error}
       projectAccessDenied={discovery.projectAccessDenied}
       loading={loading}

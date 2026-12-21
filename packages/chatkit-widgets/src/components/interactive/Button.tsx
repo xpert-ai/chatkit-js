@@ -21,6 +21,7 @@ import { Types } from '@a2ui/lit/0.8';
 import { useTheme } from '../../context/ThemeContext.js';
 import { useA2UIContext } from '../../context/A2UIContext.js';
 import { cn, classMapToString } from '../../lib/utils.js';
+import { componentStyle } from '../../lib/component-style.js';
 import type { A2UIActionEvent, A2UIComponentProps } from '../../types/index.js';
 
 interface Action {
@@ -99,6 +100,7 @@ export function Button({ node, surfaceId, children }: ButtonProps) {
         themeClasses,
         loading && 'relative',
       )}
+      style={componentStyle(node)}
     >
       {buttonActions ? (
         <span

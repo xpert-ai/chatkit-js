@@ -1,6 +1,5 @@
 import {
   ArrowUp,
-  Pause,
   Play,
   Square,
 } from '@xpert-ai/chatkit-primitives/components/ui/icons';
@@ -19,7 +18,6 @@ export type SendButtonProps = {
   stopDisabled?: boolean;
   onStop?: () => void;
   stopLabel?: string;
-  stopIcon?: 'stop' | 'pause';
   showResume?: boolean;
   resumeDisabled?: boolean;
   onResume?: () => void;
@@ -35,7 +33,6 @@ export function SendButton({
   stopDisabled = false,
   onStop,
   stopLabel = 'Stop',
-  stopIcon = 'stop',
   showResume = false,
   resumeDisabled = false,
   onResume,
@@ -45,7 +42,7 @@ export function SendButton({
 }: SendButtonProps) {
   if (showStop || showResume) {
     const label = showStop ? stopLabel : resumeLabel;
-    const Icon = showStop ? (stopIcon === 'pause' ? Pause : Square) : Play;
+    const Icon = showStop ? Square : Play;
     return (
       <button
         data-slot="composer-send-button"

@@ -43,6 +43,7 @@ const mocks = vi.hoisted(() => ({
   } | null,
   stream: {
     client: {
+      content: { resolveFile: vi.fn() },
       viewHosts: {
         getLocalDraftBinding: vi.fn(),
         listSlotViews: vi.fn(),
@@ -223,7 +224,7 @@ const manifest: XpertExtensionViewManifest = {
   key: 'provider__documents',
   title: { en_US: 'Documents', zh_Hans: '文档' },
   hostType: 'agent',
-  slot: 'agent.workbench.fixed',
+  slot: 'agent.workbench',
   order: 10,
   source: { provider: 'provider' },
   workbench: { openMode: 'auto', menu: { enabled: true, order: 10 } },
@@ -240,12 +241,36 @@ const manifest: XpertExtensionViewManifest = {
   dataSource: { mode: 'platform' },
 };
 
+const filesManifest: XpertExtensionViewManifest = {
+  ...manifest,
+  key: 'platform.workspace-files__files',
+  title: { en_US: 'Files', zh_Hans: '文件' },
+  source: { provider: 'platform.workspace-files' },
+  slot: 'agent.workbench',
+  workbench: { openMode: 'on-demand', menu: { enabled: true, order: 20 } },
+  view: {
+    type: 'remote_component',
+    protocolVersion: 1,
+    runtime: 'react',
+    component: { isolation: 'iframe', entry: 'workspace-files' },
+    dataSource: { mode: 'platform' },
+  },
+  clientCommands: [
+    {
+      key: 'workspace.files.editor.open',
+      label: { en_US: 'Open editor' },
+      required: false,
+    },
+  ],
+};
+
 const baseOptions = {
   api: {
     apiUrl: '/api/ai',
     xpertId: 'agent-1',
     getClientSecret: async () => 'secret',
   },
+  workbench: { preferencesKey: 'user-1' },
 } satisfies ChatKitOptions;
 
 class ResizeObserverMock {
@@ -284,6 +309,7 @@ export function setupWorkbenchTests() {
     mocks.sideChatUnmounts = 0;
     mocks.remoteUnmounts = 0;
     mocks.stream.reset.mockReset();
+    mocks.stream.client.content = { resolveFile: vi.fn() };
     mocks.stream.client.workbench.listFiles.mockReset().mockResolvedValue([]);
     mocks.stream.client.runs.get
       .mockReset()
@@ -343,6 +369,7 @@ export const fixture = {
   ExternalTranscript,
   externalMessages,
   manifest,
+  filesManifest,
   baseOptions,
   setObservedWidth,
   CHATKIT_INTERNAL_PARENT_EVENT,

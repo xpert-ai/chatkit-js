@@ -24,7 +24,7 @@ type ChatModelsOptions = Pick<
 > &
   Pick<
     ReturnType<typeof useChatEnvironment>,
-    'composer' | 'missingConfig' | 'stream'
+    'composer' | 'missingConfig' | 'stream' | 'deferCatalogReads'
   > &
   Pick<ReturnType<typeof useChatHost>, 'sendParentEvent'>;
 
@@ -38,6 +38,7 @@ export function useChatModels({
   setSelectedModelId,
   selectedModelIdRef,
   missingConfig,
+  deferCatalogReads,
   modelClient,
   sendParentEvent,
   availableModels,
@@ -95,7 +96,7 @@ export function useChatModels({
     setAvailableModels([]);
     setHostedModelCatalog(null);
     setSelectedModelId?.(null);
-    if (missingConfig || !modelAssistantId) return;
+    if (deferCatalogReads || missingConfig || !modelAssistantId) return;
 
     const assistants = modelClient.assistants;
     if (typeof assistants?.getModels !== 'function') return;
@@ -108,17 +109,21 @@ export function useChatModels({
         const models = normalizeModelOptions(response.models);
         setAvailableModels(models);
         setHostedModelCatalog({ ...response, models });
+        // The displayed default is not an instruction to pin that model in the next request.
+        const preference =
+          'preference_model_id' in response
+            ? response.preference_model_id
+            : response.selected_model_id;
         const requestedModelId = requestedModelIdRef.current;
         setSelectedModelId?.(
           requiresSelectionRef.current
             ? null
             : requestedModelId === undefined
-              ? response.selected_model_id
-                ? resolveSelectedModelId(models, response.selected_model_id)
+              ? typeof preference === 'string'
+                ? resolveSelectedModelId(models, preference)
                 : null
-              : requestedModelId === null
-                ? (models.find((model) => model.default && !model.disabled)
-                    ?.id ?? null)
+              : requestedModelId === null && 'preference_model_id' in response
+                ? null
                 : resolveSelectedModelId(models, requestedModelId),
         );
       })
@@ -139,6 +144,7 @@ export function useChatModels({
     return () => abortController.abort();
   }, [
     composer?.models,
+    deferCatalogReads,
     missingConfig,
     modelAssistantId,
     modelClient,
@@ -153,13 +159,17 @@ export function useChatModels({
   ]);
 
   const handleModelSelect = React.useCallback(
-    (modelId: string) => {
-      const nextModelId = availableModels.find(
-        (model) => model.id === modelId && !model.disabled,
-      )?.id;
-      if (!nextModelId) return;
+    (modelId: string | null) => {
+      const nextModelId =
+        modelId === null
+          ? null
+          : availableModels.find(
+              (model) => model.id === modelId && !model.disabled,
+            )?.id;
+      if (nextModelId === undefined) return;
 
       const previousModelId = selectedModelIdRef.current;
+      const previousRequest = requestedModelIdRef.current;
       const previouslyRequiredSelection = requiresSelectionRef.current;
       const requestId = ++preferenceRequestRef.current;
       requestedModelIdRef.current = nextModelId;
@@ -183,7 +193,7 @@ export function useChatModels({
           if (getAssistantModelSelectionError(error)) {
             invalidateSelection();
           } else {
-            requestedModelIdRef.current = previousModelId;
+            requestedModelIdRef.current = previousRequest;
             setSelectedModelId?.(previousModelId);
             requiresSelectionRef.current = previouslyRequiredSelection;
             setRequiresModelSelection(previouslyRequiredSelection);
@@ -206,5 +216,23 @@ export function useChatModels({
       invalidateSelection,
     ],
   );
-  return { handleModelSelect, requiresModelSelection };
+  const canFollow =
+    !!hostedModelCatalog &&
+    'preference_model_id' in hostedModelCatalog &&
+    hostedModelCatalog.preference_persistable;
+  const following =
+    !!hostedModelCatalog &&
+    'preference_model_id' in hostedModelCatalog &&
+    !requiresModelSelection &&
+    !stream.selectedModelId;
+  const displayModelId = following
+    ? (availableModels.find((m) => m.default && !m.disabled)?.id ?? null)
+    : stream.selectedModelId;
+  return {
+    handleModelSelect,
+    requiresModelSelection,
+    displayModelId,
+    canFollow,
+    following,
+  };
 }

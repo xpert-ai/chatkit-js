@@ -1,0 +1,21 @@
+// Explicit entry points keep the app's lazy chunks and the renderer's fallback in sync.
+export const reviewLanguages = {
+  javascript: () => import('shiki/langs/javascript.mjs'),
+  jsx: () => import('shiki/langs/jsx.mjs'),
+  typescript: () => import('shiki/langs/typescript.mjs'),
+  tsx: () => import('shiki/langs/tsx.mjs'),
+  html: () => import('shiki/langs/html.mjs'),
+  css: () => import('shiki/langs/css.mjs'),
+  vue: () => import('shiki/langs/vue.mjs'),
+  json: () => import('shiki/langs/json.mjs'),
+  jsonc: () => import('shiki/langs/jsonc.mjs'),
+  yaml: () => import('shiki/langs/yaml.mjs'),
+  markdown: () => import('shiki/langs/markdown.mjs'),
+  xml: () => import('shiki/langs/xml.mjs'),
+  sql: () => import('shiki/langs/sql.mjs'),
+  python: () => import('shiki/langs/python.mjs'),
+  zsh: () => import('shiki/langs/zsh.mjs'),
+  go: () => import('shiki/langs/go.mjs'),
+  rust: () => import('shiki/langs/rust.mjs'),
+  java: () => import('shiki/langs/java.mjs'),
+};

@@ -79,6 +79,49 @@ describe('Chat hosted and custom models', () => {
     },
   );
 
+  it('displays the resolved default without sending it, and clears a deliberate pin', async () => {
+    const assistants = mocks.stream.client.assistants;
+    assistants.getModels.mockResolvedValue({
+      models: [
+        { id: 'primary', label: 'Primary', default: true },
+        { id: 'fast', label: 'Fast' },
+      ],
+      selected_model_id: 'primary',
+      preference_model_id: null,
+      preference_persistable: true,
+    });
+    renderChat();
+    const picker = await screen.findByRole('button', {
+      name: 'chat.modelPicker.label: Primary',
+    });
+    expect(mocks.stream.selectedModelId).toBeNull();
+    fireEvent.keyDown(picker, { key: 'Enter', code: 'Enter' });
+    fireEvent.click(
+      await screen.findByRole('menuitemradio', { name: /^Primary/ }),
+    );
+    expect(assistants.setModelPreference).toHaveBeenLastCalledWith(
+      expect.any(String),
+      'primary',
+    );
+    fireEvent.keyDown(picker, { key: 'Enter', code: 'Enter' });
+    fireEvent.click(
+      await screen.findByRole('menuitemradio', {
+        name: /chat.modelPicker.follow/,
+      }),
+    );
+    expect(assistants.setModelPreference).toHaveBeenLastCalledWith(
+      expect.any(String),
+      null,
+    );
+    expect(mocks.stream.selectedModelId).toBeNull();
+    setComposerText(screen.getByRole('textbox'), 'follow the new default');
+    fireEvent.click(screen.getByRole('button', { name: 'send' }));
+    expect(mocks.stream.submit).toHaveBeenCalledOnce();
+    const payload = mocks.stream.submit.mock.calls[0][0];
+    expect(payload.input.model).toBeUndefined();
+    expect(payload.state?.human?.model).toBeUndefined();
+  });
+
   it('invalidates a rejected preference change instead of retaining the unusable selection', async () => {
     const assistants = mocks.stream.client.assistants;
     assistants.getModels.mockResolvedValue({

@@ -8,6 +8,13 @@ import tsconfigPaths from 'vite-tsconfig-paths';
 export default defineConfig({
   resolve: {
     alias: [
+      // Pierre imports the full Shiki catalog from the root entry.
+      {
+        find: /^shiki$/,
+        replacement: fileURLToPath(
+          new URL('./build/diff-shiki.ts', import.meta.url),
+        ),
+      },
       {
         find: /^@xpert-ai\/chatkit-primitives\/components\/ui\/(.+)$/,
         replacement:
@@ -49,10 +56,6 @@ export default defineConfig({
     ],
   },
   plugins: [petCatalog(), tsconfigPaths(), react(), tailwindcss()],
-  // Both packages locate binary assets relative to their modules.
-  optimizeDeps: {
-    exclude: ['@docx-editor.dev/fonts', '@docx-editor.dev/core'],
-  },
   build: {
     outDir: 'dist/app',
   },

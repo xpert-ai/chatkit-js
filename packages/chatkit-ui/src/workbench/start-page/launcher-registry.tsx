@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import {
-  Folder,
   Terminal,
   MessagesSquare,
   Layers,
@@ -61,13 +60,6 @@ export function launcherActions(options: {
           },
         ]
       : []),
-    {
-      id: 'tool:files',
-      title: t('workbench.start.files'),
-      icon: <Folder size={21} />,
-      disabled: !options.onOpenTool,
-      run: () => options.onOpenTool?.('files'),
-    },
     {
       id: 'tool:terminal',
       title: t('workbench.start.terminal'),

@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { getConversationConnectorBindingIds } from '../../../lib/conversation-connectors';
 import { createConversationThreadSearchWhere } from '../../../lib/conversation-runtime-capabilities';
 import { waitForActiveThreadRunId } from '../../../lib/thread-runs';
@@ -58,6 +58,8 @@ type StreamThreadLoadingOptions = Pick<
     ReturnType<typeof useStreamCredentials>,
     | 'ensureHistoryCredentials'
     | 'client'
+    | 'getRuntimeOrganizationId'
+    | 'runtimeOrganizationId'
     | 'runtimeClientSecretRef'
     | 'runtimeClientSecret'
   > &
@@ -75,7 +77,6 @@ type StreamThreadLoadingOptions = Pick<
     hydrateConversationProject: ReturnType<
       typeof useConversationProject
     >['hydrate'];
-    projectId: string | undefined;
     initialThread: string | null | undefined;
     apiUrl: string;
   };
@@ -109,15 +110,44 @@ export function useStreamThreadLoading({
   rememberActiveRunId,
   hydratePendingHITLRequestFromOperation,
   runStream,
-  projectId,
   initialThread,
   initialSelectedThreadRef,
   consumedInitialThreadRef,
   apiUrl,
   runtimeClientSecretRef,
+  getRuntimeOrganizationId,
+  runtimeOrganizationId,
   isParentAvailable,
   runtimeClientSecret,
 }: StreamThreadLoadingOptions) {
+  // Initial credentials can supply an organization and replace the SDK client
+  // while this history request is in flight. Hydrate with the committed client
+  // for that grant, never a stale closure or a different organization.
+  const [initialProject, setInitialProject] = useState<{
+    conversation: Parameters<typeof hydrateConversationProject>[0];
+    threadId: string;
+    organizationId?: string;
+    isCurrent: () => boolean;
+  }>();
+  useLayoutEffect(() => {
+    if (!initialProject || !runtimeClientSecret) return;
+    setInitialProject(undefined);
+    if (
+      initialProject.isCurrent() &&
+      initialProject.organizationId === runtimeOrganizationId
+    ) {
+      hydrateConversationProject(
+        initialProject.conversation,
+        initialProject.threadId,
+      );
+    }
+  }, [
+    initialProject,
+    runtimeClientSecret,
+    runtimeOrganizationId,
+    hydrateConversationProject,
+  ]);
+
   const loadThread = useCallback(
     async (threadId: string) => {
       if (!threadId) return;
@@ -148,6 +178,7 @@ export function useStreamThreadLoading({
 
         await ensureHistoryCredentials();
         if (!request.isCurrent()) return;
+        const organizationId = getRuntimeOrganizationId();
         const protocolThread: ConversationThread | null = await client.threads
           .get(threadId)
           .catch(() => null);
@@ -162,21 +193,22 @@ export function useStreamThreadLoading({
           typeof protocolMetadata?.id === 'string'
             ? protocolMetadata.id.trim()
             : '';
-        const conversationResult = protocolConversationId
-          ? null
-          : await client.conversations.search({
-              where: createConversationThreadSearchWhere(threadId, {
-                xpertId: assistantId,
-              }),
-              limit: 1,
-            });
-
-        if (!request.isCurrent()) return;
+        // An inline projection is authoritative even when older metadata
+        // is absent. Incomplete projections must still use the fallback.
+        const inline = protocolThread?.conversation;
         const conversation =
-          protocolThread?.conversation ??
-          (protocolConversationId
-            ? await client.conversations.get(protocolConversationId)
-            : conversationResult?.items?.[0]);
+          typeof inline?.id === 'string' && inline.id.trim()
+            ? inline
+            : protocolConversationId
+              ? await client.conversations.get(protocolConversationId)
+              : (
+                  await client.conversations.search({
+                    where: createConversationThreadSearchWhere(threadId, {
+                      xpertId: assistantId,
+                    }),
+                    limit: 1,
+                  })
+                ).items?.[0];
         if (!request.isCurrent()) return;
         if (!conversation?.id) {
           updateConversationId(null);
@@ -207,7 +239,16 @@ export function useStreamThreadLoading({
         if (!request.isCurrent()) return;
         updateConversationId(conversation.id);
         initialControlViewRef.current = protocolThread?.controlView ?? null;
-        hydrateConversationProject(conversationDetail, threadId);
+        if (!runtimeClientSecret) {
+          setInitialProject({
+            conversation: conversationDetail,
+            threadId,
+            organizationId,
+            isCurrent: request.isCurrent,
+          });
+        } else {
+          hydrateConversationProject(conversationDetail, threadId);
+        }
         updateConnectorBindingIdsState(
           getConversationConnectorBindingIds(conversationDetail),
         );
@@ -311,11 +352,20 @@ export function useStreamThreadLoading({
       });
     },
     [
+      activeThreadIdRef,
+      isLoadingRef,
+      lastEventIdRef,
+      pauseRequestedRef,
+      setError,
+      setPendingFollowUps,
+      setValues,
+      valuesRef,
       assistantId,
       client,
       ensureHistoryCredentials,
+      getRuntimeOrganizationId,
+      runtimeClientSecret,
       hydrateConversationProject,
-      projectId,
       runStream,
       disconnect,
       readConversationMessages,
@@ -362,6 +412,11 @@ export function useStreamThreadLoading({
       // The history state exposes this failure and permits an explicit retry.
     });
   }, [
+    activeThreadIdRef,
+    consumedInitialThreadRef,
+    initialSelectedThreadRef,
+    isLoadingRef,
+    runtimeClientSecretRef,
     apiUrl,
     initialThread,
     isParentAvailable,

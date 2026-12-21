@@ -18,6 +18,7 @@ import React, { useMemo, type ReactNode } from "react";
 import { Types } from "@a2ui/lit/0.8";
 import { useTheme } from "../../context/ThemeContext.js";
 import { cn, classMapToString } from "../../lib/utils.js";
+import { componentStyle } from "../../lib/component-style.js";
 import type { A2UIComponentProps } from "../../types/index.js";
 
 type Alignment = "start" | "center" | "end" | "stretch";
@@ -84,7 +85,7 @@ export function Row({ node, children }: RowProps) {
   }, [distribution]);
 
   return (
-    <div className={cn(themeClasses, alignmentClass, distributionClass)}>
+    <div className={cn(themeClasses, alignmentClass, distributionClass)} style={componentStyle(node)}>
       {children}
     </div>
   );

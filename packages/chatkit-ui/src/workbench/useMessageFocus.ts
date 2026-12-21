@@ -11,11 +11,14 @@ import type {
   ChatKitMessageFocusResult,
 } from '@xpert-ai/chatkit-types';
 
-export type MessageFocusRequest = ChatKitMessageFocusRequest;
+export type MessageFocusRequest = ChatKitMessageFocusRequest & {
+  runId?: string;
+};
 type Pending = MessageFocusRequest & {
   startingThreadId: string | null | undefined;
   reachedTarget: boolean;
   revealed: boolean;
+  expanding?: boolean;
   resolve: (result: ChatKitMessageFocusResult) => void;
   timer: ReturnType<typeof setTimeout>;
 };
@@ -107,17 +110,32 @@ export function useMessageFocus(input: MessageFocusOptions) {
       });
       return;
     }
-    // A live reply already has a DOM anchor before the first history page is available.
-    if (input.history && input.history.threadId !== input.threadId) return;
-    const anchor = Array.from(
-      input.rootRef.current?.querySelectorAll<HTMLElement>(
-        '[data-message-navigation-id], [data-message-id]',
-      ) ?? [],
-    ).find(
-      (element) =>
-        element.dataset.messageNavigationId === active.messageId ||
-        element.dataset.messageId === active.messageId,
-    );
+    // A newly streamed turn can still have a temporary message id and no
+    // history page. The top-level call id is already stable in the main chat.
+    if (input.history?.threadId && input.history.threadId !== input.threadId)
+      return;
+    const row = active.runId
+      ? Array.from(
+          input.rootRef.current?.querySelectorAll<HTMLElement>(
+            '[data-agent-call-id]',
+          ) ?? [],
+        ).find(
+          (element) =>
+            element.dataset.agentCallId === active.runId &&
+            !element.closest('[data-external-assistant-execution]'),
+        )
+      : undefined;
+    const anchor =
+      row ??
+      Array.from(
+        input.rootRef.current?.querySelectorAll<HTMLElement>(
+          '[data-message-navigation-id], [data-message-id]',
+        ) ?? [],
+      ).find(
+        (element) =>
+          element.dataset.messageNavigationId === active.messageId ||
+          element.dataset.messageId === active.messageId,
+      );
     if (anchor) {
       if (!active.revealed) {
         active.revealed = true;
@@ -126,7 +144,26 @@ export function useMessageFocus(input: MessageFocusOptions) {
         update((value) => value + 1);
         return;
       }
-      anchor.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      // Call rows remain mounted inside the process disclosure. Expand only
+      // their own process, never an unrelated tool or reasoning disclosure.
+      const toggle = row
+        ?.closest('[data-assistant-presentation]')
+        ?.querySelector<HTMLButtonElement>(
+          '[data-process-toggle][aria-expanded="false"]',
+        );
+      if (toggle && !active.expanding) {
+        active.expanding = true;
+        toggle.click();
+        update((value) => value + 1);
+        return;
+      }
+      // Moving focus also cancels the viewport's pending follow-to-bottom
+      // frame when the requested call has just arrived on an older page.
+      row?.querySelector('button')?.focus({ preventScroll: true });
+      anchor.scrollIntoView({
+        block: 'center',
+        behavior: row ? 'instant' : 'smooth',
+      });
       anchor.setAttribute('data-message-focused', 'true');
       highlight.current = anchor;
       finish({ success: true, status: 'opened' });

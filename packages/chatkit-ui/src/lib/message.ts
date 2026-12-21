@@ -161,6 +161,28 @@ export function appendMessageContent(
     return
   }
 
+  if (typeof content !== 'string' && content.type === 'agent_call') {
+    const parts = Array.isArray(aiMessage.content)
+      ? [...aiMessage.content]
+      : aiMessage.content
+        ? [{ type: 'text' as const, text: aiMessage.content }]
+        : []
+    if (parts.some((part) => part.type === 'agent_call' && part.runId === content.runId)) return
+    const index = content.sourceToolCallId
+      ? parts.findIndex((part) =>
+          part.type === 'component' &&
+          part.id === content.sourceToolCallId &&
+          part.executionId === content.executionId &&
+          part.data?.category === 'Tool' &&
+          !part.data?.error &&
+          ['running', 'success'].includes(part.data?.status)
+        )
+      : -1
+    if (index >= 0) parts[index] = content
+    else parts.push(content)
+    aiMessage.content = parts
+    return
+  }
   const receipt = parseFileActivityContent(content)
   const card = parseResourceCardContent(content)
   if (card) {
@@ -230,9 +252,15 @@ export function appendMessageContent(
       if (Array.isArray(_content)) {
         // Merge text content by id
         if (content.type === 'text' && content.id) {
-          const index = _content.findIndex(
-            (_) => _.type === 'text' && _.id === content.id,
-          )
+          let index = -1
+          for (let i = _content.length - 1; i >= 0; i--) {
+            const part = _content[i]
+            if (part.type === 'agent_call' && (!content.executionId || part.executionId === content.executionId)) break
+            if (part.type === 'text' && part.id === content.id && part.executionId === content.executionId) {
+              index = i
+              break
+            }
+          }
           if (index > -1) {
             const previousText = _content[index] as TMessageContentText &
               Pick<TMessageContentComplex, 'created_date'>

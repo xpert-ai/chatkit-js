@@ -20,6 +20,7 @@ import { Types } from "@a2ui/lit/0.8";
 import { useDataBinding } from "../../hooks/useDataBinding.js";
 import { useTheme } from "../../context/ThemeContext.js";
 import { cn, classMapToString } from "../../lib/utils.js";
+import { componentStyle } from "../../lib/component-style.js";
 import type { A2UIComponentProps } from "../../types/index.js";
 
 const md = new MarkdownIt({
@@ -80,6 +81,7 @@ export function Text({ node, surfaceId }: TextProps) {
   return (
     <Element
       className={themeClasses}
+      style={componentStyle(node)}
       dangerouslySetInnerHTML={{ __html: htmlContent }}
     />
   );

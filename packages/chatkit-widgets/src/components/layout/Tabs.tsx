@@ -64,13 +64,13 @@ export function Tabs({ node, renderChild, surfaceId }: TabsProps) {
       <div className={containerClasses}>
         <RadioGroup value={String(activeIndex)} onValueChange={value => setActiveIndex(Number(value))}
           aria-label={tabItems.map(item => item.title?.literalString).join(" / ")}
-          className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          className="flex flex-wrap items-center gap-x-[var(--density-padding,1rem)] gap-y-[var(--density-gap,0.5rem)]">
           {tabItems.map((item, index) => <Label key={index} className="ck-checkbox-field">
             <RadioGroupItem value={String(index)} aria-label={item.title?.literalString} />
             {item.title?.literalString}
           </Label>)}
         </RadioGroup>
-        <div className="mt-3" key={activeIndex}>
+        <div className="mt-[var(--density-gap,0.5rem)]" key={activeIndex}>
           {tabItems[activeIndex]?.child && renderChild?.(tabItems[activeIndex].child)}
         </div>
       </div>

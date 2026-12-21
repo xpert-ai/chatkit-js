@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { file, view, docx } from '../office-preview/preview.test-fixture';
 import { Blob as NodeBlob } from 'node:buffer';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatTaskSummaryOutput } from '@xpert-ai/chatkit-types';
@@ -132,7 +133,54 @@ describe('saved file delivery routing', () => {
     });
     sendEvent.mockReset();
   });
-  it('opens writable Markdown directly in the workspace rich editor', async () => {
+  it('previews the delivered Office version even for a writable workspace file', async () => {
+    const item = {
+      ...output,
+      title: 'report.docx',
+      workspacePath: 'deliverables/report.docx',
+      mimeType: docx.mime,
+    };
+    const { viewHosts, workbench } = mocks.stream.client;
+    mocks.listSlotViews.mockResolvedValue([view]);
+    viewHosts.getManifest.mockResolvedValue(view);
+    viewHosts.getRemoteComponentEntry.mockResolvedValue(
+      '<html><head></head></html>',
+    );
+    workbench.readFile.mockResolvedValue({
+      filePath: item.workspacePath,
+      capabilities: { canRead: true, canWrite: true },
+    });
+    workbench.downloadArtifact.mockResolvedValue(await file(docx.part));
+    render(ui(item));
+    setObservedWidth(1200);
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Open report.docx/ }),
+    );
+    await waitFor(() =>
+      expect(
+        document.querySelector('iframe[title="report.docx"]'),
+      ).toHaveAttribute('sandbox', 'allow-scripts'),
+    );
+    expect(workbench.downloadArtifact).toHaveBeenCalledWith(
+      'conversation-1',
+      { artifactId: 'delivery', artifactVersionId: 'v1' },
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    expect(workbench.readFile).not.toHaveBeenCalled();
+    expect(workbench.downloadFile).not.toHaveBeenCalled();
+    expect(workbench.saveFile).not.toHaveBeenCalled();
+    expect(viewHosts.getRemoteComponentEntry).toHaveBeenCalledWith(
+      'agent',
+      'agent-1',
+      view.key,
+      expect.any(Object),
+    );
+    expect(
+      screen.getByRole('button', { name: 'Edit workspace file' }),
+    ).toBeVisible();
+  });
+
+  it('opens writable Markdown directly in the workspace source editor', async () => {
     mocks.stream.client.workbench.readFile.mockResolvedValue({
       filePath: output.workspacePath,
       capabilities: { canRead: true, canWrite: true },
@@ -140,13 +188,11 @@ describe('saved file delivery routing', () => {
     render(ui());
     await open();
     const editor = await screen.findByRole('textbox', {
-      name: 'Markdown document',
+      name: 'File source',
     });
-    expect(editor).toHaveAttribute('contenteditable', 'true');
-    expect(editor).toHaveTextContent('工作区当前版本');
-    expect(
-      screen.getByRole('toolbar', { name: 'Markdown formatting' }),
-    ).toBeVisible();
+    expect(editor).not.toHaveAttribute('readonly');
+    expect(editor).toHaveValue('# 工作区当前版本');
+    expect(screen.getByRole('button', { name: 'Preview' })).toBeVisible();
     expect(sendEvent).not.toHaveBeenCalled();
     expect(
       mocks.stream.client.workbench.downloadArtifact,
@@ -169,9 +215,7 @@ describe('saved file delivery routing', () => {
       expect(
         await screen.findByRole('heading', { name: '已保存版本' }),
       ).toBeVisible();
-      expect(
-        screen.getByRole('textbox', { name: 'Markdown document' }),
-      ).toHaveAttribute('contenteditable', 'false');
+      expect(screen.queryByRole('textbox', { name: 'File source' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
       expect(screen.queryByRole('toolbar')).toBeNull();
       expect(mocks.stream.client.workbench.downloadFile).not.toHaveBeenCalled();
@@ -259,9 +303,7 @@ describe('saved file delivery routing', () => {
     expect(
       mocks.stream.client.workbench.downloadArtifact,
     ).not.toHaveBeenCalled();
-    expect(
-      screen.queryByRole('textbox', { name: 'Markdown document' }),
-    ).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'File source' })).toBeNull();
   });
   it('keeps distinct saved versions and downloads the selected original bytes', async () => {
     const first = blob('# first delivery');

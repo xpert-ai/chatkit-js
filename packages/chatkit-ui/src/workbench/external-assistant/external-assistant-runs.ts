@@ -1,12 +1,4 @@
-import {
-  parseFileActivityContent,
-  parseResourceCardContent,
-} from '@xpert-ai/chatkit-types';
-import type {
-  ChatkitMessage,
-  TMessageContentComplex,
-  TMessageContentReasoning,
-} from '@xpert-ai/chatkit-types';
+import type { ChatkitMessage } from '@xpert-ai/chatkit-types';
 import {
   buildAssistantRenderTree,
   type AgentRunRenderNode,
@@ -26,6 +18,10 @@ export const EXTERNAL_ASSISTANTS_VIEW_KEY =
 export type ExternalAssistantRun = {
   id: string;
   info: AgentRunInfo;
+  /** The thread subscription owns revision discovery while connected. */
+  liveIndex?: boolean;
+  /** The first parent message that exposed this execution. */
+  anchorMessageId?: string;
   segments: { node: AgentRunRenderNode; message: ChatkitMessage }[];
 };
 
@@ -72,6 +68,26 @@ export function collectExternalAssistantRuns(
   const replies = messages.filter(
     (message) => message.type === 'assistant' && !message.historical,
   );
+  // Native runs have their own transcript. No render tree or content ownership inference is needed.
+  const anchors = new Map<string, ExternalAssistantRun>();
+  let legacy = false;
+  for (const message of replies) {
+    for (const info of message.agentRuns ?? []) {
+      if (info.isRoot || !isWorkbenchInvocation(info)) continue;
+      if (info.transcriptVersion === undefined) {
+        legacy = true;
+        continue;
+      }
+      const previous = anchors.get(info.id);
+      anchors.set(info.id, {
+        id: info.id,
+        info: mergeAgentRunInfo(previous?.info, info),
+        anchorMessageId: previous?.anchorMessageId ?? message.id,
+        segments: [],
+      });
+    }
+  }
+  if (!legacy) return [...anchors.values()];
   const identities = new Map<string, AgentRunInfo>();
   for (const message of replies) {
     for (const info of message.agentRuns ?? []) {
@@ -89,6 +105,25 @@ export function collectExternalAssistantRuns(
     return !!info && isWorkbenchInvocation(info);
   };
   for (const message of replies) {
+    const native = (message.agentRuns ?? []).filter(
+      (info) => info.transcriptVersion !== undefined && belongs(info.id),
+    );
+    for (const run of native) {
+      if (!runs.has(run.id))
+        runs.set(run.id, {
+          id: run.id,
+          info: identities.get(run.id) ?? run,
+          anchorMessageId: message.id,
+          segments: [],
+        });
+    }
+    if (
+      native.length &&
+      !message.agentRuns?.some(
+        (info) => belongs(info.id) && info.transcriptVersion === undefined,
+      )
+    )
+      continue;
     if (
       !message.agentRuns?.some((item) => belongs(item.id)) &&
       !(
@@ -99,10 +134,15 @@ export function collectExternalAssistantRuns(
       continue;
     const visit = (node: AgentRunRenderNode) => {
       const info = identities.get(node.id);
-      if (info && isWorkbenchInvocation(info)) {
+      if (
+        info &&
+        info.transcriptVersion === undefined &&
+        isWorkbenchInvocation(info)
+      ) {
         const run: ExternalAssistantRun = runs.get(node.id) ?? {
           id: node.id,
           info,
+          anchorMessageId: message.id,
           segments: [],
         };
         const index = run.segments.findIndex(
@@ -121,119 +161,8 @@ export function collectExternalAssistantRuns(
   return [...runs.values()];
 }
 
-/** Project one execution into the same message contract used by the main chat. */
-export function toExternalAssistantMessages(
-  run: ExternalAssistantRun,
-): AssistantMessageWithAgentRuns[] {
-  const messages: AssistantMessageWithAgentRuns[] = [];
-  const inputs = run.info.inputs;
-  // Only the prompt belongs in the transcript; custom parameters stay in run inputs.
-  const inputText =
-    inputs == null
-      ? ''
-      : typeof inputs === 'string'
-        ? inputs
-        : typeof inputs === 'object' &&
-            'input' in inputs &&
-            typeof inputs.input === 'string'
-          ? inputs.input
-          : '';
-  if (inputText) {
-    messages.push({ id: `${run.id}:input`, type: 'user', content: inputText });
-  }
-
-  const worker = run.info.worker;
-  // Background steps are scoped to this run and never become parent message content.
-  if (worker?.returnMode === 'async' && worker.items?.length) {
-    const content: TMessageContentComplex[] = worker.items.map(
-      (item): TMessageContentComplex =>
-        item.kind === 'message'
-          ? { type: 'text', text: item.text, executionId: run.id }
-          : {
-              type: 'component',
-              id: item.id,
-              executionId: run.id,
-              data: {
-                category: 'Tool',
-                tool: item.name,
-                title: item.name,
-                status:
-                  item.status === 'succeeded'
-                    ? 'success'
-                    : item.status === 'failed'
-                      ? 'error'
-                      : item.status,
-              },
-            },
-    );
-    messages.push({
-      id: run.id + ':activity',
-      type: 'assistant',
-      executionId: run.id,
-      content,
-    });
-    return messages;
-  }
-  for (const { node, message } of run.segments) {
-    const entries: {
-      item: TMessageContentComplex;
-      source: 'content' | 'reasoning';
-      index: number;
-    }[] = [];
-    const agentRuns: AgentRunInfo[] = [];
-    const executionIds = new Set<string>();
-    const visit = (current: AgentRunRenderNode) => {
-      executionIds.add(current.id);
-      if (current !== node) agentRuns.push(current.info);
-      for (const entry of current.entries) {
-        if (
-          run.info.invocationKind === 'sub_agent' &&
-          entry.source === 'reasoning'
-        )
-          continue;
-        const item =
-          typeof entry.item === 'string'
-            ? { type: 'text' as const, text: entry.item }
-            : entry.item;
-        entries.push({
-          ...entry,
-          // Selected expert becomes the transcript root. Descendants keep their
-          // execution identity so tools/sub-agents/nested experts still group.
-          item:
-            current === node
-              ? { ...item, executionId: run.id, parentExecutionId: undefined }
-              : item,
-        });
-      }
-      current.children.forEach(visit);
-    };
-    visit(node);
-    entries.sort((a, b) => a.index - b.index);
-    // These receipts live outside the render tree. Keep the emitting execution and
-    // persisted message ID for the host's existing open and download actions.
-    const receipts: TMessageContentComplex[] = [];
-    for (const part of Array.isArray(message.content) ? message.content : []) {
-      const receipt =
-        parseResourceCardContent(part) ?? parseFileActivityContent(part);
-      if (receipt?.executionId && executionIds.has(receipt.executionId))
-        receipts.push(receipt);
-    }
-    messages.push({
-      id: `${run.id}:${message.id}`,
-      type: 'assistant',
-      executionId: run.id,
-      status: message.status,
-      content: [
-        ...entries
-          .filter((entry) => entry.source === 'content')
-          .map((entry) => entry.item),
-        ...receipts,
-      ],
-      reasoning: entries
-        .filter((entry) => entry.source === 'reasoning')
-        .map((entry) => entry.item as TMessageContentReasoning),
-      agentRuns,
-    });
-  }
-  return messages;
-}
+// Retain the old imports for host integrations and compatibility tests.
+export {
+  hideExternalAssistantContent,
+  toExternalAssistantMessages,
+} from '../agent-runs/legacy/content-projection';

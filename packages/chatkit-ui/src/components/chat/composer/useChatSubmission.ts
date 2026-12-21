@@ -31,6 +31,7 @@ import type { useRuntimeResources } from '../useRuntimeResources';
 import type { SubmitDraftOptions } from './submission-types';
 import type { useChatCapabilities } from './useChatCapabilities';
 import type { useChatDraft } from './useChatDraft';
+import { useSelectionQuote } from '../../../workbench/selection';
 import { useSendTransition } from '../messages/SendTransition';
 
 type ChatSubmissionOptions = Pick<
@@ -68,6 +69,7 @@ type ChatSubmissionOptions = Pick<
   > &
   Pick<ReturnType<typeof useChatCapabilities>, 'promptWorkflow'> &
   Pick<ReturnType<typeof useChatViewport>, 'scrollToBottom'> & {
+    mainComposer?: boolean;
     isSubmissionBlocked: boolean;
     planModeEnabled: boolean;
     resourcesEnabled: boolean;
@@ -77,6 +79,7 @@ type ChatSubmissionOptions = Pick<
   };
 
 export function useChatSubmission({
+  mainComposer,
   isSubmissionBlocked,
   beginDraftSubmission,
   trimmedDraft,
@@ -116,6 +119,9 @@ export function useChatSubmission({
       sendTransition?.clear();
     previousThread.current = stream.threadId;
   }, [sendTransition, stream.threadId]);
+  const { reference: selection, content: selectionPreview } = useSelectionQuote(
+    !!mainComposer && !references.some((ref) => ref.type === 'quote'),
+  );
   const submitDraft = React.useCallback(
     (submitOptions: SubmitDraftOptions = {}) => {
       if (isSubmissionBlocked) return;
@@ -141,6 +147,14 @@ export function useChatSubmission({
         references,
         getComposerThreadReferences(composerPartsRef.current),
       );
+      // Never carry a workbench selection into retries, starter actions or automated turns.
+      if (
+        selection &&
+        contentToSubmit &&
+        submitOptions.inputText === undefined &&
+        !mergedReferences.some((ref) => ref.type === 'quote')
+      )
+        mergedReferences.push(selection);
       const referencesToSend =
         mergedReferences.length > 0 ? mergedReferences : undefined;
       const nextFollowUpMode =
@@ -344,6 +358,7 @@ export function useChatSubmission({
       scrollToBottom(!cancelSendTransition, true);
     },
     [
+      selection,
       sendTransition,
       beginDraftSubmission,
       addRunRuntimeCapabilities,
@@ -436,5 +451,5 @@ export function useChatSubmission({
       scrollToBottom(true, true);
     }
   };
-  return { submitDraft, handleRetry };
+  return { submitDraft, handleRetry, selectionPreview };
 }

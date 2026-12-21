@@ -125,7 +125,7 @@ export function hasVisibleAgentRunDetails(info: AgentRunInfo) {
 }
 
 export function getAgentRunTitle(info: AgentRunInfo, fallback?: string) {
-  return (
+  const name =
     (info.invocationKind === 'external_assistant'
       ? info.xpertName?.trim()
       : undefined) ||
@@ -133,8 +133,11 @@ export function getAgentRunTitle(info: AgentRunInfo, fallback?: string) {
     info.xpertName?.trim() ||
     info.agentKey?.trim() ||
     fallback ||
-    null
-  );
+    null;
+  const task = info.taskTitle?.trim();
+  return name && task && name !== task
+    ? name + ' · ' + task
+    : (name ?? task ?? null);
 }
 
 export function getAgentRunDuration(info: AgentRunInfo, now?: number) {
@@ -392,6 +395,51 @@ function refreshAgentNodeOrder(node: AgentRunRenderNode): number {
   return order;
 }
 
+function isRootAnswerEntry(entry: AssistantContentEntry) {
+  const item = entry.item;
+  if (typeof item === 'string') return Boolean(item.trim());
+  if (item.type === 'text') return Boolean(item.text?.trim());
+  if (item.type === 'image_url') return true;
+  return (
+    item.type === 'component' &&
+    (item.data?.type === 'Widget' || item.data?.type === 'McpApp')
+  );
+}
+
+/**
+ * A delegation can be recorded on an earlier assistant message while the
+ * child execution metadata is attached to the final reply. In that shape the
+ * child node has no local entries and would otherwise sort after the answer.
+ * Keep it at the process/answer boundary so it follows the dispatch timeline
+ * and participates in the parent process disclosure.
+ */
+function placeEmptySubAgentNodes(
+  roots: AgentRunRenderNode[],
+  rootEntries: AssistantContentEntry[],
+) {
+  let answerIndex = rootEntries.length - 1;
+  while (answerIndex >= 0 && isRootAnswerEntry(rootEntries[answerIndex])) {
+    answerIndex -= 1;
+  }
+  const answerBoundary = rootEntries[answerIndex + 1];
+  if (!answerBoundary) return;
+
+  let offset = 0;
+  const visit = (node: AgentRunRenderNode) => {
+    if (
+      node.info.invocationKind === 'sub_agent' &&
+      node.info.transcriptVersion === undefined &&
+      node.entries.length === 0 &&
+      node.firstOrder >= rootEntries.length
+    ) {
+      node.firstOrder = answerBoundary.order - 0.5 + offset / 1000;
+      offset += 1;
+    }
+    node.children.forEach(visit);
+  };
+  roots.forEach(visit);
+}
+
 function markIncompleteAgentRunStatusSuccess(node: AgentRunRenderNode) {
   if (
     node.info.invocationKind !== 'sub_agent' &&
@@ -448,6 +496,32 @@ export function buildAssistantRenderTree(
   });
 
   for (const original of entries) {
+    if (
+      typeof original.item !== 'string' &&
+      original.item.type === 'agent_call'
+    ) {
+      const call = original.item;
+      if (
+        call.runId &&
+        call.executionId &&
+        (call.invocationKind === 'sub_agent' ||
+          call.invocationKind === 'external_assistant')
+      ) {
+        createAgentRunNode(
+          nodes,
+          call.runId,
+          {
+            id: call.runId,
+            parentId: call.executionId,
+            invocationKind: call.invocationKind,
+            transcriptVersion:
+              nodes.get(call.runId)?.info.transcriptVersion ?? 0,
+          },
+          original.order,
+        );
+      }
+      continue;
+    }
     const target = getEntryRunTarget(original, runs, rootExecutionId);
     const item = resolveTerminalToolStep(
       original.item,
@@ -501,6 +575,7 @@ export function buildAssistantRenderTree(
   }
 
   const visibleRootEntries = mergeAgentInvocationEntries(roots, rootEntries);
+  placeEmptySubAgentNodes(roots, visibleRootEntries);
   roots.forEach(refreshAgentNodeOrder);
   if (normalizeRunStatus(message.status) === 'success') {
     roots.forEach(markIncompleteAgentRunStatusSuccess);

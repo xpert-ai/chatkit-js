@@ -1,3 +1,4 @@
+import { ExternalAssistantRunRow } from './external-assistant-run-row';
 import { isComponentContent } from './assistant-blocks';
 import * as React from 'react';
 import type { ChatKitOptions, ChatkitMessage } from '@xpert-ai/chatkit-types';
@@ -28,6 +29,9 @@ import { AssistantContent } from './assistant-content';
 import { MessageBubble } from './message-bubble';
 import { hasBubbleToolResult } from './bubble-tool-results';
 import { getRequestUserInputResultCardData } from './request-user-input-result-card';
+import { SubAgentReplySource } from './external-assistant-run-row';
+import { ExternalAssistantRunGroup } from './external-assistant-run-group';
+import { hideExternalAssistantContent } from '../../../workbench/external-assistant/external-assistant-runs';
 
 export type AssistantMessageProps = {
   mode?: MessagePresentationMode;
@@ -107,42 +111,71 @@ export function AssistantMessage({
   mcpApps,
 }: AssistantMessageProps) {
   const workbench = useWorkbench();
-  const renderTree = buildAssistantRenderTree(
-    message as AssistantMessageWithAgentRuns,
-  );
+  const tasks =
+    !message.historical && message.id
+      ? workbench.backgroundTasks?.byMessage.get(message.id)
+      : undefined;
+  const indexedRunIds =
+    (message.id
+      ? workbench.externalAssistantMessageRunIds?.get(message.id)
+      : undefined) ?? [];
+  const anchorRunIds =
+    (message.id
+      ? workbench.externalAssistantAnchorRunIds?.get(message.id)
+      : undefined) ?? [];
+  const anchorExternalRunIds = anchorRunIds.filter((id) => {
+    const run = workbench.externalAssistantRuns?.find((item) => item.id === id);
+    return (
+      run?.info.invocationKind === 'external_assistant' &&
+      run.info.transcriptVersion === undefined
+    );
+  });
+  const shouldSeparateRuns =
+    indexedRunIds.length > 0 &&
+    Boolean(
+      workbench.externalAssistantsEnabled && workbench.openExternalAssistant,
+    );
+  const renderMessage = shouldSeparateRuns
+    ? hideExternalAssistantContent(
+        message as AssistantMessageWithAgentRuns,
+        workbench.externalAssistantRuns ?? [],
+        indexedRunIds,
+      )
+    : (message as AssistantMessageWithAgentRuns);
+  const renderTree = buildAssistantRenderTree(renderMessage);
   const rootReasoning = renderTree.hasAgentRuns
     ? renderTree.rootReasoning
-    : message.reasoning;
+    : renderMessage.reasoning;
   const canOpenRuns =
     workbench.externalAssistantsEnabled &&
     !message.historical &&
     workbench.openExternalAssistant;
   const childIds = new Set(
-    (message as AssistantMessageWithAgentRuns).agentRuns
+    renderMessage.agentRuns
       ?.filter((run) => run.invocationKind === 'sub_agent' && !run.isRoot)
       .map((run) => run.id),
   );
   const deliveries =
-    canOpenRuns && childIds.size && Array.isArray(message.content)
+    canOpenRuns && childIds.size && Array.isArray(renderMessage.content)
       ? {
-          ...message,
-          content: message.content.filter(
+          ...renderMessage,
+          content: renderMessage.content.filter(
             (part) => !part.executionId || !childIds.has(part.executionId),
           ),
         }
-      : message;
+      : renderMessage;
   const hasContent =
-    hasRenderableMessageContent(message.content) ||
+    hasRenderableMessageContent(renderMessage.content) ||
     renderTree.hasAgentRuns ||
-    hasRenderableFileActivity(message) ||
-    messageResourceCards(message).length > 0;
+    hasRenderableFileActivity(renderMessage) ||
+    messageResourceCards(renderMessage).length > 0;
   const hasReasoning = hasRenderableReasoning(rootReasoning);
   const resolvedStreamingStatus =
-    streamingStatus ?? getAssistantStreamingStatus(message, isStreaming);
+    streamingStatus ?? getAssistantStreamingStatus(renderMessage, isStreaming);
   // An idle answer can report "thinking" without starting another reasoning phase.
   const isReasoning =
     isStreaming &&
-    message.status !== 'answering' &&
+    renderMessage.status !== 'answering' &&
     resolvedStreamingStatus === 'thinking';
   const lookupMessages = messages?.length ? messages : [message];
   const inlinePetState = resolvedStreamingStatus
@@ -154,10 +187,31 @@ export function AssistantMessage({
     <InlinePetStatus pet={pet} state={inlinePetState} />
   ) : null;
 
+  const source =
+    message.id && !message.historical
+      ? workbench.continuationSources?.get(message.id)
+      : undefined;
   const contentOptions = {
+    replySource:
+      source && canOpenRuns ? (
+        <SubAgentReplySource info={source.info} onOpen={canOpenRuns} />
+      ) : undefined,
     mode,
     collapseProcess,
-    processPrefix,
+    processPrefix: tasks?.length ? (
+      <>
+        {processPrefix}
+        {tasks.map((task) => (
+          <ExternalAssistantRunRow
+            key={task.id}
+            info={task.info}
+            onOpen={(id) => workbench.backgroundTasks?.show(id)}
+          />
+        ))}
+      </>
+    ) : (
+      processPrefix
+    ),
     isStreaming,
     onOpenExternalAssistant: canOpenRuns || undefined,
     isReasoning,
@@ -169,7 +223,7 @@ export function AssistantMessage({
   };
   const answerNode = (
     <AssistantContent
-      message={message}
+      message={renderMessage}
       lookupMessages={lookupMessages}
       options={contentOptions}
     />
@@ -190,9 +244,9 @@ export function AssistantMessage({
             Boolean(getRequestUserInputResultCardData(item, lookupMessages))))
       );
     }) ||
-    hasRenderableFileActivity(message) ||
-    messageResourceCards(message).length > 0;
-  const completion = getBubbleCompletionStatus(message.status);
+    hasRenderableFileActivity(renderMessage) ||
+    messageResourceCards(renderMessage).length > 0;
+  const completion = getBubbleCompletionStatus(renderMessage.status);
   const showCompletion =
     bubbles &&
     !resolvedStreamingStatus &&
@@ -200,10 +254,13 @@ export function AssistantMessage({
       completion === 'paused' ||
       completion === 'interrupted' ||
       (!hasBubbleContent && completion));
+  const hasRunGroup =
+    anchorExternalRunIds.length > 0 && Boolean(workbench.openExternalAssistant);
 
   if (
     !hasContent &&
     !hasReasoning &&
+    !hasRunGroup &&
     !resolvedStreamingStatus &&
     !showCompletion
   )
@@ -215,6 +272,16 @@ export function AssistantMessage({
   return (
     <div className={cn('space-y-3', streamingClass, className)}>
       {answerNode}
+      {anchorExternalRunIds.length > 0 &&
+      workbench.externalAssistantsEnabled &&
+      workbench.openExternalAssistant ? (
+        <ExternalAssistantRunGroup
+          runs={(workbench.externalAssistantRuns ?? []).filter((run) =>
+            anchorExternalRunIds.includes(run.id),
+          )}
+          onOpen={workbench.openExternalAssistant}
+        />
+      ) : null}
       {!isStreaming && hasRenderableFileActivity(deliveries) && (
         <MessageFileActivity message={deliveries} />
       )}

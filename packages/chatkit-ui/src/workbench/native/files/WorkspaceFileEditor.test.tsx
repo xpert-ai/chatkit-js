@@ -50,7 +50,6 @@ function setup(path = 'note.txt') {
     .spyOn(client.workbench, 'saveFile')
     .mockResolvedValue({ filePath: 'note.txt' });
   const register = vi.fn();
-  const saved = vi.fn();
   const view = render(
     <ThemeProvider>
       <WorkspaceFileEditor
@@ -59,22 +58,21 @@ function setup(path = 'note.txt') {
         file={{ filePath: path }}
         tabKey="file"
         register={register}
-        onSaved={saved}
       />
     </ThemeProvider>,
   );
-  return { client, download, save, register, saved, ...view };
+  return { client, download, save, register, ...view };
 }
 describe('workspace file saving', () => {
   it('saves text through the authorized scope and clears dirty state only on success', async () => {
-    const { download, save, register, saved } = setup();
+    const { download, save, register } = setup();
     await screen.findByLabelText('code');
     fireEvent.change(screen.getByLabelText('code'), {
       target: { value: 'edited' },
     });
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(saved).toHaveBeenCalledOnce());
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
     expect(download).toHaveBeenCalledTimes(2);
     expect(save).toHaveBeenCalledWith(
       { kind: 'assistant', assistantId: 'a1' },

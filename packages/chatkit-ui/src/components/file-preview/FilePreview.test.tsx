@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FilePreview } from './FilePreview';
+import type { FilePreviewLoader } from './types';
 
 describe('resource file preview lifecycle', () => {
   beforeEach(() =>
@@ -58,10 +59,30 @@ describe('resource file preview lifecycle', () => {
     await waitFor(() => expect(file.download).toHaveBeenCalledOnce());
   });
 
+  it('renders GFM tables without fetching Markdown images or executing embedded HTML', async () => {
+    const text = [
+      '| Key | Value |',
+      '| --- | --- |',
+      '| Preview | Saved |',
+      '',
+      '![Diagram](https://example.test/pixel.png)',
+      '',
+      '<img src="https://example.test/another.png">',
+    ].join('\n');
+    const file = {
+      load: async () => ({ blob: new Blob([text]), fileName: 'sample.md' }),
+      download: vi.fn(),
+    };
+    render(<FilePreview file={file} title="Sample" />);
+    expect(await screen.findByRole('cell', { name: 'Saved' })).toBeVisible();
+    expect(screen.getByText('Diagram')).toBeVisible();
+    expect(document.querySelector('img')).toBeNull();
+  });
+
   it('cancels the old source and ignores late bytes after switching files', async () => {
     let finish!: (file: { blob: Blob; fileName: string }) => void;
-    const old = vi.fn(
-      (_signal: AbortSignal) =>
+    const old = vi.fn<FilePreviewLoader>(
+      () =>
         new Promise<{ blob: Blob; fileName: string }>((resolve) => {
           finish = resolve;
         }),
@@ -112,8 +133,8 @@ describe('resource file preview lifecycle', () => {
   });
   it('aborts a closed preview and ignores late bytes', async () => {
     let finish!: (file: { blob: Blob; fileName: string }) => void;
-    const load = vi.fn(
-      (_signal: AbortSignal) =>
+    const load = vi.fn<FilePreviewLoader>(
+      () =>
         new Promise<{ blob: Blob; fileName: string }>((resolve) => {
           finish = resolve;
         }),

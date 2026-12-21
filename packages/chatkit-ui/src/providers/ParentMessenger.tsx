@@ -116,7 +116,9 @@ type ParentEventMessage<K extends ParentEventName = ParentEventName> = {
 };
 
 type ParentMessage =
-  ParentCommandMessage | ParentResponseMessage | ParentEventMessage;
+  | ParentCommandMessage
+  | ParentResponseMessage
+  | ParentEventMessage;
 
 type ParentEnvelope = Partial<ParentMessage> & {
   __xpaiChatKit: true;
@@ -163,6 +165,7 @@ type OnFocusMessageHandler = (
 type OnFocusComposerHandler = () => void | Promise<void>;
 
 type ParentMessengerContextValue = ParentMessenger & {
+  markSurfaceReady?: () => void;
   updateComposer: (payload: ComposerValuePayload) => Promise<void>;
   focusComposer: () => Promise<void>;
   registerOnSetOptions: (handler: OnSetOptionsHandler) => () => void;
@@ -182,12 +185,15 @@ export const ParentMessengerContext =
   createContext<ParentMessengerContextValue | null>(null);
 
 export type ParentMessengerProviderProps = {
+  /** The hosted entry supplies this while its chat surface loads asynchronously. */
+  initialOptions?: ChatKitOptions | null;
   channelId?: string;
   children: ReactNode;
 };
 
 export function ParentMessengerProvider({
   channelId,
+  initialOptions,
   children,
 }: ParentMessengerProviderProps) {
   const { streamRef } = useStreamManager();
@@ -210,7 +216,19 @@ export function ParentMessengerProvider({
   const onPrepareLeaveRef = useRef<(() => Promise<boolean>) | null>(null);
   const onFocusMessageRef = useRef<OnFocusMessageHandler | null>(null);
   const onFocusComposerHandlersRef = useRef(new Set<OnFocusComposerHandler>());
-  const latestOptionsRef = useRef<ChatKitOptions | null>(null);
+  const latestOptionsRef = useRef<ChatKitOptions | null>(
+    initialOptions ?? null,
+  );
+  // Native iframe load can precede registration of composer and stream handlers.
+  // Credentials and options must keep flowing while the surface is pending.
+  const startupCommands = useRef<Array<(ready: boolean) => void> | null>(
+    initialOptions === undefined ? null : [],
+  );
+  const markSurfaceReady = useCallback(() => {
+    const waiting = startupCommands.current;
+    startupCommands.current = null;
+    waiting?.forEach((dispatch) => dispatch(true));
+  }, []);
 
   const isParentAvailable = useMemo(() => {
     return typeof window !== 'undefined' && window.parent !== window;
@@ -307,6 +325,7 @@ export function ParentMessengerProvider({
   useEffect(() => {
     if (!isParentAvailable) return;
 
+    const pending = pendingRef.current;
     const sendResponse = (
       nonce: string,
       response?: unknown,
@@ -335,6 +354,23 @@ export function ParentMessengerProvider({
       }
 
       const payload = event.data as ParentEnvelope;
+      if (
+        startupCommands.current &&
+        payload.type === 'command' &&
+        payload.command !== 'onSetOptions' &&
+        payload.command !== 'onPrepareLeave'
+      ) {
+        startupCommands.current.push((ready) => {
+          if (ready) handleMessage(event);
+          else if (payload.nonce)
+            sendResponse(
+              payload.nonce,
+              undefined,
+              new Error('Runtime transition superseded.'),
+            );
+        });
+        return;
+      }
 
       if (
         payload.type === 'command' &&
@@ -362,7 +398,8 @@ export function ParentMessengerProvider({
         const referenceComposition =
           params.referenceComposition ??
           (params.state?.[STATE_VARIABLE_HUMAN]?.referenceComposition as
-            ChatKitReferenceCompositionMode | undefined);
+            | ChatKitReferenceCompositionMode
+            | undefined);
         const humanInput = buildHumanMessageInputPayload({
           content: prompt,
           references,
@@ -534,6 +571,10 @@ export function ParentMessengerProvider({
             throw new Error('Workbench has unsaved changes.');
           if (transition !== runtimeTransitionRef.current)
             throw new Error('Runtime transition superseded.');
+          if (runtimeBinding(latestOptionsRef.current) !== runtimeBinding(next))
+            startupCommands.current
+              ?.splice(0)
+              .forEach((dispatch) => dispatch(false));
           latestOptionsRef.current = next;
           onSetOptionsHandlersRef.current.forEach((handler) => handler(next));
           if (payload.nonce) sendResponse(payload.nonce, { ok: true });
@@ -633,7 +674,9 @@ export function ParentMessengerProvider({
 
       if (payload.type === 'command' && payload.command === 'onSetThreadId') {
         const data = payload.data as
-          { threadId: string | null } | null | undefined;
+          | { threadId: string | null }
+          | null
+          | undefined;
         const nextThreadId = data?.threadId ?? null;
         const transition = ++runtimeTransitionRef.current;
         const stream = streamRef.current;
@@ -677,10 +720,11 @@ export function ParentMessengerProvider({
     window.addEventListener('message', handleMessage);
     return () => {
       window.removeEventListener('message', handleMessage);
-      pendingRef.current.forEach((handler) => {
+      startupCommands.current?.splice(0).forEach((dispatch) => dispatch(false));
+      pending.forEach((handler) => {
         handler.reject(new Error('Parent messenger closed'));
       });
-      pendingRef.current.clear();
+      pending.clear();
     };
   }, [channelId, isParentAvailable, streamRef]);
 
@@ -743,6 +787,7 @@ export function ParentMessengerProvider({
 
   const value = useMemo(
     () => ({
+      markSurfaceReady,
       updateComposer,
       focusComposer,
       isParentAvailable,
@@ -757,6 +802,7 @@ export function ParentMessengerProvider({
       registerOnFocusMessage,
     }),
     [
+      markSurfaceReady,
       updateComposer,
       focusComposer,
       isParentAvailable,

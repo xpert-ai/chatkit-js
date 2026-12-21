@@ -1,4 +1,54 @@
 {
+  "composer": {
+    "projects": {
+      "configuredSop": "已設定 {{sop}}",
+      "openLaunchAssistant": "開啟{{assistant}}",
+      "openLaunchManually": "請在「{{assistant}}」中選擇這個專案。",
+      "dismissSetup": "關閉提示",
+      "initialSop": "初始 SOP",
+      "noSetup": "暫不設定流水線",
+      "restoreSetup": "選擇初始 SOP",
+      "createSetup": "建立並設定專案",
+      "discovering": "正在比對可用的 SOP…",
+      "roster": "將加入 {{count}} 位助手 · {{roles}} 個職位",
+      "advanced": "流水線進階設定",
+      "unnamedSetting": "未命名設定",
+      "unavailableOption": "無法使用的選項",
+      "noneSelected": "未選取",
+      "parameterOn": "已開啟",
+      "parameterOff": "已關閉",
+      "parameterSet": "已設定",
+      "parameterUnset": "未設定",
+      "parameterSeparator": "、",
+      "modelBudget": "模型預算",
+      "setupNote": "僅儲存設定。傳送需求後才會開始執行。",
+      "missingRole": "缺少可用助手，請管理員檢查應用任職與發布狀態。",
+      "chooseRole": "選擇職位助手",
+      "checkSettings": "請檢查職位、參數及模型預算。",
+      "checkSource": "請核對目前組織的應用安裝與入口。",
+      "previewFailed": "無法讀取 SOP 預覽。可重新載入，或先建立一般專案。",
+      "stale": "設定已變更。請重新整理後再次確認。",
+      "unconfirmed": "結果待核實，請先查詢原專案以免重複建立。",
+      "pending": "專案已建立，初始化未完成，尚未儲存流水線。",
+      "rejected": "專案已建立。請在專案的流水線頁檢查並繼續設定。",
+      "recheck": "核實原專案與設定",
+      "openCreated": "進入已建立的專案",
+      "reload": "重新整理預覽",
+      "maxCalls": "模型呼叫次數上限",
+      "maxTokens": "Token 總預算",
+      "reservationTokens": "每次呼叫預留 Token"
+    }
+  },
+  "widget": {
+    "resumeUnconfirmed": "卡片已提交，尚未確認對話是否已恢復。",
+    "checkAndResume": "核對狀態並繼續",
+    "refreshFailed": "操作已提交，未能讀取最新卡片。",
+    "refresh": "重新讀取"
+  },
+  "startup": {
+    "loadFailed": "聊天介面載入失敗。",
+    "reload": "重新載入"
+  },
   "group": {
     "snapshotResource": {
       "record": "業務記錄",
@@ -23,6 +73,14 @@
     "recoveryUnconfirmed": "暫時無法確認關聯任務已結束。請稍後重試，或建立新對話繼續。外部任務可能仍在執行。"
   },
   "resourceCard": {
+    "selection": "目前範圍",
+    "sharedSelection": "隨訊息傳到群組",
+    "omittedSelection": "已取消引用",
+    "selectionPreview": "查看引用",
+    "expandDetails": "展開詳情",
+    "collapseDetails": "收起詳情",
+    "moreRecords": "另有 {{count}} 張相關卡片",
+    "hideRecords": "收起其他卡片",
     "actions": {
       "success": "資源已重新整理。",
       "accepted": "覆核請求已送出，等待同事回覆。",
@@ -41,6 +99,27 @@
     "forbidden": "你沒有存取此資源的權限。"
   },
   "workbench": {
+    "office": {
+      "previous": "上一頁",
+      "next": "下一頁",
+      "wordPreview": "僅預覽內文和表格。請下載原始檔案查看圖片和完整排版。"
+    },
+    "externalAssistants": {
+      "backgroundTasks": "背景任務",
+      "closeTasks": "關閉背景任務",
+      "attempt": "{{name}} · 第 {{count}} 次",
+      "verdict": {
+        "accepted": "已驗收",
+        "already_completed": "先前已完成",
+        "not_claimed": "未領取",
+        "blocked": "受阻",
+        "failed": "未驗收",
+        "incomplete": "未完成"
+      },
+      "backParent": "返回上層執行",
+      "allRuns": "全部記錄",
+      "replyFrom": "收到 {{name}} 的回覆"
+    },
     "composer": {
       "shortcuts": "快捷指令",
       "search": "搜尋指令或範例",
@@ -75,6 +154,8 @@
     "loading": "正在載入檢視…",
     "loadingView": "正在載入檢視…",
     "files": {
+      "invalidOfficePreview": "無法預覽。請檢查檔案格式是否正確、檔案是否損毀，以及大小是否超過 {{limit}} MiB。",
+      "previewUnavailable": "目前工作區無法預覽此 Office 檔案。",
       "failed": "操作失敗，請重試。",
       "download": "下載",
       "retry": "重試"

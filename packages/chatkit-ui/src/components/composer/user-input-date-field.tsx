@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { CalendarIcon } from '@xpert-ai/chatkit-primitives/components/ui/icons';
-import { enUS, zhCN } from 'react-day-picker/locale';
+import { enUS } from 'react-day-picker/locale/en-US';
+import { zhCN } from 'react-day-picker/locale/zh-CN';
 import { isInputDate } from '@xpert-ai/chatkit-types';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import { Button } from '../ui/button';

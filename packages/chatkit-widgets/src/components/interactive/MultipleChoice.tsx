@@ -100,7 +100,7 @@ export function MultipleChoice({ node, surfaceId }: MultipleChoiceProps) {
               ).slice(0, maxAllowedSelections),
             )
           }
-          className={cn("ck-control min-h-24 rounded-chat-item border border-input bg-background text-sm text-foreground", classMapToString(styles.element))}
+          className={cn("ck-control min-h-[calc(6rem*var(--chat-density-scale,1))] rounded-chat-item border border-input bg-background text-sm text-foreground", classMapToString(styles.element))}
         >
           {choices.map((option, index) => (
             <option key={index} value={option.value}>

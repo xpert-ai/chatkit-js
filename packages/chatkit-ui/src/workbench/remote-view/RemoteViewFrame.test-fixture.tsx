@@ -36,7 +36,7 @@ export const manifest: XpertExtensionViewManifest = {
   key: 'provider__documents',
   title: { en_US: 'Documents' },
   hostType: 'agent',
-  slot: 'agent.workbench.fixed',
+  slot: 'agent.workbench',
   source: { provider: 'provider' },
   view: {
     type: 'remote_component',

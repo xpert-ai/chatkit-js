@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   AssistantInfoContext,
   useAssistantInfo,
@@ -7,7 +7,13 @@ import { getMissingApiConfigurationKind } from '../lib/api-config';
 import { useStreamContext } from './Stream';
 
 /** Own Assistant identity outside the project-keyed Chat subtree. */
-export function AssistantInfoProvider({ children }: { children: ReactNode }) {
+export function AssistantInfoProvider({
+  children,
+  initialViewThread,
+}: {
+  children: ReactNode;
+  initialViewThread?: string | null;
+}) {
   const stream = useStreamContext();
   const client = getMissingApiConfigurationKind({
     apiUrl: stream.apiUrl,
@@ -16,10 +22,23 @@ export function AssistantInfoProvider({ children }: { children: ReactNode }) {
     ? null
     : stream.client;
   const id = stream.assistantId;
-  const assistant = useAssistantInfo(client, id);
+  // Only a deep link competes with the initial view for connections. Once
+  // its history settles, keep catalogs mounted through later thread changes.
+  const [openingThread, setOpeningThread] = useState(initialViewThread?.trim());
+  const deferCatalogReads = Boolean(
+    openingThread &&
+    openingThread === initialViewThread?.trim() &&
+    (!stream.threadId || stream.threadId === openingThread) &&
+    stream.runtimeScopeReady === false &&
+    stream.historyLoad?.status !== 'error',
+  );
+  useEffect(() => {
+    if (openingThread && !deferCatalogReads) setOpeningThread(undefined);
+  }, [openingThread, deferCatalogReads]);
+  const assistant = useAssistantInfo(deferCatalogReads ? null : client, id);
   const value = useMemo(
-    () => ({ client, id, assistant }),
-    [client, id, assistant],
+    () => ({ client, id, assistant, deferCatalogReads }),
+    [client, id, assistant, deferCatalogReads],
   );
 
   return (

@@ -1,18 +1,13 @@
 import * as React from 'react';
-import type {
-  Client,
-  WorkspaceFileScope,
-  XpertWorkspaceFile,
-} from '@xpert-ai/xpert-sdk';
+import type { Client, WorkspaceFileScope } from '@xpert-ai/xpert-sdk';
 import {
   File,
-  Folder,
   Terminal,
 } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { WorkbenchTab } from '../WorkbenchTab';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import type { NativeTab, FileEditorHandle } from './useNativeWorkbench';
-import { WorkspaceFiles, fileName } from './files/WorkspaceFiles';
+import { fileName } from './files/workspace-file-utils';
 import { WorkspaceFileEditor } from './files/WorkspaceFileEditor';
 import { NativeViewBoundary } from './NativeViewBoundary';
 import {
@@ -41,19 +36,10 @@ export function NativeWorkbenchTabs({
     <>
       {tabs.map((tab) => {
         const title =
-          tab.kind === 'files'
-            ? tab.preview
-              ? fileName(tab.preview.filePath)
-              : t('workbench.files.openFile')
-            : tab.kind === 'file'
-              ? fileName(tab.file.filePath)
-              : t(`workbench.start.${tab.kind}`);
-        const Icon =
-          tab.kind === 'files' && !tab.preview
-            ? Folder
-            : tab.kind === 'terminal'
-              ? Terminal
-              : File;
+          tab.kind === 'file'
+            ? fileName(tab.file.filePath)
+            : t('workbench.start.terminal');
+        const Icon = tab.kind === 'terminal' ? Terminal : File;
         return (
           <WorkbenchTab
             key={tab.key}
@@ -83,10 +69,6 @@ export function NativeWorkbenchContent({
   conversationId,
   projectId,
   register,
-  onOpenFile,
-  revision,
-  onSaved,
-  onPreviewFile,
   terminalUnavailable,
   onTerminalUnavailable,
 }: {
@@ -98,10 +80,6 @@ export function NativeWorkbenchContent({
   conversationId?: string | null;
   projectId?: string | null;
   register: (key: string, handle: FileEditorHandle | null) => void;
-  onOpenFile: (file: XpertWorkspaceFile) => void;
-  revision: number;
-  onSaved: () => void;
-  onPreviewFile?: (file: XpertWorkspaceFile | null) => void;
   terminalUnavailable?: TerminalRestriction | null;
   onTerminalUnavailable?: (reason: TerminalRestriction) => void;
 }) {
@@ -125,15 +103,7 @@ export function NativeWorkbenchContent({
                 </p>
               }
             >
-              {tab.kind === 'files' ? (
-                <WorkspaceFiles
-                  client={client}
-                  scope={scope}
-                  onOpen={onOpenFile}
-                  onPreview={onPreviewFile}
-                  revision={revision}
-                />
-              ) : tab.kind === 'terminal' && terminalUnavailable ? (
+              {tab.kind === 'terminal' && terminalUnavailable ? (
                 <div role="status" className="space-y-2 p-6 text-sm">
                   <p className="font-medium">
                     {t('workbench.files.terminalUnavailable')}
@@ -157,7 +127,6 @@ export function NativeWorkbenchContent({
                   file={tab.file}
                   tabKey={tab.key}
                   register={register}
-                  onSaved={onSaved}
                 />
               ) : null}
             </React.Suspense>

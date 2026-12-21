@@ -311,7 +311,29 @@
 }
 
 /* Focus rings stay inside the message viewport; only wide content scrolls. */
-.chatkit-widget-surface { padding: 4px; overflow: visible; }
+/* Applied to flat and nested A2UI surfaces, including restored conversations. */
+.chatkit-widget-surface {
+  padding: calc(0.25rem * var(--chat-density-scale, 1));
+  overflow: visible;
+}
 .chatkit-widget-surface .a2ui-surface { min-width: 0; max-width: 100%; }
-.chatkit-widget-surface table { display: block; max-width: 100%; overflow-x: auto; }
+.chatkit-widget-surface table {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+.chatkit-widget-surface :is(th, td) {
+  padding: var(--density-gap, 0.5rem) calc(0.75rem * var(--chat-density-scale, 1));
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+}
+.chatkit-widget-surface th { font-weight: 500; }
+.chatkit-widget-surface td {
+  border-color: color-mix(in oklab, var(--border) 50%, transparent);
+  vertical-align: top;
+  font-variant-numeric: tabular-nums;
+}
 .chatkit-widget-surface input, .chatkit-widget-surface textarea { min-width: 0; }

@@ -137,7 +137,7 @@ export function useChatHost({
       if (payload.selectedModelId !== undefined) {
         requestedModelIdRef.current = payload.selectedModelId;
         setSelectedModelId?.(
-          availableModels.length
+          payload.selectedModelId !== null && availableModels.length
             ? resolveSelectedModelId(availableModels, payload.selectedModelId)
             : payload.selectedModelId,
         );

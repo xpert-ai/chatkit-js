@@ -46,7 +46,7 @@ export function AudioPlayer({ node, surfaceId }: AudioPlayerProps) {
   }
 
   return (
-    <div className={cn("flex flex-col gap-2", themeClasses)}>
+    <div className={cn("flex flex-col gap-[var(--density-gap,0.5rem)]", themeClasses)}>
       {description && (
         <p className="text-sm text-muted-foreground">{description}</p>
       )}

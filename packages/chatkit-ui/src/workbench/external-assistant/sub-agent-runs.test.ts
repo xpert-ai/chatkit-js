@@ -6,6 +6,7 @@ import {
 } from '../../lib/agent-run-render-tree';
 import {
   collectExternalAssistantRuns,
+  hideExternalAssistantContent,
   toExternalAssistantMessages,
 } from './external-assistant-runs';
 
@@ -38,6 +39,66 @@ const message: AssistantMessageWithAgentRuns = {
 };
 
 describe('sub-agent execution transcript', () => {
+  it('anchors one group in the first message and removes split fragments from the parent chat', () => {
+    const next: AssistantMessageWithAgentRuns = {
+      ...message,
+      id: 'next',
+      agentRuns: [{ ...info, status: 'success' }],
+      content: [
+        {
+          type: 'text',
+          text: 'Second update',
+          executionId: 'worker',
+          parentExecutionId: 'parent',
+        },
+        { type: 'text', text: 'Parent continuation', executionId: 'parent' },
+      ],
+    };
+    const runs = collectExternalAssistantRuns([message, next]);
+    expect(runs[0].anchorMessageId).toBe('first');
+    const firstIds = runs
+      .filter((run) =>
+        run.segments.some((segment) => segment.message.id === 'first'),
+      )
+      .map((run) => run.id);
+    const nextIds = runs
+      .filter((run) =>
+        run.segments.some((segment) => segment.message.id === 'next'),
+      )
+      .map((run) => run.id);
+    expect(
+      hideExternalAssistantContent(message, runs, firstIds).content,
+    ).toEqual([{ type: 'text', text: 'Parent reply', executionId: 'parent' }]);
+    expect(hideExternalAssistantContent(next, runs, nextIds).content).toEqual([
+      { type: 'text', text: 'Parent continuation', executionId: 'parent' },
+    ]);
+  });
+
+  it('keeps a sub-agent dispatch boundary so the parent timeline can replace it inline', () => {
+    const dispatch = {
+      type: 'component' as const,
+      id: 'dispatch',
+      executionId: 'parent',
+      data: { category: 'Tool', status: 'success' },
+    };
+    const failed = {
+      ...dispatch,
+      id: 'dispatch-failed',
+      data: { category: 'Tool', status: 'error', error: 'rejected' },
+    };
+    const value = { ...message, content: [dispatch, failed] };
+    const runs = collectExternalAssistantRuns([value]);
+    const ids = runs.map((run) => run.id);
+    const sanitized = hideExternalAssistantContent(value, runs, ids);
+    expect(sanitized.content).toEqual([dispatch, failed]);
+    expect(sanitized.agentRuns).toHaveLength(1);
+    const tree = buildAssistantRenderTree(sanitized);
+    expect(tree.units[0]).toMatchObject({
+      type: 'agent',
+      node: { id: 'worker', firstOrder: 0 },
+    });
+  });
+
   it('projects only permitted background items and does not duplicate live segments', () => {
     const [run] = collectExternalAssistantRuns([message]);
     run.info = {

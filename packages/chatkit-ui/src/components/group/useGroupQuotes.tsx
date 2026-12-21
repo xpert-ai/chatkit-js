@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { ChatGroupSnapshot } from '@xpert-ai/xpert-sdk';
 import { X } from '@xpert-ai/chatkit-primitives/components/ui/icons';
+import { useSelectionQuote } from '../../workbench/selection';
 import { useParentMessenger } from '../../hooks/useParentMessenger';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import { Button } from '../ui/button';
@@ -13,6 +14,31 @@ export function groupMessageText(text: string, quotes: string[]) {
     text,
     ...quotes.map((quote) => '> ' + quote.replaceAll('\n', '\n> ')),
   ].join('\n\n');
+}
+
+export function useGroupSelection(
+  text: string,
+  quotes: string[],
+  recipients: string[],
+  members: ChatGroupSnapshot['members'],
+  side: boolean,
+) {
+  const selection = useSelectionQuote(
+    !side &&
+      !quotes.length &&
+      recipients.length > 0 &&
+      recipients.every((id) =>
+        members.some((m) => m.id === id && m.active && m.kind === 'assistant'),
+      ),
+    true,
+  );
+  return {
+    ...selection,
+    publicText: groupMessageText(
+      text,
+      selection.reference ? [selection.reference.text] : quotes,
+    ),
+  };
 }
 
 export function useGroupQuotes(
