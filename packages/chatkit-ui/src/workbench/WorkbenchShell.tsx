@@ -299,6 +299,7 @@ function WorkbenchContent({
 
   const {
     tabKeys,
+    panelViewKey,
     adjacentTab,
     replaceNewTab,
     createNewTab,
@@ -315,19 +316,17 @@ function WorkbenchContent({
     newTabs,
     startPageScope,
     mainChatInWorkbench,
+    splitReady: open && !expanded && viewsScope === viewScopeKey,
+    open,
     activeViewKey,
     setActiveViewKey,
-    loading,
     views,
     closeNewTab,
     addNewTab,
     setOpen,
-    fallbackReady:
-      open &&
-      !initialLoading &&
-      !loading &&
-      !error &&
-      (!sideChatEnabled || !stream.conversationId || sideChats.ready),
+    fallbackReady: open && !initialLoading && !loading && !error,
+    sideChatsReady:
+      !sideChatEnabled || !stream.conversationId || sideChats.ready,
   });
 
   React.useEffect(() => {
@@ -355,35 +354,23 @@ function WorkbenchContent({
   });
 
   React.useEffect(() => {
-    if (views.length === 0) {
-      // Revoke content immediately, but keep the tab and its query together
-      // until discovery succeeds. Scope changes clear navigation separately.
-      if (error) clearPreviews();
-      if (!error && !loading) setViewQueries({});
-      setActiveViewKey((current) => {
-        if (current?.startsWith('chatkit.preview.'))
-          return error ? null : current;
-        if (loading || error) return current;
-        return isNativeView(current) || isWorkbenchNewTab(current)
-          ? current
-          : null;
-      });
-      contextsRef.current.clear();
-      onRequestContextChange({});
-      return;
-    }
-    if (viewsScope !== viewScopeKey) return;
-    setActiveViewKey((current) =>
-      isNativeView(current) ||
-      isWorkbenchNewTab(current) ||
-      current?.startsWith('chatkit.preview.') ||
-      (current && scopedViews.some((view) => view.key === current))
+    if (views.length > 0) return;
+    // Revoke content immediately, but keep the tab and its query together
+    // until discovery succeeds. Scope changes clear navigation separately.
+    if (error) clearPreviews();
+    if (!error && !loading) setViewQueries({});
+    setActiveViewKey((current) => {
+      if (current?.startsWith('chatkit.preview.'))
+        return error ? null : current;
+      if (loading || error) return current;
+      return isNativeView(current) || isWorkbenchNewTab(current)
         ? current
-        : (scopedViews[0]?.key ?? null),
-    );
+        : null;
+    });
+    contextsRef.current.clear();
+    onRequestContextChange({});
   }, [
     views,
-    scopedViews,
     loading,
     viewsScope,
     viewScopeKey,
@@ -443,9 +430,7 @@ function WorkbenchContent({
   );
 
   const activeView =
-    scopedViews.find((view) => view.key === activeViewKey) ??
-    scopedViews[0] ??
-    null;
+    scopedViews.find((view) => view.key === activeViewKey) ?? null;
 
   const executionFocusOptions = {
     threadId: stream.threadId,
@@ -551,7 +536,7 @@ function WorkbenchContent({
     editors,
     closeView,
     forget: forgetViewNavigation,
-    adjacent: adjacentTab,
+    adjacent: mainChatInWorkbench ? () => MAIN_CHAT_VIEW_KEY : adjacentTab,
     activeKey: activeViewKey,
     select: setActiveViewKey,
     closeWorkbench,
@@ -900,7 +885,7 @@ function WorkbenchContent({
       availableViews={menuViews}
       onCloseView={closeEditorView}
       activeView={activeView}
-      activeViewKey={activeViewKey}
+      activeViewKey={panelViewKey}
       sideChats={sideChatActions}
       externalViewOpen={externalViewOpen}
       externalRuns={externalRuns}
@@ -954,7 +939,7 @@ function WorkbenchContent({
         {reviewPanel}
         <WorkbenchChatProvider
           scope={viewScopeKey}
-          floating={mainChatInWorkbench && activeViewKey !== MAIN_CHAT_VIEW_KEY}
+          floating={mainChatInWorkbench && panelViewKey !== MAIN_CHAT_VIEW_KEY}
         >
           <WorkbenchShellLayout
             contextValue={contextValue}
