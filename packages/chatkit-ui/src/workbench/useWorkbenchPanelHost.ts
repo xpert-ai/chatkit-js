@@ -1,5 +1,48 @@
 import * as React from 'react';
 
+function captureFocus(element: HTMLElement) {
+  const selection = element.isContentEditable
+    ? element.ownerDocument.getSelection()
+    : null;
+  // A live Range follows the removal of its container. Save both endpoints
+  // separately so a backwards selection also survives the move.
+  if (
+    selection?.anchorNode &&
+    selection.focusNode &&
+    element.contains(selection.anchorNode) &&
+    element.contains(selection.focusNode)
+  ) {
+    const { anchorNode, anchorOffset, focusNode, focusOffset } = selection;
+    return {
+      element,
+      selection: { anchorNode, anchorOffset, focusNode, focusOffset },
+    };
+  }
+  return { element, selection: null };
+}
+
+function validPoint(element: HTMLElement, node: Node, offset: number) {
+  return (
+    element.contains(node) &&
+    offset <=
+      (node instanceof CharacterData ? node.length : node.childNodes.length)
+  );
+}
+
+function restoreFocus({ element, selection }: ReturnType<typeof captureFocus>) {
+  element.focus({ preventScroll: true });
+  if (!selection || element.ownerDocument.activeElement !== element) return;
+  const { anchorNode, anchorOffset, focusNode, focusOffset } = selection;
+  if (
+    validPoint(element, anchorNode, anchorOffset) &&
+    validPoint(element, focusNode, focusOffset)
+  ) {
+    element.ownerDocument
+      .getSelection()
+      ?.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+  }
+}
+
 /**
  * Move the chat editor between the split, floating surface and chat tab.
  * Never move the View panel this way: detaching a live iframe reloads it.
@@ -11,7 +54,7 @@ export function useWorkbenchPanelHost() {
     element.className = 'contents';
     return element;
   });
-  const focused = React.useRef<HTMLElement | null>(null);
+  const focused = React.useRef<ReturnType<typeof captureFocus> | null>(null);
   const attach = React.useCallback(
     (host: HTMLDivElement | null) => {
       if (!container || !host) return;
@@ -22,11 +65,11 @@ export function useWorkbenchPanelHost() {
       focused.current = null;
       if (
         previous &&
-        container.contains(previous) &&
+        container.contains(previous.element) &&
         host.ownerDocument.activeElement === host.ownerDocument.body &&
-        !previous.closest('[hidden], [inert]')
+        !previous.element.closest('[hidden], [inert]')
       ) {
-        previous.focus({ preventScroll: true });
+        restoreFocus(previous);
       }
       return () => {
         // The next chat surface may already have adopted the editor.
@@ -34,7 +77,7 @@ export function useWorkbenchPanelHost() {
         const active = host.ownerDocument.activeElement;
         focused.current =
           active instanceof HTMLElement && container.contains(active)
-            ? active
+            ? captureFocus(active)
             : null;
         container.remove();
       };

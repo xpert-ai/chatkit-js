@@ -299,6 +299,7 @@ function WorkbenchContent({
 
   const {
     tabKeys,
+    panelViewKey,
     adjacentTab,
     replaceNewTab,
     createNewTab,
@@ -319,17 +320,13 @@ function WorkbenchContent({
     open,
     activeViewKey,
     setActiveViewKey,
-    loading,
     views,
     closeNewTab,
     addNewTab,
     setOpen,
-    fallbackReady:
-      open &&
-      !initialLoading &&
-      !loading &&
-      !error &&
-      (!sideChatEnabled || !stream.conversationId || sideChats.ready),
+    fallbackReady: open && !initialLoading && !loading && !error,
+    sideChatsReady:
+      !sideChatEnabled || !stream.conversationId || sideChats.ready,
   });
 
   React.useEffect(() => {
@@ -888,7 +885,7 @@ function WorkbenchContent({
       availableViews={menuViews}
       onCloseView={closeEditorView}
       activeView={activeView}
-      activeViewKey={activeViewKey}
+      activeViewKey={panelViewKey}
       sideChats={sideChatActions}
       externalViewOpen={externalViewOpen}
       externalRuns={externalRuns}
@@ -942,7 +939,7 @@ function WorkbenchContent({
         {reviewPanel}
         <WorkbenchChatProvider
           scope={viewScopeKey}
-          floating={mainChatInWorkbench && activeViewKey !== MAIN_CHAT_VIEW_KEY}
+          floating={mainChatInWorkbench && panelViewKey !== MAIN_CHAT_VIEW_KEY}
         >
           <WorkbenchShellLayout
             contextValue={contextValue}

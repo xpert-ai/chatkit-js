@@ -1,6 +1,7 @@
 import { MAIN_CHAT_VIEW_KEY } from './WorkbenchPanel';
 import { contentTabKey, contentViewKey } from './content/tab-identity';
 import * as React from 'react';
+import { isEqual } from 'lodash-es';
 import type {
   ChatKitWorkbenchNavigation,
   ChatKitWorkbenchOptions,
@@ -12,6 +13,20 @@ import type {
 import { useResourceCardNavigation } from './resource-cards/useResourceCardNavigation';
 import { useParentMessenger } from '../hooks/useParentMessenger';
 import type { EditorLifecycle } from './editors/editor-lifecycle';
+
+type HostedView = ChatKitWorkbenchNavigation['view'];
+
+// Host object property order is unrelated to the address. Compare parameter
+// maps by value and retain array order and explicit layout changes.
+function sameView(left: HostedView | undefined, right: HostedView) {
+  if (!left || !right) return left === right;
+  return (
+    left.viewKey === right.viewKey &&
+    left.layout === right.layout &&
+    (left.selectionId || undefined) === (right.selectionId || undefined) &&
+    isEqual(left.parameters, right.parameters)
+  );
+}
 
 /** The host URL and iframe history must never both own the same navigation. */
 export function useHostedWorkbenchNavigation(input: {
@@ -34,26 +49,27 @@ export function useHostedWorkbenchNavigation(input: {
   );
   const callbacks = React.useRef(input);
   callbacks.current = input;
-  const applied = React.useRef<string | undefined>(undefined);
-  const pending = React.useRef<string | undefined>(undefined);
-  const emitted = React.useRef<string | undefined>(undefined);
+  const applied = React.useRef<{
+    scopeKey: string;
+    navigation: ChatKitWorkbenchNavigation;
+  } | null>(null);
+  const pending = React.useRef<HostedView | undefined>(undefined);
+  const emitted = React.useRef<HostedView | undefined>(undefined);
   const navigation = input.options?.navigation;
-  const key = JSON.stringify([input.scopeKey, navigation]);
-  const current = JSON.stringify(input.currentView);
+  const { scopeKey, currentView } = input;
 
   React.useEffect(() => {
     if (!navigation || !input.ready || navigation.projectId !== input.projectId)
       return;
-    if (applied.current === key) return;
-    applied.current = key;
-    pending.current = JSON.stringify(navigation.view);
+    const request = { scopeKey, navigation };
+    if (isEqual(applied.current, request)) return;
+    applied.current = request;
+    pending.current = navigation.view;
     emitted.current = undefined;
     const isCurrent = () =>
-      key ===
-      JSON.stringify([
-        callbacks.current.scopeKey,
-        callbacks.current.options?.navigation,
-      ]);
+      applied.current === request &&
+      callbacks.current.scopeKey === scopeKey &&
+      isEqual(callbacks.current.options?.navigation, navigation);
     const failed = (error: unknown) => {
       if (!isCurrent()) return;
       // A blocked leave keeps the current editor and restores its address in the host.
@@ -64,7 +80,7 @@ export function useHostedWorkbenchNavigation(input: {
     };
     const complete = (restored: unknown) => {
       if (!isCurrent() || restored !== false) return;
-      pending.current = JSON.stringify(null);
+      pending.current = null;
       void Promise.resolve(callbacks.current.close()).catch(failed);
     };
     try {
@@ -76,27 +92,28 @@ export function useHostedWorkbenchNavigation(input: {
     } catch (error) {
       failed(error);
     }
-  }, [key, navigation, input.ready, input.projectId]);
+  }, [scopeKey, navigation, input.ready, input.projectId]);
 
   React.useEffect(() => {
     if (
       !navigation ||
       !input.ready ||
       navigation.projectId !== input.projectId ||
-      applied.current !== key
+      applied.current?.scopeKey !== scopeKey
     )
       return;
     if (pending.current !== undefined) {
-      if (pending.current !== current) return;
+      if (!sameView(pending.current, currentView)) return;
       pending.current = undefined;
-      emitted.current = current;
+      emitted.current = currentView;
       return;
     }
-    if (input.canPublish === false || emitted.current === current) return;
-    emitted.current = current;
+    if (input.canPublish === false || sameView(emitted.current, currentView))
+      return;
+    emitted.current = currentView;
     const state: ChatKitWorkbenchNavigation = {
       projectId: input.projectId,
-      view: input.currentView,
+      view: currentView,
     };
     const callback = input.options?.onNavigationChange;
     void Promise.resolve()
@@ -110,12 +127,11 @@ export function useHostedWorkbenchNavigation(input: {
       .catch((error: unknown) => callbacks.current.onError(error));
   }, [
     replayRevision,
-    current,
-    key,
+    currentView,
+    scopeKey,
     navigation,
     input.ready,
     input.projectId,
-    input.currentView,
     input.canPublish,
     input.options?.onNavigationChange,
     parent,
@@ -230,10 +246,11 @@ export function useWorkbenchViewNavigation(input: {
     return result ? result.then(() => true) : true;
   };
   const close = () => navigate(undefined, () => input.setOpen(false));
+  const localEnabled = input.enabled && input.options?.navigation === undefined;
   const local = useResourceCardNavigation({
     scope: input.historyScope,
     conversationId: input.conversationId,
-    enabled: input.enabled && input.options?.navigation === undefined,
+    enabled: localEnabled,
     ready: input.ready,
     isConversationScoped: (key) => {
       const workbench = input.views.find((view) => view.key === key)?.workbench;
@@ -263,20 +280,29 @@ export function useWorkbenchViewNavigation(input: {
     null,
   );
   const forgetLocal = local.forget;
-  // Clear a local restoration target on the transition to Chat, including
-  // manifest removal. Initial layout restoration must still replay deep links.
-  const previousTab = React.useRef(input.activeViewKey);
+  const lastLocalTabScope = React.useRef<string | null>(null);
   React.useEffect(() => {
-    const previous = previousTab.current;
-    previousTab.current = input.activeViewKey;
-    if (
-      previous &&
-      previous !== MAIN_CHAT_VIEW_KEY &&
-      input.activeViewKey === MAIN_CHAT_VIEW_KEY
-    ) {
-      forgetLocal();
+    // Revalidation can clear the active key for a render before Chat takes over.
+    // Never dismiss a different project's restoration target during that gap.
+    if (!localEnabled) {
+      lastLocalTabScope.current = null;
+      return;
     }
-  }, [input.activeViewKey, forgetLocal]);
+    if (input.activeViewKey === MAIN_CHAT_VIEW_KEY) {
+      if (lastLocalTabScope.current === input.historyScope) forgetLocal();
+      lastLocalTabScope.current = null;
+    } else if (input.activeViewKey && input.ready) {
+      lastLocalTabScope.current = input.historyScope;
+    } else if (lastLocalTabScope.current !== input.historyScope) {
+      lastLocalTabScope.current = null;
+    }
+  }, [
+    localEnabled,
+    input.historyScope,
+    input.activeViewKey,
+    input.ready,
+    forgetLocal,
+  ]);
   const forget = React.useCallback(
     (key?: string) => {
       forgetLocal(key);

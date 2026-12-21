@@ -111,6 +111,44 @@ describe('host-routed ChatKit Workbench', () => {
     expect(screen.getByLabelText('Restore panel')).toBeInTheDocument();
   });
 
+  it('ignores reordered address fields without losing later Chat dismissals', async () => {
+    mocks.listSlotViews.mockResolvedValue([manifest]);
+    const change = vi.fn();
+    const viewKey = manifest.key;
+    const projectId = 'project-1';
+    const layout = 'maximized';
+    const { rerender } = render(
+      shell(
+        {
+          projectId,
+          view: { viewKey, layout, parameters: { page: 1, items: ['a', 'b'] } },
+        },
+        change,
+      ),
+    );
+    await screen.findByLabelText('Restore panel');
+    act(() => screen.getByRole('button', { name: 'New tab' }).click());
+    rerender(
+      shell(
+        {
+          projectId,
+          view: { viewKey, parameters: { items: ['a', 'b'], page: 1 }, layout },
+        },
+        change,
+      ),
+    );
+    expect(screen.getByRole('tab', { name: 'New tab' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(change).not.toHaveBeenCalled();
+    act(() => screen.getByRole('tab', { name: 'Chat' }).click());
+    await waitFor(() =>
+      expect(change).toHaveBeenCalledWith({ projectId, view: null }),
+    );
+    expect(change).toHaveBeenCalledTimes(1);
+  });
+
   it('opens the requested view maximized and reopens the same view after a manual restore', async () => {
     mocks.listSlotViews.mockResolvedValue([manifest]);
     const onChange = vi.fn();

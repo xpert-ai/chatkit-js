@@ -5,6 +5,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { MessageResourceCards } from '../components/thread/messages/resource-cards';
 import { fixture, setupWorkbenchTests } from './WorkbenchShell.test-fixture';
+import { writeSideChatLayout } from './side-chat/side-chat-records';
 
 const {
   act,
@@ -253,5 +254,157 @@ describe.each([
     setObservedWidth(1200);
     await waitFor(() => selected('Chat'));
     expect(screen.queryByTestId('remote-view')).toBeNull();
+  });
+
+  it.each(['restore side chat', 'select view', 'restore split'])(
+    'shows Chat while waiting for a saved side chat (%s)',
+    async (action) => {
+      maximized();
+      const scope = JSON.stringify([
+        '/api/ai',
+        'organization-1',
+        null,
+        'agent-1',
+        projectId,
+        'conversation-1',
+      ]);
+      const saved = {
+        thread_id: 'side-1',
+        metadata: { purpose: 'side-chat', title: 'Saved chat' },
+        status: 'idle',
+      };
+      writeSideChatLayout(scope, [saved.thread_id], saved.thread_id);
+      let finishThreads!: (value: (typeof saved)[]) => void;
+      const threads = new Promise<(typeof saved)[]>((resolve) => {
+        finishThreads = resolve;
+      });
+      mocks.stream.client.conversations.listThreads.mockReturnValueOnce(
+        threads,
+      );
+      mocks.listSlotViews.mockResolvedValue([target]);
+      render(shell());
+      setObservedWidth(1200);
+      await screen.findByRole('tab', { name });
+      selected('Chat');
+      expect(screen.getByLabelText('Draft')).toBeVisible();
+      expect(
+        screen.queryByText('No compatible views are available.'),
+      ).toBeNull();
+      if (action === 'select view') fireEvent.click(tab(name));
+      if (action === 'restore split')
+        fireEvent.click(screen.getByLabelText('Restore panel'));
+      await act(async () => finishThreads([saved]));
+      expect(tab('Saved chat')).toBeVisible();
+      if (action === 'restore side chat') selected('Saved chat');
+      if (action === 'select view') selected(name);
+      if (action === 'restore split') selected('New tab');
+    },
+  );
+
+  it('falls back when the active automatic tab becomes on-demand', async () => {
+    writeWorkbenchLayout(
+      workbenchLayoutKey('/api/ai', 'organization-1', 'agent-1'),
+      { open: true, expanded: false, chatWidth: null, workbenchSide: 'right' },
+    );
+    mocks.listSlotViews
+      .mockResolvedValueOnce([target])
+      .mockResolvedValueOnce([
+        { ...target, workbench: { openMode: 'on-demand' } },
+        other,
+      ]);
+    const ui = render(shell());
+    setObservedWidth(1200);
+    await waitFor(() => selected(name));
+    fireEvent.click(screen.getByLabelText('Expand panel'));
+    selected(name);
+    ui.rerender(shell('en'));
+    await screen.findByRole('tab', { name: 'Other' });
+    expect(screen.queryByRole('tab', { name })).toBeNull();
+    selected('Chat');
+    mocks.listSlotViews.mockResolvedValue([target, other]);
+    ui.rerender(shell('en-US'));
+    await screen.findByRole('tab', { name });
+    fireEvent.click(screen.getByLabelText('Restore panel'));
+    selected('New tab');
+  });
+
+  it('does not publish a late automatic tab when restoring split during discovery', async () => {
+    const change = vi.fn();
+    let finishDiscovery!: (value: (typeof target | typeof guide)[]) => void;
+    const discovery = new Promise<(typeof target | typeof guide)[]>(
+      (resolve) => {
+        finishDiscovery = resolve;
+      },
+    );
+    mocks.listSlotViews
+      .mockResolvedValueOnce([guide])
+      .mockReturnValueOnce(discovery);
+    const ui = render(
+      shell(
+        'en-US',
+        { projectId, view: { viewKey: guide.key, layout: 'maximized' } },
+        change,
+      ),
+    );
+    setObservedWidth(1200);
+    await waitFor(() => selected('Guide'));
+    fireEvent.click(screen.getByLabelText('Close views: Guide'));
+    const address = { projectId, view: null };
+    await waitFor(() => expect(change).toHaveBeenCalledWith(address));
+    ui.rerender(shell('en-US', address, change));
+    change.mockClear();
+    ui.rerender(shell('en', address, change));
+    selected('Chat');
+    fireEvent.click(screen.getByLabelText('Restore panel'));
+    await act(async () => finishDiscovery([guide, target]));
+    expect(tab(name)).toBeVisible();
+    expect(change).not.toHaveBeenCalled();
+    selected('New tab');
+    expect(screen.getAllByRole('tab', { name: 'New tab' })).toHaveLength(1);
+    expect(screen.queryByTestId('remote-view')).toBeNull();
+  });
+
+  it('forgets local navigation across a gap with no active tab', async () => {
+    maximized();
+    mocks.listSlotViews
+      .mockResolvedValueOnce([target])
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([target]);
+    const ui = render(shell());
+    setObservedWidth(1200);
+    await waitFor(() => selected('Chat'));
+    fireEvent.click(tab(name));
+    const source = mocks.remoteViewProps;
+    if (!source) throw new Error('Missing remote view');
+    await act(async () => {
+      expect(
+        await source.onClientCommand(
+          'workbench.navigation.open',
+          {
+            target: 'workbench.view',
+            viewKey: key,
+            selectionId: 'chosen',
+          },
+          target,
+        ),
+      ).toMatchObject({ success: true });
+    });
+    let finishThreads!: (value: never[]) => void;
+    const threads = new Promise<never[]>((resolve) => {
+      finishThreads = resolve;
+    });
+    mocks.stream.client.conversations.listThreads.mockReturnValueOnce(threads);
+    mocks.stream.conversationId = 'conversation-2';
+    mocks.stream.threadId = 'thread-2';
+    ui.rerender(shell());
+    await waitFor(() => expect(screen.queryByRole('tab', { name })).toBeNull());
+    await act(async () => finishThreads([]));
+    selected('Chat');
+    ui.unmount();
+    render(shell());
+    setObservedWidth(1200);
+    await screen.findByRole('tab', { name });
+    await act(async () => {});
+    selected('Chat');
   });
 });

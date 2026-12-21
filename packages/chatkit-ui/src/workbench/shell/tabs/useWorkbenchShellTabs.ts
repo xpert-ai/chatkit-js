@@ -30,7 +30,7 @@ type WorkbenchShellTabsOptions = {
   open: boolean;
   activeViewKey: string | null;
   setActiveViewKey: React.Dispatch<React.SetStateAction<string | null>>;
-  loading: ReturnType<typeof useWorkbenchViews>['loading'];
+  sideChatsReady: boolean;
   views: ReturnType<typeof useWorkbenchViews>['views'];
   closeNewTab: ReturnType<typeof useWorkbenchPages>['closeNewTab'];
   addNewTab: ReturnType<typeof useWorkbenchPages>['addNewTab'];
@@ -52,7 +52,7 @@ export function useWorkbenchShellTabs({
   open,
   activeViewKey,
   setActiveViewKey,
-  loading,
+  sideChatsReady,
   views,
   closeNewTab,
   addNewTab,
@@ -108,11 +108,6 @@ export function useWorkbenchShellTabs({
     [storePreview, setActiveViewKey, setOpen],
   );
 
-  // Wait for scope restoration and manifests before choosing the empty-panel fallback.
-  React.useEffect(() => {
-    if (fallbackReady && tabKeys.length === 0) createNewTab();
-  }, [fallbackReady, tabKeys.length, createNewTab]);
-
   // Only a visible split panel needs a default remote tab.
   React.useEffect(() => {
     if (!splitReady || !views.length) return;
@@ -126,51 +121,71 @@ export function useWorkbenchShellTabs({
     );
   }, [splitReady, views, scopedViews, setActiveViewKey]);
 
-  const previousView = React.useRef<{ scope: string; key: string | null }>({
-    scope: startPageScope,
-    key: null,
-  });
+  const valid = !!activeViewKey && viewTabKeys.includes(activeViewKey);
+  // An unopened on-demand manifest is not a pending resource tab.
+  const source = activeViewKey && !valid ? contentViewKey(activeViewKey) : null;
+  const pendingResource =
+    source &&
+    source !== activeViewKey &&
+    views.some((view) => view.key === source);
+  // Show Chat immediately, but leave the selection unset while an authorized
+  // saved side chat can still claim it. Only committed tabs affect history.
+  const panelViewKey =
+    mainChatInWorkbench && fallbackReady && !valid && !pendingResource
+      ? MAIN_CHAT_VIEW_KEY
+      : activeViewKey;
+  const previousView = React.useRef<{ scope: string; key: string } | null>(
+    null,
+  );
+  const showingChat =
+    mainChatInWorkbench && panelViewKey === MAIN_CHAT_VIEW_KEY;
+  const wasShowingChat = React.useRef(false);
 
   React.useLayoutEffect(() => {
-    if (activeViewKey === MAIN_CHAT_VIEW_KEY) {
-      if (mainChatInWorkbench) return;
+    const leftChat = wasShowingChat.current && !mainChatInWorkbench;
+    wasShowingChat.current = showingChat;
+    if (showingChat) {
+      if (activeViewKey !== MAIN_CHAT_VIEW_KEY) {
+        // A revoked tab must not become the restore target if it reappears.
+        previousView.current = null;
+        if (sideChatsReady) setActiveViewKey(MAIN_CHAT_VIEW_KEY);
+        else if (activeViewKey) setActiveViewKey(null);
+      }
+      return;
+    }
+    if (activeViewKey === MAIN_CHAT_VIEW_KEY || (leftChat && !activeViewKey)) {
       // Restore only a tab the user actually left. Discovery order is not
       // navigation intent, and a closed panel must stay closed.
       const previous = previousView.current;
       if (
-        previous.scope === startPageScope &&
-        previous.key &&
+        previous?.scope === startPageScope &&
         viewTabKeys.includes(previous.key)
       ) {
         setActiveViewKey(previous.key);
-      } else if (open && viewTabKeys.length) {
+      } else if (open) {
+        // Reserve the start page even if the first auto tab has yet to arrive.
         createNewTab();
       } else {
         setActiveViewKey(null);
       }
       return;
     }
-    const valid = activeViewKey && viewTabKeys.includes(activeViewKey);
-    previousView.current = {
-      scope: startPageScope,
-      key: valid ? activeViewKey : null,
-    };
-    if (!mainChatInWorkbench || valid || !fallbackReady || loading) return;
-    // Allow a restored resource to finish opening before choosing Chat.
-    const pendingView =
-      activeViewKey &&
-      views.some((view) => view.key === contentViewKey(activeViewKey));
-    if (!pendingView) setActiveViewKey(MAIN_CHAT_VIEW_KEY);
+    previousView.current = valid
+      ? { scope: startPageScope, key: activeViewKey }
+      : null;
+    if (fallbackReady && sideChatsReady && tabKeys.length === 0) createNewTab();
   }, [
     mainChatInWorkbench,
     activeViewKey,
+    showingChat,
+    valid,
     startPageScope,
     viewTabKeys,
+    tabKeys.length,
     open,
     createNewTab,
     setActiveViewKey,
-    loading,
-    views,
+    sideChatsReady,
     fallbackReady,
   ]);
 
@@ -212,6 +227,7 @@ export function useWorkbenchShellTabs({
   return {
     sideChatActions,
     tabKeys,
+    panelViewKey,
     adjacentTab,
     replaceNewTab,
     insertTabBefore,

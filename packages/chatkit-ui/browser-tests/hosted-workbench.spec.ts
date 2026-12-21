@@ -60,6 +60,8 @@ function restore() {
  const query=new URLSearchParams(location.search);
  state={projectId:query.get('project')||'workspace-a',view:{viewKey:'${key}',selectionId:query.get('bid')||'a',
  parameters:{view:'workflow',projectId:query.get('bid')||'a',mode:'score',section:query.get('section')||'authoring',writingMode:'directory'}}};
+ if(query.get('layoutField')==='first')state.view={viewKey:state.view.viewKey,layout:'maximized',...state.view};
+ if(query.get('layoutField')==='last')state.view.layout='maximized';
  apply();
 }
 function persist(next) {
@@ -71,7 +73,7 @@ function persist(next) {
 function apply() { element.setOptions({frameUrl:location.origin+'/index.html',sessionKey:'navigation-test',
  theme:dark?{colorScheme:'dark',radius:'sharp',density:'compact'}:{colorScheme:'light',radius:'round',density:'spacious'},
  api:{apiUrl:location.origin+'/api/ai',xpertId:'assistant',projectId:state.projectId,getClientSecret:async()=>({secret:'fixture-secret',organizationId:'fixture-org'})},
- initialThread:null,workbench:{enabled:true,viewRail:{enabled:true},navigation:state,onNavigationChange:persist,
+ initialThread:null,workbench:{enabled:true,viewRail:{enabled:true},...(new URLSearchParams(location.search).has('local')?{}:{navigation:state,onNavigationChange:persist}),
  onClientCommand:async request=>{ const p=request.payload;
   if(p.target!=='assistant.project')return {success:false,code:'unsupported'};
   persist({projectId:p.projectId,view:{viewKey:p.viewKey,selectionId:p.selectionId,parameters:p.parameters}});
@@ -286,4 +288,82 @@ for (const width of [1500, 760]) {
       fullPage: true,
     });
   });
+}
+
+for (const backward of [false, true]) {
+  test(`keeps the composer ${backward ? 'backwards selection' : 'caret'} when a saved maximized layout takes over`, async ({
+    page,
+  }) => {
+    await installWorkbench(page);
+    await page.addInitScript(() => {
+      const layout =
+        'chatkit:workbench:layout:v1:' +
+        JSON.stringify(['http://localhost/api/ai', 'fixture-org', 'assistant']);
+      localStorage.setItem(
+        layout,
+        JSON.stringify({
+          open: true,
+          expanded: true,
+          chatWidth: null,
+          workbenchSide: 'right',
+        }),
+      );
+    });
+    await page.setViewportSize({ width: 740, height: 820 });
+    await page.goto(origin + '/host?local');
+    const workbench = page.frameLocator('xpertai-chatkit iframe');
+    const input = workbench.locator(
+      '[data-slot="composer-body"] [role="textbox"]',
+    );
+    await expect(input).toBeEditable();
+    await expect(
+      workbench.getByLabel('Open views', { exact: true }),
+    ).toBeEnabled();
+    await input.click();
+    await page.keyboard.type('abcdef');
+    const move = backward ? 'Shift+ArrowLeft' : 'ArrowLeft';
+    await page.keyboard.press(move);
+    await page.keyboard.press(move);
+    expect(
+      await input.evaluate(() => document.getSelection()?.focusOffset),
+    ).toBe(4);
+    await page.setViewportSize({ width: 1250, height: 820 });
+    await expect(workbench.getByRole('tab').first()).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(input).toBeFocused();
+    expect(
+      await input.evaluate(() => {
+        const selection = document.getSelection();
+        return [selection?.anchorOffset, selection?.focusOffset];
+      }),
+    ).toEqual([backward ? 6 : 4, 4]);
+    await page.keyboard.type('Z');
+    await expect(input).toHaveText(backward ? 'abcdZ' : 'abcdZef');
+  });
+}
+
+for (const layoutField of ['first', 'last']) {
+  test(
+    'clears the resource URL with layout ' + layoutField,
+    async ({ page }) => {
+      await installWorkbench(page);
+      await page.setViewportSize({ width: 1250, height: 820 });
+      await page.goto(origin + '/host?bid=selected&layoutField=' + layoutField);
+      const workbench = page.frameLocator('xpertai-chatkit iframe');
+      await expect(
+        workbench.getByRole('tab', { name: 'Bid Studio' }),
+      ).toHaveAttribute('aria-selected', 'true');
+      await expect(
+        workbench.getByLabel('Restore panel', { exact: true }),
+      ).toBeVisible();
+      const chat = workbench.getByRole('tab').first();
+      await chat.click();
+      await expect(chat).toHaveAttribute('aria-selected', 'true');
+      await expect
+        .poll(() => new URL(page.url()).searchParams.get('bid'))
+        .toBe('');
+    },
+  );
 }
