@@ -1,3 +1,4 @@
+import { MAIN_CHAT_VIEW_KEY } from './WorkbenchPanel';
 import { contentTabKey, contentViewKey } from './content/tab-identity';
 import * as React from 'react';
 import type {
@@ -257,11 +258,25 @@ export function useWorkbenchViewNavigation(input: {
   });
   // An explicit editor close can select a native neighbour (including Chat)
   // without closing the panel. Publish that dismissal once after the save gate.
-  // Simply visiting a native tab must preserve the routed view.
+  // Chat clears the route. Other native tabs can still overlay a routed view.
   const [dismissedScope, setDismissedScope] = React.useState<string | null>(
     null,
   );
   const forgetLocal = local.forget;
+  // Clear a local restoration target on the transition to Chat, including
+  // manifest removal. Initial layout restoration must still replay deep links.
+  const previousTab = React.useRef(input.activeViewKey);
+  React.useEffect(() => {
+    const previous = previousTab.current;
+    previousTab.current = input.activeViewKey;
+    if (
+      previous &&
+      previous !== MAIN_CHAT_VIEW_KEY &&
+      input.activeViewKey === MAIN_CHAT_VIEW_KEY
+    ) {
+      forgetLocal();
+    }
+  }, [input.activeViewKey, forgetLocal]);
   const forget = React.useCallback(
     (key?: string) => {
       forgetLocal(key);
@@ -311,6 +326,7 @@ export function useWorkbenchViewNavigation(input: {
         : currentView,
     restore,
     canPublish:
+      input.activeViewKey === MAIN_CHAT_VIEW_KEY ||
       dismissedScope === input.scopeKey ||
       !input.open ||
       !input.activeViewKey ||

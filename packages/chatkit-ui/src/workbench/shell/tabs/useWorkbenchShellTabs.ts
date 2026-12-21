@@ -1,9 +1,11 @@
 import * as React from 'react';
 import { createMessageId } from '../../../lib/utils';
 import { EXTERNAL_ASSISTANTS_VIEW_KEY } from '../../external-assistant/external-assistant-runs';
+import { isNativeView } from '../native-view';
 import { contentViewKey } from '../../content/tab-identity';
 import type { useNativeWorkbench } from '../../native/useNativeWorkbench';
 import {
+  isWorkbenchNewTab,
   NEW_TAB_PREFIX,
   type useWorkbenchPages,
 } from '../../useWorkbenchPages';
@@ -24,6 +26,8 @@ type WorkbenchShellTabsOptions = {
   newTabs: ReturnType<typeof useWorkbenchPages>['newTabs'];
   startPageScope: string;
   mainChatInWorkbench: boolean;
+  splitReady: boolean;
+  open: boolean;
   activeViewKey: string | null;
   setActiveViewKey: React.Dispatch<React.SetStateAction<string | null>>;
   loading: ReturnType<typeof useWorkbenchViews>['loading'];
@@ -44,6 +48,8 @@ export function useWorkbenchShellTabs({
   newTabs,
   startPageScope,
   mainChatInWorkbench,
+  splitReady,
+  open,
   activeViewKey,
   setActiveViewKey,
   loading,
@@ -107,42 +113,62 @@ export function useWorkbenchShellTabs({
     if (fallbackReady && tabKeys.length === 0) createNewTab();
   }, [fallbackReady, tabKeys.length, createNewTab]);
 
+  // Only a visible split panel needs a default remote tab.
+  React.useEffect(() => {
+    if (!splitReady || !views.length) return;
+    setActiveViewKey((current) =>
+      isNativeView(current) ||
+      isWorkbenchNewTab(current) ||
+      current?.startsWith('chatkit.preview.') ||
+      (current && scopedViews.some((view) => view.key === current))
+        ? current
+        : (scopedViews[0]?.key ?? null),
+    );
+  }, [splitReady, views, scopedViews, setActiveViewKey]);
+
   const previousView = React.useRef<{ scope: string; key: string | null }>({
     scope: startPageScope,
     key: null,
   });
 
   React.useLayoutEffect(() => {
-    if (activeViewKey !== MAIN_CHAT_VIEW_KEY) {
-      previousView.current = { scope: startPageScope, key: activeViewKey };
-    }
-    if (!mainChatInWorkbench && activeViewKey === MAIN_CHAT_VIEW_KEY) {
+    if (activeViewKey === MAIN_CHAT_VIEW_KEY) {
+      if (mainChatInWorkbench) return;
+      // Restore only a tab the user actually left. Discovery order is not
+      // navigation intent, and a closed panel must stay closed.
       const previous = previousView.current;
-      setActiveViewKey(
+      if (
         previous.scope === startPageScope &&
-          previous.key &&
-          viewTabKeys.includes(previous.key)
-          ? previous.key
-          : (viewTabKeys[0] ?? null),
-      );
-    } else if (mainChatInWorkbench && !tabKeys.includes(activeViewKey ?? '')) {
-      // Available on-demand manifests are not open tabs. Preserve a pending
-      // restored selection, but fall back to Chat once an empty workspace is ready.
-      const pendingView = Boolean(
-        activeViewKey &&
-        views.some((view) => view.key === contentViewKey(activeViewKey)),
-      );
-      const next =
-        viewTabKeys[0] ??
-        (fallbackReady && !loading && !pendingView ? MAIN_CHAT_VIEW_KEY : null);
-      if (next) setActiveViewKey(next);
+        previous.key &&
+        viewTabKeys.includes(previous.key)
+      ) {
+        setActiveViewKey(previous.key);
+      } else if (open && viewTabKeys.length) {
+        createNewTab();
+      } else {
+        setActiveViewKey(null);
+      }
+      return;
     }
+    const valid = activeViewKey && viewTabKeys.includes(activeViewKey);
+    previousView.current = {
+      scope: startPageScope,
+      key: valid ? activeViewKey : null,
+    };
+    if (!mainChatInWorkbench || valid || !fallbackReady || loading) return;
+    // Allow a restored resource to finish opening before choosing Chat.
+    const pendingView =
+      activeViewKey &&
+      views.some((view) => view.key === contentViewKey(activeViewKey));
+    if (!pendingView) setActiveViewKey(MAIN_CHAT_VIEW_KEY);
   }, [
     mainChatInWorkbench,
     activeViewKey,
     startPageScope,
     viewTabKeys,
-    tabKeys,
+    open,
+    createNewTab,
+    setActiveViewKey,
     loading,
     views,
     fallbackReady,
