@@ -1736,6 +1736,8 @@
         "unavailable": "暂不可用",
         "running": "运行中",
         "loadFailed": "无法加载此对话，请重试。",
+        "refreshFailed": "操作已提交，未能读取最新卡片。",
+        "refresh": "重新读取",
         "actionFailed": "操作未完成，请重试。",
         "textOnly": "仅包含当前分支的文本，不包含附件和交互内容。",
         "copied": "已复制",

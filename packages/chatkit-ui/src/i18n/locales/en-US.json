@@ -1739,6 +1739,8 @@
         "unavailable": "Unavailable",
         "running": "Running",
         "loadFailed": "Could not load this conversation. Try again.",
+        "refreshFailed": "Action submitted. Unable to reload this card.",
+        "refresh": "Retry loading",
         "actionFailed": "The action could not be completed. Please try again.",
         "textOnly": "Current branch text only. Attachments and interactive content are not included.",
         "copied": "Copied",
