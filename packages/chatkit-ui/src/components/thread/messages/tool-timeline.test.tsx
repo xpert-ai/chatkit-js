@@ -143,6 +143,61 @@ describe('tool timeline disclosure and evidence', () => {
     expect(screen.getByText('12000')).toBeVisible();
   });
 
+  it('counts a pre-execution denial once alongside distinct successes in a stream and saved history', () => {
+    // ON_TOOL_ERROR can arrive without a start, parameters, or a resolved display title.
+    const error = 'APP_TOOL_NOT_AUTHORIZED · Not executed';
+    const tool = 'read_records';
+    const denied = createToolComponent('denied', {
+      tool,
+      title: undefined,
+      created_date: undefined,
+      toolPresentation: 'redacted',
+      status: 'fail',
+      error,
+      presentation: {
+        version: 1,
+        error: { state: 'available', format: 'text', truncated: false },
+      },
+    });
+    const current = createToolComponent('current', {
+      tool,
+      title: 'Current balance',
+    });
+    const previous = createToolComponent('previous', {
+      tool,
+      title: 'Opening balance',
+    });
+    const saved = [current, denied, previous];
+    for (const items of [
+      [...saved, denied],
+      JSON.parse(JSON.stringify(saved)),
+    ]) {
+      const view = render(
+        <ToolComponentGroup
+          items={items}
+          hasFollowingItem
+          isThreadRunning={false}
+        />,
+      );
+      expect(
+        screen.getByRole('button', {
+          name: /3 calls.*Partially failed.*1 failed/,
+        }),
+      ).toBeVisible();
+      expect(screen.getByText(error)).toBeVisible();
+      expect(
+        screen.getByRole('button', { name: /read_records Failed/ }),
+      ).toBeVisible();
+      for (const name of [
+        /Current balance Completed/,
+        /Opening balance Completed/,
+      ]) {
+        expect(screen.getByRole('button', { name })).toBeVisible();
+      }
+      view.unmount();
+    }
+  });
+
   it('reports partial failure even when the user collapses a running group', () => {
     const items = [
       call('running'),
