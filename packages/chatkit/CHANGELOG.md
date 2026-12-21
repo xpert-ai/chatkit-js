@@ -1,5 +1,11 @@
 # @xpert-ai/chatkit-types
 
+## 0.32.0
+
+### Minor Changes
+
+- 60b451e: Expose validated, localized resource card actions and revisions. Use the dedicated server gateway for refresh, quote, review and confirmation. Keep workbench navigation separate and reject arbitrary A2UI actions, injected inputs and mismatched receipts.
+
 ## 0.31.0
 
 ### Minor Changes

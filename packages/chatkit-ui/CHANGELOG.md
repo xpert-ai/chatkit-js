@@ -1,5 +1,41 @@
 # @xpert-ai/chatkit-ui
 
+## 0.32.1
+
+### Patch Changes
+
+- 4450108: Keep active and background Workbench views loaded when resizing between the desktop layout and the narrow drawer. Preserve the selected tab, maximized state, unsaved input, and live connections.
+
+## 0.32.0
+
+### Minor Changes
+
+- 60b451e: Expose validated, localized resource card actions and revisions. Use the dedicated server gateway for refresh, quote, review and confirmation. Keep workbench navigation separate and reject arbitrary A2UI actions, injected inputs and mismatched receipts.
+
+### Patch Changes
+
+- 5da86c3: Preserve unsent composer drafts when Workbench commands create a conversation, including recovered drafts in compact composer layouts.
+- 4ac8506: Let users recover a conversation or force a run to stop when the server offers that option. ChatKit now uses Xpert SDK 0.33.0 and asks for confirmation before acting on the affected run.
+
+  Remove a closed Workbench view from the host URL when the Chat tab stays open so the view stays closed after a refresh.
+
+- 2108b2b: Keep the floating Workbench composer compact with expandable drafts and grouped attachments. Search commands and examples in one menu, with single-line labels and full text on hover. Ask before replacing an existing draft with an example.
+- e042e90: Return to the Workbench view that opened a resource tab when the tab closes. If that view is no longer available, select an adjacent tab. Keep the resource open if saving fails.
+- 4494d2f: Keep the selected Workbench tab, resource, and version when retrying a failed load. Offer a retry for temporary errors and clear inaccessible content when access is revoked. Prevent project recovery from opening a different resource.
+- c61fb4b: Stop the Workbench Views spinner when the list of views fails to load. Keep previously loaded views tied to the context where they were authorized.
+- Updated dependencies [60b451e]
+  - @xpert-ai/chatkit-types@0.32.0
+  - @xpert-ai/chatkit-web-shared@0.32.0
+
+## 0.31.3
+
+### Patch Changes
+
+- 3a20aec: Open sub-agent executions in Workbench from the main transcript. Follow live tool steps, switch between related runs, and return to the original message. Copied history and hosts that disable the execution view keep inline groups.
+- f7ed101: Show a loading indicator on the button that submitted a widget action. Keep the form disabled until the action and any requested thread refresh finish.
+- Updated dependencies [f7ed101]
+  - @xpert-ai/a2ui-react@0.18.3
+
 ## 0.31.2
 
 ### Patch Changes
