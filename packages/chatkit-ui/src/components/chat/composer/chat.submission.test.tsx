@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { UnconfirmedRunError } from '../../../providers/stream/transport/errors';
 import {
   mocks,
@@ -108,17 +108,21 @@ describe('Chat plan mode and submission', () => {
 
   it('clears a run-control error when sending a new message', async () => {
     mocks.stream.threadId = 'thread-1';
+    mocks.stream.conversationId = 'conversation-1';
     mocks.stream.activeRunId = 'run-1';
     mocks.stream.isLoading = true;
-    mocks.stream.pauseRun.mockRejectedValueOnce(
+    mocks.stream.stop.mockRejectedValueOnce(
       new Error('HTTP 409: workflow changed'),
     );
+    mocks.stream.client.conversations.listThreads = vi
+      .fn()
+      .mockResolvedValue([{ thread_id: 'thread-1', status: 'busy' }]);
     renderChat();
-    fireEvent.click(screen.getByRole('button', { name: 'stop' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'stop' }));
     await waitFor(() =>
-      expect(mocks.stream.pauseRun).toHaveBeenCalledWith('run-1'),
+      expect(mocks.stream.stop).toHaveBeenCalledWith('run-1'),
     );
-    expect(mocks.stream.stop).not.toHaveBeenCalled();
+    expect(mocks.stream.pauseRun).not.toHaveBeenCalled();
     await screen.findByText('connection.actionUnconfirmed');
     setComposerText(
       screen.getByRole('textbox'),

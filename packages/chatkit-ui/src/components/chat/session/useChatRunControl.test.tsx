@@ -4,7 +4,35 @@ import { useChatRunControl } from './useChatRunControl';
 
 function fixture() {
   return {
-    branchState: { current: undefined, refresh: vi.fn(async () => undefined) },
+    branchState: {
+      current: {
+        thread_id: 'thread-1',
+        created_at: '',
+        updated_at: '',
+        metadata: {},
+        values: {},
+        interrupts: {},
+        status: 'busy',
+        runControl: { executionId: 'run-1', state: 'running' },
+        controlView: {
+          version: 1,
+          threadId: 'thread-1',
+          runId: 'run-1',
+          revision: '1',
+          state: 'running',
+          actions: {
+            canPause: true,
+            canResume: false,
+            canTerminate: true,
+            canSend: false,
+            canQueue: false,
+            canRetry: false,
+            canRespond: false,
+          },
+        },
+      },
+      refresh: vi.fn(async () => undefined),
+    },
     isChangingBranch: false,
     activeBranchRef: { current: 'thread-1' },
     stream: {

@@ -367,9 +367,14 @@ export function getAssistantComposerProps({
         !isPauseActive &&
         (isRunActive || canPauseRun) &&
         (!hasComposerInput || hasPendingInteractiveRequest),
-      stopDisabled: isChangingBranch || isStoppingRun || !canPauseRun,
-      onStop: () => void handleComposerRunControl('pause'),
-      stopLabel: t('threadControl.pause'),
+      // Some runtimes expose termination while pause is unavailable. Keep the
+      // primary composer control usable so a long-running run can still be
+      // stopped without relying on the secondary conversation menu.
+      stopDisabled:
+        isChangingBranch || isStoppingRun || (!canPauseRun && !canStopRun),
+      onStop: () =>
+        void handleComposerRunControl(canPauseRun ? 'pause' : 'stop'),
+      stopLabel: t(canPauseRun ? 'threadControl.pause' : 'threadControl.stop'),
       showResume: isPauseActive && !hasComposerInput,
       resumeDisabled:
         Boolean(

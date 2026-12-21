@@ -70,6 +70,13 @@ export function useChatRunControl({
     controlView.runId === stream.activeRunId;
   const controlsFresh =
     connected && !branchState.controlUnavailable && targetMatches;
+  // A missing control view is an indeterminate capability state. The stream
+  // can still be cancelled by run id, but it must never be treated as proof
+  // that the runtime supports a resumable pause.
+  const canPauseRun = Boolean(controlsFresh && controlView?.actions.canPause);
+  const canResumeRun = Boolean(controlsFresh && controlView?.actions.canResume);
+  const resumePauseId = controlView?.pauseId;
+
   React.useEffect(() => {
     if (
       acceptedStop?.threadId === stream.threadId &&
@@ -85,15 +92,6 @@ export function useChatRunControl({
     : stream.isLoading
       ? (stream.activeRunId ?? currentRunControl?.executionId ?? null)
       : (currentRunControl?.executionId ?? stream.activeRunId ?? null);
-
-  const canPauseRun = controlView
-    ? controlsFresh && controlView.actions.canPause
-    : Boolean(
-        stream.threadId &&
-        pauseRunId &&
-        !stream.isThreadInterrupted &&
-        (stream.isLoading || currentRunControl?.state === 'running'),
-      );
 
   const isRunPausing =
     (runControlRequest?.threadId === stream.threadId &&
@@ -138,6 +136,7 @@ export function useChatRunControl({
   const canStopRun =
     !isStoppingRun &&
     targetMatches &&
+    !branchState.controlUnavailable &&
     (controlView
       ? controlView.actions.canTerminate
       : Boolean(
@@ -181,10 +180,7 @@ export function useChatRunControl({
       return;
     if (
       action === 'resume' &&
-      (!controlsFresh ||
-        !isRunPaused ||
-        !(controlView?.pauseId ?? currentRunControl?.pauseId) ||
-        (controlView && !controlView.actions.canResume))
+      (!canResumeRun || !isRunPaused || !resumePauseId)
     )
       return;
     if (action === 'pause' && (!canPauseRun || isRunPaused || isRunPausing))
@@ -223,15 +219,9 @@ export function useChatRunControl({
           errorGenerationRef.current === errorGeneration
         )
           setAcceptedStop({ threadId: sourceThreadId, runId });
-      } else if (
-        action === 'resume' &&
-        (controlView?.pauseId ?? currentRunControl?.pauseId)
-      ) {
-        await stream.resumeRun(
-          request.runId,
-          (controlView?.pauseId ?? currentRunControl?.pauseId)!,
-        );
-      } else {
+      } else if (action === 'resume' && resumePauseId) {
+        await stream.resumeRun(request.runId, resumePauseId);
+      } else if (action === 'pause') {
         await stream.pauseRun(request.runId);
       }
     } catch (error) {
@@ -259,16 +249,12 @@ export function useChatRunControl({
   };
   return {
     controlView,
-    resumePauseId: controlView
-      ? controlView.pauseId
-      : currentRunControl?.pauseId,
+    resumePauseId,
     canRespond:
       controlsFresh &&
       !isStoppingRun &&
       (!controlView || controlView.actions.canRespond),
-    canResumeRun:
-      controlsFresh &&
-      (controlView ? controlView.actions.canResume : isRunPaused),
+    canResumeRun,
     canSubmit:
       !isStoppingRun &&
       !branchState.controlUnavailable &&

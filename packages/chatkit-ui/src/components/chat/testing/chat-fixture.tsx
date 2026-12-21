@@ -1,4 +1,4 @@
-import type { Client } from '@xpert-ai/xpert-sdk';
+import type { Client, ThreadControlView } from '@xpert-ai/xpert-sdk';
 import type { ChatKitTheme } from '@xpert-ai/chatkit-types';
 import type { ThreadHistoryState } from '../../../providers/useThreadHistory';
 import type { PendingHITLRequest } from '../../../lib/hitl';
@@ -57,6 +57,9 @@ const mocks = vi.hoisted(() => {
         threads: {
           getCapabilities: undefined as
             | Client['threads']['getCapabilities']
+            | undefined,
+          getControlView: undefined as
+            | ((threadId: string) => Promise<ThreadControlView>)
             | undefined,
           get: vi.fn().mockResolvedValue({ operation: null }),
         },
