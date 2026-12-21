@@ -8,6 +8,7 @@ export const AssistantInfoContext = createContext<{
   client: AssistantClient | null;
   id: string;
   assistant: Assistant | undefined;
+  deferCatalogReads?: boolean;
 } | null>(null);
 
 /** Reuse the session's profile across project/chat remounts, with a standalone fallback. */

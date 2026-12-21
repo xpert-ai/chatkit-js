@@ -12,13 +12,13 @@ import type { ChatKitOptions } from '@xpert-ai/chatkit-types';
 import { HostedApp } from './HostedApp';
 
 vi.mock('./App', () => ({
-  default: ({
+  default: function HostedAppProbe({
     clientSecret,
     options,
   }: {
     clientSecret: string;
     options: ChatKitOptions;
-  }) => {
+  }) {
     const [draft, setDraft] = React.useState('');
     return (
       <>
@@ -74,6 +74,8 @@ it('isolates drafts and credentials across Assistant/group navigation without re
   rerender(view());
   expect(screen.getByLabelText('Draft')).toHaveValue('');
   expect(screen.getByRole('status').textContent).toBe('');
+  // Ensure the old request is actually in flight before changing scope.
+  await waitFor(() => expect(sendCommand).toHaveBeenCalledTimes(2));
   sendCommand.mockResolvedValue('gs-group');
   options = { ...options, group: { id: 'group-one' } };
   rerender(view());

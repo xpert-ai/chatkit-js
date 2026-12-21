@@ -24,7 +24,7 @@ type ChatModelsOptions = Pick<
 > &
   Pick<
     ReturnType<typeof useChatEnvironment>,
-    'composer' | 'missingConfig' | 'stream'
+    'composer' | 'missingConfig' | 'stream' | 'deferCatalogReads'
   > &
   Pick<ReturnType<typeof useChatHost>, 'sendParentEvent'>;
 
@@ -38,6 +38,7 @@ export function useChatModels({
   setSelectedModelId,
   selectedModelIdRef,
   missingConfig,
+  deferCatalogReads,
   modelClient,
   sendParentEvent,
   availableModels,
@@ -95,7 +96,7 @@ export function useChatModels({
     setAvailableModels([]);
     setHostedModelCatalog(null);
     setSelectedModelId?.(null);
-    if (missingConfig || !modelAssistantId) return;
+    if (deferCatalogReads || missingConfig || !modelAssistantId) return;
 
     const assistants = modelClient.assistants;
     if (typeof assistants?.getModels !== 'function') return;
@@ -143,6 +144,7 @@ export function useChatModels({
     return () => abortController.abort();
   }, [
     composer?.models,
+    deferCatalogReads,
     missingConfig,
     modelAssistantId,
     modelClient,

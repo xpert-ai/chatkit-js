@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, assert, describe, expect, it, vi } from 'vitest';
 import { useHostCredentials } from './useHostCredentials';
 
 function deferred<T>() {
@@ -26,8 +26,9 @@ describe('host credential lifecycle', () => {
       }),
     );
     expect(result.current.isClientSecretInitializing).toBe(true);
-    const first = result.current.getClientSecret!();
-    const second = result.current.getClientSecret!();
+    assert.isDefined(result.current.getClientSecret);
+    const first = result.current.getClientSecret();
+    const second = result.current.getClientSecret();
     expect(first).toBe(second);
     expect(sendCommand).toHaveBeenCalledOnce();
     await act(async () =>
@@ -56,7 +57,8 @@ describe('host credential lifecycle', () => {
         }),
       { initialProps: { assistantId: 'a' } },
     );
-    const response = result.current.getClientSecret!();
+    assert.isDefined(result.current.getClientSecret);
+    const response = result.current.getClientSecret();
     const rejection = expect(response).rejects.toMatchObject({
       name: 'AbortError',
     });
@@ -105,6 +107,7 @@ describe('host credential lifecycle', () => {
       { wrapper: React.StrictMode },
     );
     await waitFor(() => expect(result.current.clientSecret).toBe('cs-x-a'));
+    expect(sendCommand).toHaveBeenCalledOnce();
     expect(result.current.isClientSecretInitializing).toBe(false);
   });
 
@@ -144,7 +147,8 @@ it('preserves resolved Assistant identity and organization for legacy string ref
     expect(result.current.resolvedXpertId).toBe('resolved-assistant'),
   );
   await act(async () => {
-    await result.current.getClientSecret!();
+    assert.isDefined(result.current.getClientSecret);
+    await result.current.getClientSecret();
   });
   expect(result.current.clientSecret).toBe('cs-x-refreshed');
   expect(result.current.resolvedXpertId).toBe('resolved-assistant');

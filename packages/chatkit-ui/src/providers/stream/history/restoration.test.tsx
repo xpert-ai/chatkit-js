@@ -16,6 +16,29 @@ import {
 describe('thread history restoration', () => {
   setupHistoryTests();
 
+  it('uses a complete inline conversation even without legacy metadata', async () => {
+    const conversation = { id: 'inline', projectId: 'saved-project' };
+    mocks.getThread.mockResolvedValue({ conversation });
+    render(provider('thread-1'));
+    await waitFor(() => expect(stream.historyLoad.status).toBe('loaded'));
+    expect(stream.conversationId).toBe('inline');
+    expect(stream.projectId).toBe('saved-project');
+    expect(mocks.searchConversations).not.toHaveBeenCalled();
+    expect(mocks.getConversation).not.toHaveBeenCalled();
+  });
+
+  it('falls back to thread search when the inline conversation has no id', async () => {
+    mocks.getThread.mockResolvedValue({ conversation: { id: ' ' } });
+    mocks.searchConversations.mockResolvedValueOnce({
+      items: [{ id: 'found', projectId: 'saved-project' }],
+    });
+    render(provider('thread-1'));
+    await waitFor(() => expect(stream.historyLoad.status).toBe('loaded'));
+    expect(mocks.searchConversations).toHaveBeenCalledOnce();
+    expect(stream.conversationId).toBe('found');
+    expect(stream.projectId).toBe('saved-project');
+  });
+
   it('shares thread metadata and the first control snapshot without waiting for run discovery', async () => {
     const runs = deferred<never[]>();
     mocks.listRuns.mockReturnValue(runs.promise);
@@ -57,11 +80,11 @@ describe('thread history restoration', () => {
     expect(mocks.searchConversations).not.toHaveBeenCalled();
     expect(mocks.getConversation).not.toHaveBeenCalled();
     expect(mocks.searchMessages).toHaveBeenCalledOnce();
-    await expect(stream.readThreadControl!('thread-1')).resolves.toEqual(
+    await expect(stream.readThreadControl?.('thread-1')).resolves.toEqual(
       controlView,
     );
     expect(mocks.getControlView).not.toHaveBeenCalled();
-    await expect(stream.readThreadControl!('thread-1')).resolves.toMatchObject({
+    await expect(stream.readThreadControl?.('thread-1')).resolves.toMatchObject({
       revision: '2',
     });
     expect(mocks.getControlView).toHaveBeenCalledOnce();
@@ -69,14 +92,14 @@ describe('thread history restoration', () => {
   });
 
   it('reveals history and the view scope while sandbox discovery is still pending', async () => {
-    const services = deferred<void>();
+    const services = deferred<undefined>();
     mocks.refreshServices.mockReturnValue(services.promise);
     render(provider('thread-1'));
     await waitFor(() => expect(mocks.refreshServices).toHaveBeenCalled());
     await waitFor(() => expect(stream.historyLoad.status).toBe('loaded'));
     expect(stream.runtimeScopeReady).toBe(true);
     expect(stream.messages).toHaveLength(2);
-    await act(async () => services.resolve());
+    await act(async () => services.resolve(undefined));
   });
 
   it('keeps history and views available when background sandbox discovery fails', async () => {
@@ -103,13 +126,14 @@ describe('thread history restoration', () => {
     await waitFor(() => expect(stream.historyLoad.status).toBe('loaded'));
     const accepted = vi.fn();
     const resolved = vi.fn();
-    const response = deferred<void>();
-    const finished = deferred<void>();
+    const response = deferred<undefined>();
+    const finished = deferred<undefined>();
     mocks.runStream.mockImplementation(
       async function* (_thread, _assistant, options) {
         await response.promise;
         options.onRunCreated({ run_id: 'run-1', thread_id: 'thread-1' });
         await finished.promise;
+        yield* [];
       },
     );
     let run!: Promise<void>;
@@ -126,11 +150,11 @@ describe('thread history restoration', () => {
     });
     expect(resolved).toHaveBeenCalledOnce();
     expect(accepted).not.toHaveBeenCalled();
-    await act(async () => response.resolve());
+    await act(async () => response.resolve(undefined));
     expect(accepted).toHaveBeenCalledOnce();
     expect(stream.isLoading).toBe(true);
     await act(async () => {
-      finished.resolve();
+      finished.resolve(undefined);
       await run;
     });
   });
@@ -168,7 +192,7 @@ describe('thread history restoration', () => {
     await waitFor(() => expect(stream.historyLoad.status).toBe('loaded'));
     const accepted = vi.fn();
     mocks.runStream.mockImplementation(async function* () {
-      throw new Error('HTTP 409 resume rejected');
+      yield Promise.reject(new Error('HTTP 409 resume rejected'));
     });
     await act(async () => {
       await expect(
@@ -222,6 +246,8 @@ describe('thread history restoration', () => {
     expect(snapshots[0].ready).toBe(false);
     await waitFor(() => expect(mocks.searchMessages).toHaveBeenCalledOnce());
     expect(stream.runtimeScopeReady).toBe(false);
+    expect(stream.viewDiscoveryReady).toBe(true);
+    expect(stream.projectId).toBe('saved-project');
     await act(async () => messages.resolve(history('thread-1')));
     await waitFor(() => expect(stream.runtimeScopeReady).toBe(true));
     expect(snapshots.filter((snapshot) => snapshot.ready)).not.toHaveLength(0);

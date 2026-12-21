@@ -1,4 +1,8 @@
 {
+    "startup": {
+        "loadFailed": "The chat interface could not load.",
+        "reload": "Reload"
+    },
     "widget": {
         "resumeUnconfirmed": "Card submitted. Unable to confirm whether the conversation resumed.",
         "checkAndResume": "Check status and continue",
@@ -238,6 +242,19 @@
             "clientCommandUnavailable": "No handler is configured for client command {{commandKey}}."
         },
         "externalAssistants": {
+            "backgroundTasks": "Background tasks",
+            "closeTasks": "Close background tasks",
+            "attempt": "{{name}} · Attempt {{count}}",
+            "verdict": {
+                "accepted": "Accepted",
+                "already_completed": "Previously completed",
+                "not_claimed": "Unclaimed",
+                "blocked": "Blocked",
+                "failed": "Not accepted",
+                "incomplete": "Incomplete"
+            },
+            "backParent": "Back to parent run",
+            "allRuns": "All runs",
             "worker": {
                 "fork": "Inherited history",
                 "task": "Task only",
@@ -251,8 +268,8 @@
                 "unknown": "Outcome unconfirmed",
                 "incomplete": "Partial activity"
             },
-            "runsTitle": "Agent runs",
-            "closeRuns": "Close agent runs",
+            "runsTitle": "Sub-agents",
+            "closeRuns": "Close sub-agents",
             "subAgent": "Sub-agent",
             "mainChat": "Main chat",
             "previousRun": "Previous run",
@@ -266,10 +283,15 @@
             "cancelling": "Cancelling…",
             "cancelRequested": "Cancellation requested",
             "cancelFailed": "Could not cancel the execution. Please try again.",
-            "title": "External assistants",
+            "title": "Experts",
+            "activeGroup": "Active · {{count}}",
+            "completedGroup": "Completed · {{count}}",
+            "noRecentActivity": "No recent activity",
+            "groupSummary": "{{total}} sub-agents · {{completed}} completed · {{running}} running",
+            "replyFrom": "Received a reply from {{name}}",
             "openRun": "View execution: {{name}}",
             "back": "Back to executions",
-            "close": "Close external assistants",
+            "close": "Close experts",
             "empty": "No external assistant executions in this conversation.",
             "noMessages": "No messages yet.",
             "unavailable": "This execution is no longer available in the current conversation."

@@ -7,6 +7,7 @@ import { requestAborted } from '../lib/request-abort';
 import type { ParentMessenger } from '../providers/ParentMessenger';
 
 type CredentialScope = {
+  sendCommand: ParentMessenger['sendCommand'];
   value: ResolvedClientSecret | null;
   resolvedXpertId?: string;
   pending: Promise<ResolvedClientSecret> | null;
@@ -40,6 +41,7 @@ export function useHostCredentials({
         initialBinding.current === binding && initialClientSecret.trim()
           ? { secret: initialClientSecret }
           : null,
+      sendCommand,
       pending: null,
       active: true,
       generation: 0,
@@ -52,7 +54,7 @@ export function useHostCredentials({
     if (!scope.active) return Promise.reject(requestAborted());
     if (scope.pending) return scope.pending;
     const generation = scope.generation;
-    const request = sendCommand(
+    const request = scope.sendCommand(
       'onGetClientSecret',
       scope.value?.secret ?? null,
     )
@@ -76,19 +78,24 @@ export function useHostCredentials({
       });
     scope.pending = request;
     return request;
-  }, [scope, sendCommand]);
+  }, [scope]);
 
   useEffect(() => {
     scope.active = true;
     const generation = scope.generation;
     if (isParentAvailable) {
-      void refresh().catch((error) => {
+      // The first StrictMode mount is discarded synchronously. Share the
+      // surviving bootstrap with any history read started in this turn.
+      queueMicrotask(() => {
         if (!scope.active || scope.generation !== generation) return;
-        scope.finished = true;
-        render();
-        if (!(error instanceof Error && error.name === 'AbortError')) {
-          console.warn('[chatkit-ui] Failed to fetch client secret:', error);
-        }
+        void refresh().catch((error) => {
+          if (!scope.active || scope.generation !== generation) return;
+          scope.finished = true;
+          render();
+          if (!(error instanceof Error && error.name === 'AbortError')) {
+            console.warn('[chatkit-ui] Failed to fetch client secret:', error);
+          }
+        });
       });
     }
     return () => {

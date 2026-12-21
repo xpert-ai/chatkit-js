@@ -17,6 +17,7 @@ import {
 const workerSchema = z.object({
   context: z.enum(['fork', 'task']),
   returnMode: z.enum(['sync', 'async']),
+  continuationExecutionId: z.string().trim().min(1).optional(),
   notification: z
     .enum(['running', 'waiting', 'pending', 'received', 'blocked', 'unknown'])
     .optional(),
@@ -40,7 +41,32 @@ const workerSchema = z.object({
     .max(100)
     .optional(),
 });
+export const agentCallSchema = z.object({
+  type: z.literal('agent_call'),
+  id: z.string().min(1),
+  executionId: z.string().min(1),
+  runId: z.string().min(1),
+  invocationKind: z.enum(['sub_agent', 'external_assistant']),
+  sourceToolCallId: z.string().optional(),
+});
+const activitySchema = z.object({
+  preview: z.string(),
+  createdAt: z.string(),
+  type: z.enum(['message', 'tool', 'result']),
+});
 export type AgentRunInfo = {
+  backgroundTask?: {
+    conversationId: string;
+    threadId: string;
+    attempt: number;
+    verdict?: string;
+  };
+  transcriptVersion?: number;
+  taskTitle?: string;
+  parentRunId?: string;
+  rootRunId?: string;
+  anchorMessageId?: string;
+  lastActivity?: z.infer<typeof activitySchema>;
   worker?: z.infer<typeof workerSchema>;
   businessOutcome?: TAgentExecutionOutcome;
   id: string;
@@ -223,10 +249,21 @@ export function normalizeAgentRunInfo(
   const startedAt = readTrimmedString(value.startedAt);
   const endedAt = readTrimmedString(value.endedAt);
   const metadata = isRecord(value.metadata) ? value.metadata : undefined;
+  const label = value.taskTitle ?? metadata?.taskTitle;
+  const taskTitle =
+    typeof label === 'string' &&
+    label.length <= 120 &&
+    !/[\p{Cc}\p{Cf}]/u.test(label)
+      ? label.trim().replace(/\s+/g, ' ')
+      : undefined;
+  const parentRunId = readTrimmedString(value.parentRunId);
+  const rootRunId = readTrimmedString(value.rootRunId);
+  const anchorMessageId = readTrimmedString(value.anchorMessageId);
   const businessOutcome = parseAgentExecutionOutcome(
     value.businessOutcome ?? metadata?.businessOutcome,
   );
   const invocationKind = value.invocationKind ?? metadata?.invocationKind;
+  const activity = activitySchema.safeParse(value.lastActivity);
   const worker = workerSchema.safeParse(value.worker ?? metadata?.worker);
   const sourceToolCallId =
     readTrimmedString(value.sourceToolCallId) ??
@@ -244,6 +281,10 @@ export function normalizeAgentRunInfo(
 
   return {
     id,
+    ...(typeof value.transcriptVersion === 'number'
+      ? { transcriptVersion: value.transcriptVersion }
+      : {}),
+    ...(activity.success ? { lastActivity: activity.data } : {}),
     ...(businessOutcome ? { businessOutcome } : {}),
     ...(value.isRoot === true ? { isRoot: true } : {}),
     ...(invocationKind === 'sub_agent' && worker.success
@@ -263,6 +304,10 @@ export function normalizeAgentRunInfo(
     ...(xpertName ? { xpertName } : {}),
     ...(avatar ? { avatar } : {}),
     ...(title ? { title } : {}),
+    ...(taskTitle ? { taskTitle } : {}),
+    ...(parentRunId ? { parentRunId } : {}),
+    ...(rootRunId ? { rootRunId } : {}),
+    ...(anchorMessageId ? { anchorMessageId } : {}),
     ...(status ? { status } : {}),
     ...(elapsedTime !== undefined ? { elapsedTime } : {}),
     ...(value.error !== undefined ? { error: value.error } : {}),
@@ -324,6 +369,10 @@ export function mergeAgentRunInfo(
     xpertName: incoming.xpertName ?? previous.xpertName,
     avatar: incoming.avatar ?? previous.avatar,
     title: incoming.title ?? previous.title,
+    taskTitle: incoming.taskTitle ?? previous.taskTitle,
+    parentRunId: incoming.parentRunId ?? previous.parentRunId,
+    rootRunId: incoming.rootRunId ?? previous.rootRunId,
+    anchorMessageId: incoming.anchorMessageId ?? previous.anchorMessageId,
     status: incoming.status ?? previous.status,
     businessOutcome: incoming.businessOutcome ?? previous.businessOutcome,
     elapsedTime: incoming.elapsedTime ?? previous.elapsedTime,

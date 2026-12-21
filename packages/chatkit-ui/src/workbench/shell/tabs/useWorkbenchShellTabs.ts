@@ -1,3 +1,4 @@
+import { BACKGROUND_TASKS_VIEW_KEY } from '../../agent-runs/background-task';
 import * as React from 'react';
 import { createMessageId } from '../../../lib/utils';
 import { EXTERNAL_ASSISTANTS_VIEW_KEY } from '../../external-assistant/external-assistant-runs';
@@ -16,6 +17,7 @@ import type { useWorkbenchSideChat } from '../side-chat/useWorkbenchSideChat';
 
 type WorkbenchShellTabsOptions = {
   native: ReturnType<typeof useNativeWorkbench>;
+  backgroundOpen?: boolean;
   externalViewOpen: boolean;
   sideChats: ReturnType<typeof useWorkbenchSideChat>;
   previews: ReturnType<typeof useWorkbenchPages>['previews'];
@@ -36,6 +38,7 @@ type WorkbenchShellTabsOptions = {
 
 export function useWorkbenchShellTabs({
   native,
+  backgroundOpen,
   externalViewOpen,
   sideChats,
   previews,
@@ -56,6 +59,7 @@ export function useWorkbenchShellTabs({
   const availableTabKeys = React.useMemo(
     () => [
       ...native.tabs.map((tab) => tab.key),
+      ...(backgroundOpen ? [BACKGROUND_TASKS_VIEW_KEY] : []),
       ...(externalViewOpen ? [EXTERNAL_ASSISTANTS_VIEW_KEY] : []),
       ...sideChats.sessions
         .filter((session) => session.opened)
@@ -66,6 +70,7 @@ export function useWorkbenchShellTabs({
     ],
     [
       native.tabs,
+      backgroundOpen,
       externalViewOpen,
       sideChats.sessions,
       previews,

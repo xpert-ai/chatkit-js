@@ -45,6 +45,10 @@
     "refreshFailed": "操作已提交，未能讀取最新卡片。",
     "refresh": "重新讀取"
   },
+  "startup": {
+    "loadFailed": "聊天介面載入失敗。",
+    "reload": "重新載入"
+  },
   "group": {
     "snapshotResource": {
       "record": "業務記錄",
@@ -99,6 +103,22 @@
       "previous": "上一頁",
       "next": "下一頁",
       "wordPreview": "僅預覽內文和表格。請下載原始檔案查看圖片和完整排版。"
+    },
+    "externalAssistants": {
+      "backgroundTasks": "背景任務",
+      "closeTasks": "關閉背景任務",
+      "attempt": "{{name}} · 第 {{count}} 次",
+      "verdict": {
+        "accepted": "已驗收",
+        "already_completed": "先前已完成",
+        "not_claimed": "未領取",
+        "blocked": "受阻",
+        "failed": "未驗收",
+        "incomplete": "未完成"
+      },
+      "backParent": "返回上層執行",
+      "allRuns": "全部記錄",
+      "replyFrom": "收到 {{name}} 的回覆"
     },
     "composer": {
       "shortcuts": "快捷指令",

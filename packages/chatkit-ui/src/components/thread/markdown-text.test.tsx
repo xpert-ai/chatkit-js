@@ -117,10 +117,11 @@ describe('MarkdownText', () => {
     }));
   });
 
-  it('keeps non-mermaid fenced code blocks on the regular code path', () => {
+  it('keeps non-mermaid fenced code blocks on the regular code path', async () => {
     const { container } = renderMarkdown('```ts\nconst answer = 42;\n```');
 
     expect(container).toHaveTextContent('const answer = 42;');
+    await screen.findByText('const answer = 42;', { selector: 'pre' });
     expect(screen.queryByText('Mermaid')).not.toBeInTheDocument();
     expect(mermaidMock.render).not.toHaveBeenCalled();
   });

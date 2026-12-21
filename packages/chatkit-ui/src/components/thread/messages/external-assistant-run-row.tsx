@@ -2,7 +2,6 @@ import * as React from 'react';
 import {
   Bot,
   ChevronRight,
-  Clock3,
 } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import type { AgentRunInfo } from '../../../lib/agent-runs';
 import {
@@ -15,17 +14,54 @@ import { cn } from '../../../lib/utils';
 import { formatStepDuration, getAgentRunStatusConfig } from './agent-run-group';
 import { ChatkitAvatar } from '../../ui/chatkit-avatar';
 import { ExternalAssistantCancelButton } from './external-assistant-cancel-button';
+import { resolveExternalAssistantAvatar } from './external-assistant-avatar';
 
-export function ExternalAssistantAvatar({ info }: { info: AgentRunInfo }) {
+export function ExternalAssistantAvatar({
+  info,
+  className,
+}: {
+  info: AgentRunInfo;
+  className?: string;
+}) {
   const { t } = useChatkitTranslation();
-  return info.avatar ? (
+  const avatar = resolveExternalAssistantAvatar(info);
+  return avatar ? (
     <ChatkitAvatar
-      avatar={info.avatar}
+      avatar={avatar}
       label={getAgentRunTitle(info, t('message.agentRun.defaultTitle')) ?? ''}
-      className="size-5 shrink-0"
+      className={cn('size-5 shrink-0', className)}
     />
   ) : (
-    <Bot className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+    <Bot
+      className={cn('size-4 shrink-0 text-muted-foreground', className)}
+      aria-hidden="true"
+    />
+  );
+}
+
+export function SubAgentReplySource({
+  info,
+  onOpen,
+}: {
+  info: AgentRunInfo;
+  onOpen: (id: string) => void;
+}) {
+  const { t } = useChatkitTranslation();
+  const name = getAgentRunTitle(info, t('message.agentRun.defaultTitle'));
+  const label = t('workbench.externalAssistants.replyFrom', { name });
+  return (
+    <button
+      type="button"
+      data-sub-agent-reply={info.id}
+      onClick={() => onOpen(info.id)}
+      aria-label={label}
+      title={t('workbench.externalAssistants.openRun', { name })}
+      className="inline-flex min-w-0 max-w-full items-center gap-2 rounded-chat-item px-1.5 py-1 text-sm text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <ExternalAssistantAvatar info={info} />
+      <span className="truncate">{label}</span>
+      <ChevronRight aria-hidden="true" className="size-3.5 shrink-0" />
+    </button>
   );
 }
 
@@ -64,7 +100,6 @@ export function AgentRunStatus({ info }: { info: AgentRunInfo }) {
       })}
       {duration !== null && (
         <>
-          <Clock3 className="ml-1 h-3 w-3" aria-hidden="true" />
           <span className="tabular-nums">{formatStepDuration(duration)}</span>
         </>
       )}
@@ -90,6 +125,7 @@ export function ExternalAssistantRunRow({
   return (
     <div
       className="flex min-w-0 items-center gap-2"
+      data-agent-call-id={info.id}
       data-invocation-kind={info.invocationKind}
     >
       <button
@@ -99,11 +135,6 @@ export function ExternalAssistantRunRow({
         className="group flex min-w-0 flex-1 items-center gap-2 rounded-chat-item p-[calc(0.5rem*var(--chat-density-scale,1))] text-left text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <ExternalAssistantAvatar info={info} />
-        {info.invocationKind === 'sub_agent' && (
-          <span className="shrink-0 text-xs text-muted-foreground">
-            {t('workbench.externalAssistants.subAgent')}
-          </span>
-        )}
         <span className="min-w-0 flex-1 truncate text-sm font-medium">
           {title}
         </span>

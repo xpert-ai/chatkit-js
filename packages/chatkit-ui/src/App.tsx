@@ -1,25 +1,21 @@
-import type { XpertProjectTypeRef } from '@xpert-ai/xpert-sdk';
 import * as React from 'react';
+import { failStartupImport } from './StartupBoundary';
 import type { ChatKitOptions, ProjectSelection } from '@xpert-ai/chatkit-types';
-import { A2UIProvider } from '@xpert-ai/a2ui-react';
-import {
-  ProjectCreationChat,
-  type ProjectCreationEntry,
-} from './components/chat/ProjectCreationChat';
+import type { ProjectCreationEntry } from './components/chat/ProjectCreationChat';
 import type { ProjectCreationNavigation } from './workbench/useProjectCreationEntry';
-import { Chat } from './components/chat';
 import { StreamProvider } from './providers/Stream';
-import { AssistantInfoProvider } from './providers/AssistantInfo';
 import { ThemeProvider } from './providers/Theme';
 import { getLanguage, setLanguage } from './i18n';
 import { useParentMessenger } from './hooks/useParentMessenger';
 import { useWorkbenchNavigation } from './workbench/useWorkbenchNavigation';
 import { useWindowDragRegions } from './hooks/useWindowDragRegions';
-import { GroupConversationProvider } from './components/group/GroupConversationProvider';
-import { WorkbenchShell } from './workbench/WorkbenchShell';
 import type { ChatProps } from './components/chat/types';
 import type { ResolvedClientSecret } from './lib/client-secret';
 import type { ProjectConversationRequest } from './providers/stream/history/useProjectConversation';
+
+const AppSurface = React.lazy(() =>
+  import('./AppSurface').catch(failStartupImport),
+);
 
 export type AppProps = {
   options?: ChatKitOptions | null;
@@ -38,7 +34,7 @@ export function App({
   isClientSecretInitializing = false,
   getClientSecret,
 }: AppProps) {
-  const { isParentAvailable, sendCommand, sendEvent } = useParentMessenger();
+  const { isParentAvailable, sendEvent } = useParentMessenger();
   useWindowDragRegions(options?.header?.windowDrag === true);
   const navigation = useWorkbenchNavigation(options, organizationId);
   const apiKey =
@@ -78,13 +74,20 @@ export function App({
   const hostedApi =
     options?.api && 'getClientSecret' in options.api ? options.api : null;
   const configuredProjectId = hostedApi?.projectId ?? null;
-  const configuredSelection: ProjectSelection | undefined =
-    options?.composer?.projects?.selection ??
-    (configuredProjectId
-      ? { mode: 'existing', projectId: configuredProjectId }
-      : options?.composer?.projects?.autoNewEnabled
-        ? { mode: 'auto-new' }
-        : undefined);
+  const configuredSelection = React.useMemo<ProjectSelection | undefined>(
+    () =>
+      options?.composer?.projects?.selection ??
+      (configuredProjectId
+        ? { mode: 'existing', projectId: configuredProjectId }
+        : options?.composer?.projects?.autoNewEnabled
+          ? { mode: 'auto-new' }
+          : undefined),
+    [
+      configuredProjectId,
+      options?.composer?.projects?.selection,
+      options?.composer?.projects?.autoNewEnabled,
+    ],
+  );
   const configuredSelectionKey = JSON.stringify(configuredSelection);
   const projectsEnabled =
     Boolean(hostedApi) && options?.composer?.projects?.enabled === true;
@@ -129,7 +132,7 @@ export function App({
   React.useEffect(() => {
     if (configuredSelection?.mode === 'existing')
       setCreationNavigation(undefined);
-  }, [configuredSelectionKey]);
+  }, [configuredSelectionKey, configuredSelection?.mode]);
   const [workbenchRequestContext, setWorkbenchRequestContext] = React.useState<
     Record<string, unknown>
   >({});
@@ -217,132 +220,108 @@ export function App({
     [sendEvent],
   );
 
-  const ChatComponent = activeOptions?.group ? Chat : ProjectCreationChat;
-  const chat = (
-    <ChatComponent
-      key={JSON.stringify([
-        runtimeKey,
-        activeProjectId,
-        projectSelection?.mode,
-      ])}
-      className="flex-1"
-      clientSecret={apiKey}
-      refreshClientSecret={getClientSecret}
-      options={activeOptions}
-      isClientSecretInitializing={isClientSecretInitializing}
-      projectSelection={navigation.session ? undefined : projectSelection}
-      activeProjectId={
-        navigation.session
-          ? (navigation.session.projectId ?? undefined)
-          : (activeProjectId ?? undefined)
-      }
-      projectsEnabled={
-        projectsEnabled &&
-        (!navigation.session || Boolean(navigation.session.projectId))
-      }
-      connectorsEnabled={connectorsEnabled}
-      onProjectChange={handleProjectChange}
-      creationEnabled={projectCreationEnabled && !navigation.session}
-      onProjectEntry={handleProjectEntry}
-      onConnectorsChange={handleConnectorsChange}
-    />
+  // Start the surface download on the first render. The provider outside
+  // Suspense can restore this thread while the renderers are still loading.
+  const surface = (
+    <React.Suspense fallback={null}>
+      <AppSurface
+        chatKey={JSON.stringify([
+          runtimeKey,
+          activeProjectId,
+          projectSelection?.mode,
+        ])}
+        chatProps={{
+          className: 'flex-1',
+          clientSecret: apiKey,
+          refreshClientSecret: getClientSecret,
+          options: activeOptions,
+          isClientSecretInitializing,
+          projectSelection: navigation.session ? undefined : projectSelection,
+          activeProjectId: navigation.session
+            ? (navigation.session.projectId ?? undefined)
+            : (activeProjectId ?? undefined),
+          projectsEnabled:
+            projectsEnabled &&
+            (!navigation.session || Boolean(navigation.session.projectId)),
+          connectorsEnabled,
+          onProjectChange: handleProjectChange,
+          creationEnabled: projectCreationEnabled && !navigation.session,
+          onProjectEntry: handleProjectEntry,
+          onConnectorsChange: handleConnectorsChange,
+        }}
+        shellProps={{
+          options: activeOptions,
+          locale: requestLocale,
+          onRequestContextChange: handleWorkbenchRequestContextChange,
+          onNavigate: navigation.navigate,
+          initialNavigation: activeOptions?.group
+            ? undefined
+            : navigation.request,
+          projectCreation:
+            activeOptions?.group || navigation.session
+              ? undefined
+              : creationNavigation,
+          initializing: isClientSecretInitializing,
+        }}
+        workbenchEnabled={workbenchEnabled}
+      />
+    </React.Suspense>
   );
 
   return (
     <ThemeProvider theme={theme}>
       <div className="flex h-screen">
-        <A2UIProvider
-          onAction={(action) => {
-            if (isParentAvailable)
-              sendCommand('onWidgetAction', {
-                action: action.actionId,
-                widgetItem: action.context,
-              });
-          }}
-        >
-          {activeOptions?.group ? (
-            <GroupConversationProvider
-              key={activeOptions.group.id}
-              workbench
-              options={activeOptions}
-              clientSecret={apiKey}
-              refreshClientSecret={getClientSecret}
-            >
-              <WorkbenchShell
-                options={activeOptions}
-                locale={requestLocale}
-                onRequestContextChange={handleWorkbenchRequestContextChange}
-                onNavigate={navigation.navigate}
-                initializing={isClientSecretInitializing}
-              >
-                {chat}
-              </WorkbenchShell>
-            </GroupConversationProvider>
-          ) : (
-            <StreamProvider
-              runtimeKey={runtimeKey}
-              threadStateMode={
-                isParentAvailable || navigation.session ? 'memory' : 'url'
-              }
-              apiKey={apiKey}
-              organizationId={
-                navigation.session?.organizationId ?? organizationId
-              }
-              getClientSecret={navigation.refresh ?? getClientSecret}
-              apiUrl={options?.api.apiUrl || apiUrl}
-              xpertId={
-                navigation.session?.assistantId ||
-                options?.api.xpertId ||
-                resolvedXpertId ||
-                xpertId
-              }
-              projectId={
-                navigation.session
-                  ? (navigation.session.projectId ?? undefined)
-                  : (activeProjectId ?? undefined)
-              }
-              projectSelection={
-                navigation.session ? undefined : projectSelection
-              }
-              projectConversationRequest={
-                !navigation.session &&
-                projectConversationRequest?.binding === projectBinding
-                  ? projectConversationRequest.request
-                  : null
-              }
-              initialThread={
-                navigation.session
-                  ? navigation.session.threadId
-                  : scopedInitialThread
-              }
-              locale={requestLocale}
-              resumeContext={navigation.session ? undefined : options?.request?.context}
-              additionalContext={
-                workbenchEnabled ? workbenchRequestContext : undefined
-              }
-            >
-              <AssistantInfoProvider>
-                {workbenchEnabled ? (
-                  <WorkbenchShell
-                    options={activeOptions}
-                    locale={requestLocale}
-                    onRequestContextChange={handleWorkbenchRequestContextChange}
-                    onNavigate={navigation.navigate}
-                    initialNavigation={navigation.request}
-                    projectCreation={
-                      navigation.session ? undefined : creationNavigation
-                    }
-                    initializing={isClientSecretInitializing}
-                  >
-                    {chat}
-                  </WorkbenchShell>
-                ) : (
-                  chat
-                )}
-              </AssistantInfoProvider>
-            </StreamProvider>
-          )}
-        </A2UIProvider>
+        {activeOptions?.group ? (
+          surface
+        ) : (
+          <StreamProvider
+            agentTranscripts={
+              options?.workbench?.externalAssistants?.enabled !== false
+            }
+            runtimeKey={runtimeKey}
+            threadStateMode={
+              isParentAvailable || navigation.session ? 'memory' : 'url'
+            }
+            apiKey={apiKey}
+            organizationId={
+              navigation.session?.organizationId ?? organizationId
+            }
+            getClientSecret={navigation.refresh ?? getClientSecret}
+            apiUrl={options?.api.apiUrl || apiUrl}
+            xpertId={
+              navigation.session?.assistantId ||
+              options?.api.xpertId ||
+              resolvedXpertId ||
+              xpertId
+            }
+            projectId={
+              navigation.session
+                ? (navigation.session.projectId ?? undefined)
+                : (activeProjectId ?? undefined)
+            }
+            projectSelection={navigation.session ? undefined : projectSelection}
+            projectConversationRequest={
+              !navigation.session &&
+              projectConversationRequest?.binding === projectBinding
+                ? projectConversationRequest.request
+                : null
+            }
+            initialThread={
+              navigation.session
+                ? navigation.session.threadId
+                : scopedInitialThread
+            }
+            locale={requestLocale}
+            resumeContext={
+              navigation.session ? undefined : options?.request?.context
+            }
+            additionalContext={
+              workbenchEnabled ? workbenchRequestContext : undefined
+            }
+          >
+            {surface}
+          </StreamProvider>
+        )}
       </div>
     </ThemeProvider>
   );

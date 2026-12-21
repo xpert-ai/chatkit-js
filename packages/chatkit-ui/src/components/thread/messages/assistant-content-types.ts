@@ -7,6 +7,7 @@ export type AssistantContentRenderOptions = {
   hiddenOrders?: Set<number>;
   collapseProcess?: boolean;
   processPrefix?: React.ReactNode;
+  replySource?: React.ReactNode;
   isStreaming?: boolean;
   isReasoning?: boolean;
   isThreadRunning?: boolean;

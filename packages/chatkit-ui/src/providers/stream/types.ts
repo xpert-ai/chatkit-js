@@ -136,6 +136,8 @@ export type StreamContextType = {
   projectScopeResolved?: boolean;
   /** False while restoring a thread's conversation and Project scope. */
   runtimeScopeReady: boolean;
+  /** History has confirmed this thread's project. Only read-only discovery may start. */
+  viewDiscoveryReady?: boolean;
   apiKey: string;
   organizationId?: string;
   threadId: string | null;
@@ -189,6 +191,8 @@ export type StreamContextType = {
     threadId?: string,
   ) => Promise<ChatKitAIMessage[]>;
   loadMoreConversationMessages: () => Promise<ChatKitAIMessage[]>;
+  /** Missing for legacy servers, null if the subscription lost authorization. */
+  agentActivity?: AgentRunInfo[] | null;
   /** Reconcile an already-known execution without interrupting the parent stream. */
   reconcileAgentRun?: (threadId: string, run: AgentRunInfo) => void;
   submit: (

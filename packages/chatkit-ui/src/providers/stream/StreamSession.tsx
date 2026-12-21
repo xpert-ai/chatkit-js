@@ -47,6 +47,7 @@ import { useStreamSubmission } from './transport/useStreamSubmission';
 import { useStreamTransport } from './transport/useStreamTransport';
 export const StreamSession = ({
   children,
+  agentTranscripts,
   apiKey,
   organizationId,
   apiUrl,
@@ -65,6 +66,7 @@ export const StreamSession = ({
   getClientSecret,
 }: {
   children: ReactNode;
+  agentTranscripts?: boolean;
   apiKey: string;
   organizationId?: string;
   apiUrl: string;
@@ -107,6 +109,7 @@ export const StreamSession = ({
   const host = useStreamHost({ ...scope, hostIntegration });
   const credentials = useStreamCredentials({
     ...host,
+    agentTranscripts,
     ...runState,
     ...scope,
     apiKey,
@@ -321,7 +324,6 @@ export const StreamSession = ({
     ...transport,
     assistantId,
     hydrateConversationProject,
-    projectId,
     initialThread,
     apiUrl,
   });
@@ -345,7 +347,7 @@ export const StreamSession = ({
     scopeKey: readScopeKey,
   });
 
-  useThreadActivitySubscription({
+  const agentActivity = useThreadActivitySubscription({
     ...connection,
     ...messages,
     ...runState,
@@ -465,6 +467,15 @@ export const StreamSession = ({
     assistantId,
     projectId: conversationProject.projectId,
     projectScopeResolved: conversationProject.resolved,
+    viewDiscoveryReady: Boolean(
+      !bindingChanged &&
+        !isResolvingProjectConversation &&
+        host.historyLoad.status === 'loading' &&
+        scope.threadId === initialHistoryThread &&
+        scope.conversationId &&
+        conversationProject.fromHistory &&
+        conversationProject.projectId,
+    ),
     runtimeScopeReady:
       !bindingChanged &&
       !isResolvingProjectConversation &&
@@ -518,6 +529,7 @@ export const StreamSession = ({
     loadThread: threadLoading.loadThread,
     loadConversationMessages: history.loadConversationMessages,
     loadMoreConversationMessages: history.loadMoreConversationMessages,
+    agentActivity,
     reconcileAgentRun: reconcileExecution,
     submit: submission.submit,
     stop: controls.stop,

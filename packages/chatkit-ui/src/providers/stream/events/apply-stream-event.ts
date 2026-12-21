@@ -16,6 +16,7 @@ import type React from 'react';
 import {
   createAgentEventContent,
   isMiddlewareAgentRunInfo,
+  agentCallSchema,
   normalizeAgentRunInfo,
 } from '../../../lib/agent-runs';
 import { parseFollowUpConsumedEvent } from '../../../lib/follow-up-consumed';
@@ -343,6 +344,19 @@ export function applyStreamEvent(
       case ChatMessageEventTypeEnum.ON_AGENT_END: {
         const agentRun = normalizeAgentRunInfo(eventPayloadData, eventType);
         if (agentRun && !isMiddlewareAgentRunInfo(agentRun)) {
+          if (
+            eventType === ChatMessageEventTypeEnum.ON_AGENT_START &&
+            eventData &&
+            'agentCall' in eventData
+          ) {
+            const call = agentCallSchema.safeParse(eventData.agentCall);
+            if (call.success && call.data.runId === agentRun.id)
+              appendMessageComponent(
+                setValues,
+                call.data,
+                langGraphEventState.activeMessageId,
+              );
+          }
           upsertAgentRunOnMessages(
             setValues,
             agentRun,

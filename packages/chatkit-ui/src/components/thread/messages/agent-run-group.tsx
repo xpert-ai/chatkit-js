@@ -36,6 +36,8 @@ import {
 import { cn } from '../../../lib/utils';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip';
 import { AnimatedDisclosure } from '../../ui/animated-disclosure';
+import { ChatkitAvatar } from '../../ui/chatkit-avatar';
+import { resolveExternalAssistantAvatar } from './external-assistant-avatar';
 
 function safeJson(value: unknown) {
   try {
@@ -374,6 +376,7 @@ export function AgentRunGroup({
   const statusLabel = t(`message.agentRun.status.${statusConfig.labelKey}`, {
     defaultValue: node.info.status ?? statusConfig.labelKey,
   });
+  const avatar = resolveExternalAssistantAvatar(node.info);
   const detailsId = React.useId();
 
   React.useEffect(() => {
@@ -468,7 +471,15 @@ export function AgentRunGroup({
       >
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
-            <Bot className="h-4 w-4 shrink-0 text-muted-foreground/55 transition-colors group-hover/agent:text-muted-foreground" />
+            {avatar ? (
+              <ChatkitAvatar
+                avatar={avatar}
+                label={title ?? t('message.agentRun.defaultTitle')}
+                className="size-4 shrink-0"
+              />
+            ) : (
+              <Bot className="h-4 w-4 shrink-0 text-muted-foreground/55 transition-colors group-hover/agent:text-muted-foreground" />
+            )}
             <span className="min-w-0 max-w-[16rem] truncate text-sm font-medium text-foreground/65 transition-colors group-hover/agent:text-foreground">
               {title}
             </span>
@@ -484,7 +495,6 @@ export function AgentRunGroup({
             </span>
             {duration !== null ? (
               <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground/60 tabular-nums transition-colors group-hover/agent:text-muted-foreground">
-                <Clock3 className="h-3 w-3" />
                 {formatStepDuration(duration)}
               </span>
             ) : null}

@@ -54,10 +54,17 @@ export function createFetchWithClientSecretRefresh({
       init?.signal ?? (input instanceof Request ? input.signal : undefined),
       getScopeSignal?.(),
     ]);
+    // These reads are credential-scoped. The browser can serialize identical
+    // GET URLs across frames while it waits to see if a response is cacheable.
+    const request = input instanceof Request ? input : undefined;
+    const method = init?.method ?? request?.method ?? 'GET';
+    const cache = init?.cache ?? request?.cache ?? 'default';
+    const bypassCache = method.toUpperCase() === 'GET' && cache === 'default';
     const requestWithSecret = (clientSecret: ResolvedClientSecret) => {
       throwIfAborted(signal);
       return fetchFn(input, {
         ...init,
+        ...(bypassCache ? { cache: 'no-store' } : {}),
         signal,
         headers: withClientSecretHeaders(
           init?.headers ??

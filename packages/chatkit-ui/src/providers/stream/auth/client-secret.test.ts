@@ -25,6 +25,28 @@ describe('request language headers', () => {
 });
 
 describe('createFetchWithClientSecretRefresh', () => {
+  it('bypasses HTTP cache locks for concurrent authenticated reads only', async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(new Response());
+    const request = createFetchWithClientSecretRefresh({
+      fetchFn,
+      getCurrentClientSecret: () => ({ secret: 'cs-x' }),
+      refreshClientSecret: vi.fn(),
+    });
+    const url = 'https://example.com/threads/test';
+    await request(url);
+    await request(new Request(url));
+    await request(url, { method: 'POST' });
+    await request(url, { cache: 'reload' });
+    await request(new Request(url, { cache: 'no-cache' }));
+    expect(fetchFn.mock.calls.map(([, init]) => init?.cache)).toEqual([
+      'no-store',
+      'no-store',
+      undefined,
+      'reload',
+      undefined,
+    ]);
+  });
+
   it('adds the organization header to the initial request', async () => {
     const fetchFn = vi
       .fn<typeof fetch>()
@@ -75,6 +97,7 @@ describe('createFetchWithClientSecretRefresh', () => {
     expect(refreshClientSecret).toHaveBeenCalledTimes(1);
     expect(fetchFn).toHaveBeenCalledTimes(2);
 
+    expect(fetchFn.mock.calls[1]?.[1]?.cache).toBe('no-store');
     const retryHeaders = new Headers(fetchFn.mock.calls[1]?.[1]?.headers);
     expect(retryHeaders.get('Authorization')).toBe('Bearer cs-x-refreshed');
     expect(retryHeaders.get('x-api-key')).toBe('cs-x-refreshed');

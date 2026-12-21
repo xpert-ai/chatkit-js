@@ -1,7 +1,6 @@
 "use client";
 
 import * as Dialog from "@radix-ui/react-dialog";
-import mermaid from "mermaid";
 import {
   CheckIcon,
   Code2Icon,
@@ -355,6 +354,7 @@ function buildThemeVariables(palette: MermaidPalette): MermaidThemeVariables {
 }
 
 async function renderMermaidDiagram({
+  mermaid,
   code,
   host,
   id,
@@ -362,6 +362,7 @@ async function renderMermaidDiagram({
 }: {
   code: string;
   host: HTMLDivElement;
+  mermaid: typeof import("mermaid").default;
   id: string;
   palette: MermaidPalette;
 }) {
@@ -456,19 +457,22 @@ export function MermaidBlock({ code }: MermaidBlockProps) {
 
   React.useEffect(() => {
     let isActive = true;
+    const renderHost = renderHostRef.current;
 
     async function runRender() {
       const container = containerRef.current;
-      const renderHost = renderHostRef.current;
       if (!container || !renderHost) return;
 
       setIsRendering(true);
       setRenderError(null);
 
       try {
+        const { default: mermaid } = await import("mermaid");
+        if (!isActive) return;
         renderSequenceRef.current += 1;
 
         const svg = await renderMermaidDiagram({
+          mermaid,
           code: normalizedCode,
           host: renderHost,
           id: `mermaid-${diagramId}-${renderSequenceRef.current}`,
@@ -496,9 +500,7 @@ export function MermaidBlock({ code }: MermaidBlockProps) {
     return () => {
       isActive = false;
 
-      if (renderHostRef.current) {
-        renderHostRef.current.innerHTML = "";
-      }
+      if (renderHost) renderHost.innerHTML = "";
     };
   }, [diagramId, isDarkMode, normalizedCode, theme]);
 

@@ -6,7 +6,10 @@ import {
   mergeAgentRunInfo,
   normalizeAgentRunInfo,
 } from '../../../lib/agent-runs';
-import { AgentRunStatus } from './external-assistant-run-row';
+import {
+  AgentRunStatus,
+  ExternalAssistantRunRow,
+} from './external-assistant-run-row';
 
 beforeEach(() => setLanguage('zh-CN'));
 
@@ -73,5 +76,29 @@ describe('business result in execution rows', () => {
         businessOutcome: { ...businessOutcome, accepted: false },
       })?.businessOutcome,
     ).toBeUndefined();
+  });
+
+  it('keeps sub-agent rows compact without a role prefix or duration icon', () => {
+    const { container } = render(
+      <ExternalAssistantRunRow
+        info={{
+          id: 'child',
+          invocationKind: 'sub_agent',
+          title: '商务标协助理',
+          status: 'success',
+          elapsedTime: 5_000,
+        }}
+        onOpen={() => undefined}
+      />,
+    );
+
+    expect(screen.queryByText('子智能体')).not.toBeInTheDocument();
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent('已完成');
+    expect(status).toHaveTextContent('5.0s');
+    expect(status.querySelectorAll('svg')).toHaveLength(1);
+    expect(
+      container.querySelector('[data-invocation-kind="sub_agent"]'),
+    ).toBeInTheDocument();
   });
 });

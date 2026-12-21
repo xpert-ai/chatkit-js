@@ -6,9 +6,10 @@ import {
   normalizeChatkitAvatar,
 } from '../../components/ui/chatkit-avatar';
 import { ExternalAssistantCancelButton } from '../../components/thread/messages/external-assistant-cancel-button';
-import { ExecutionPath } from './ExecutionPath';
+import { executionPath, ExecutionPath } from './ExecutionPath';
 import { useCancelExternalAssistant } from './useCancelExternalAssistant';
-import { useExternalAssistantRunSync } from './useExternalAssistantRunSync';
+import { useAgentTranscript } from '../agent-runs/useAgentTranscript';
+import { useExternalAssistantRunSync } from '../agent-runs/legacy/useExternalAssistantRunSync';
 import type { AgentRunInfo } from '../../lib/agent-runs';
 import type { Client } from '@xpert-ai/xpert-sdk';
 import { useAssistantInfo } from '../../hooks/useAssistantInfo';
@@ -18,26 +19,28 @@ import {
   ArrowLeft,
   Bot,
 } from '@xpert-ai/chatkit-primitives/components/ui/icons';
+import { resolveExternalAssistantAvatar } from '../../components/thread/messages/external-assistant-avatar';
 import type { ChatKitOptions, ChatkitMessage } from '@xpert-ai/chatkit-types';
 import { MessageList } from '../../components/thread/MessageList';
 import {
   AgentRunStatus,
   ExternalAssistantAvatar,
-  ExternalAssistantRunRow,
 } from '../../components/thread/messages/external-assistant-run-row';
 import {
   getAgentRunTitle,
   isRunningRunStatus,
 } from '../../lib/agent-run-render-tree';
-import { isNearBottom } from '../../lib/scroll';
+import { useExecutionScroll } from './useExecutionScroll';
 import { cn } from '../../lib/utils';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
+import { ExternalAssistantRunList } from './ExternalAssistantRunList';
 import {
   toExternalAssistantMessages,
   type ExternalAssistantRun,
 } from './external-assistant-runs';
 
 export function ExternalAssistantView({
+  background = false,
   runs: sourceRuns,
   selectedId,
   onSelect,
@@ -57,11 +60,12 @@ export function ExternalAssistantView({
   conversation,
 }: {
   active?: boolean;
+  background?: boolean;
   conversation?: ChatGroupRuntimeView;
   runs: ExternalAssistantRun[];
   selectedId: string | null;
   onSelect: (id: string | null) => void;
-  onShowMessage?: (messageId: string) => void;
+  onShowMessage?: (messageId: string, runId: string) => void;
   messages: ChatkitMessage[];
   organizationId?: string;
   apiUrl?: string;
@@ -88,48 +92,53 @@ export function ExternalAssistantView({
   const isChild = !conversation && run?.info.invocationKind === 'sub_agent';
   const worker = isChild ? run.info.worker : undefined;
   const viewTitle = t(
-    !conversation &&
-      runs.some((item) => item.info.invocationKind === 'sub_agent')
-      ? 'workbench.externalAssistants.runsTitle'
-      : 'workbench.externalAssistants.title',
+    background
+      ? 'workbench.externalAssistants.backgroundTasks'
+      : !conversation &&
+          (run
+            ? isChild
+            : runs.some((item) => item.info.invocationKind === 'sub_agent'))
+        ? 'workbench.externalAssistants.runsTitle'
+        : 'workbench.externalAssistants.title',
   );
   const assistant = useAssistantInfo(
     client,
-    isExternal ? run.info.xpertId : undefined,
+    // Reading a delegated transcript does not grant access to the expert profile.
+    isExternal && run.info.transcriptVersion === undefined
+      ? run.info.xpertId
+      : undefined,
   );
   const presentation = resolveMessagePresentation(
     messagePresentation,
     readAssistantMessagePresentation(assistant?.config),
   );
-  const scrollRef = React.useRef<HTMLDivElement>(null);
-  const contentRef = React.useRef<HTMLDivElement>(null);
-  const followRef = React.useRef(true);
-  React.useLayoutEffect(() => {
-    followRef.current = true;
-  }, [selectedId]);
-  React.useLayoutEffect(() => {
-    const element = scrollRef.current;
-    if (active && element && followRef.current)
-      element.scrollTop = run ? element.scrollHeight : 0;
-  }, [run, active]);
-  React.useEffect(() => {
-    const content = contentRef.current;
-    if (!content || !active || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => {
-      if (scrollRef.current && followRef.current)
-        scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    });
-    observer.observe(content);
-    return () => observer.disconnect();
-  }, [selectedId, active]);
+  const path = run && executionPath(run, runs);
+  const parent = path?.ancestors.at(-1);
+  const { scrollRef, contentRef, followRef, onScroll } = useExecutionScroll(
+    threadId,
+    conversation?.conversationId ?? selectedId,
+    active,
+  );
   const title =
     conversation?.title ??
     (run
       ? getAgentRunTitle(run.info, t('message.agentRun.defaultTitle'))
       : viewTitle);
+  const detail = useAgentTranscript({
+    client,
+    threadId,
+    run,
+    runs,
+    active: active && !conversation,
+  });
   const transcript = React.useMemo(
-    () => (run ? toExternalAssistantMessages(run) : []),
-    [run],
+    () =>
+      detail.enabled
+        ? detail.messages
+        : run
+          ? toExternalAssistantMessages(run)
+          : [],
+    [detail.enabled, detail.messages, run],
   );
   const conversationMessages = React.useMemo(
     () =>
@@ -146,7 +155,12 @@ export function ExternalAssistantView({
       )
       ?.scrollIntoView({ block: 'center' });
     followRef.current = false;
-  }, [conversation?.executionId, conversation?.messageId]);
+  }, [
+    conversation?.executionId,
+    conversation?.messageId,
+    scrollRef,
+    followRef,
+  ]);
   return (
     <section className="flex h-full min-h-0 flex-col" aria-label={viewTitle}>
       <header
@@ -166,8 +180,12 @@ export function ExternalAssistantView({
             {selectedId && !conversation && (
               <button
                 type="button"
-                onClick={() => onSelect(null)}
-                aria-label={t('workbench.externalAssistants.back')}
+                onClick={() => onSelect(parent?.id ?? null)}
+                aria-label={t(
+                  parent
+                    ? 'workbench.externalAssistants.backParent'
+                    : 'workbench.externalAssistants.back',
+                )}
                 className="shrink-0 rounded-chat-item p-[calc(0.375rem*var(--chat-density-scale,1))] text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ArrowLeft className="h-4 w-4" />
@@ -203,7 +221,7 @@ export function ExternalAssistantView({
             </span>
           )}
         </div>
-        {run && !conversation && (
+        {run && path && !conversation && (
           <div
             className={
               isChild
@@ -213,7 +231,7 @@ export function ExternalAssistantView({
           >
             <ExecutionPath
               run={run}
-              runs={runs}
+              path={path}
               onSelect={onSelect}
               onShowMessage={onShowMessage}
             />
@@ -254,10 +272,7 @@ export function ExternalAssistantView({
       </header>
       <div
         ref={scrollRef}
-        onScroll={() => {
-          if (scrollRef.current)
-            followRef.current = isNearBottom(scrollRef.current);
-        }}
+        onScroll={onScroll}
         className={cn(
           'min-h-0 flex-1 overflow-y-auto overscroll-contain p-4',
           isChild && 'pt-[calc(0.75rem*var(--chat-density-scale,1))]',
@@ -300,11 +315,21 @@ export function ExternalAssistantView({
             ref={contentRef}
             className="mx-auto max-w-3xl space-y-4"
             data-external-assistant-execution={run.id}
-            data-agent-kind={run.info.invocationKind}
+            data-agent-kind={
+              background ? 'background_task' : run.info.invocationKind
+            }
           >
             {!isChild && (
               <div className="flex items-center justify-between gap-2">
                 <AgentRunStatus info={run.info} />
+                {run.info.backgroundTask?.verdict && (
+                  <span className="text-xs text-muted-foreground">
+                    {t(
+                      'workbench.externalAssistants.verdict.' +
+                        run.info.backgroundTask.verdict,
+                    )}
+                  </span>
+                )}
                 {isExternal &&
                   cancellation.available &&
                   isRunningRunStatus(run.info.status) && (
@@ -337,7 +362,24 @@ export function ExternalAssistantView({
                   : JSON.stringify(run.info.error)}
               </pre>
             )}
-            {(isChild || !isRunningRunStatus(run.info.status)) &&
+            {detail.loading && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {t('history.loading')}
+              </p>
+            )}
+            {detail.failed && (
+              <p role="alert" className="text-sm text-destructive">
+                {t('history.loadFailed')}
+              </p>
+            )}
+            {detail.incomplete && !worker?.incomplete && (
+              <p className="text-sm text-muted-foreground">
+                {t('workbench.externalAssistants.worker.incomplete')}
+              </p>
+            )}
+            {!detail.loading &&
+              !detail.failed &&
+              (isChild || !isRunningRunStatus(run.info.status)) &&
               !transcript.some(
                 (message) =>
                   message.type === 'assistant' &&
@@ -366,7 +408,7 @@ export function ExternalAssistantView({
                   : 'unknown:external-assistant',
                 kind: run.info.xpertId ? 'assistant' : 'unknown',
                 name: title ?? undefined,
-                avatar: run.info.avatar,
+                avatar: resolveExternalAssistantAvatar(run.info),
               }}
               isLoading={isRunningRunStatus(run.info.status)}
               isThreadRunning={isRunningRunStatus(run.info.status)}
@@ -381,38 +423,20 @@ export function ExternalAssistantView({
             {t('workbench.externalAssistants.unavailable')}
           </p>
         ) : (
-          <div className="mx-auto max-w-3xl space-y-2">
-            {runs.map((item) => (
-              <div key={item.id}>
-                <ExternalAssistantRunRow
-                  info={item.info}
-                  onOpen={onSelect}
-                  onCancel={
-                    cancellation.available &&
-                    item.info.invocationKind === 'external_assistant'
-                      ? () => {
-                          void cancellation.cancel(item.info);
-                        }
-                      : undefined
-                  }
-                  cancelPending={cancellation.request(item.id)?.pending}
-                  cancelRequested={Boolean(
-                    cancellation.request(item.id) &&
-                    !cancellation.request(item.id)?.error,
-                  )}
-                />
-                {cancellation.request(item.id)?.error && (
-                  <p role="alert" className="px-2 text-sm text-destructive">
-                    {cancellation.request(item.id)?.error}
-                  </p>
-                )}
-              </div>
-            ))}
-            {!runs.length && (
-              <p className="text-sm text-muted-foreground">
-                {t('workbench.externalAssistants.empty')}
-              </p>
-            )}
+          <div ref={contentRef} className="p-2">
+            <ExternalAssistantRunList
+              scrollRef={scrollRef}
+              runs={runs}
+              onOpen={onSelect}
+              onCancel={
+                cancellation.available
+                  ? (item) => {
+                      void cancellation.cancel(item.info);
+                    }
+                  : undefined
+              }
+              cancelRequest={(id) => cancellation.request(id)}
+            />
             {hasMore && (
               <button
                 type="button"
