@@ -1,3 +1,10 @@
+import { useProjectSetup } from './useProjectSetup';
+import { ProjectSetupFields } from './ProjectSetupFields';
+import type {
+  Client,
+  ProjectSetupPreview,
+  ProjectSetupChoice,
+} from '@xpert-ai/xpert-sdk';
 import { useId, type FormEvent } from 'react';
 import type {
   XpertProjectTypeRef,
@@ -27,7 +34,10 @@ export function ProjectCreateForm({
   onTypeChange,
   name,
   onNameChange,
-  creating,
+  creating: ordinaryCreating,
+  setupClient,
+  entryXpertId,
+  onConfigured,
   error,
   canCreate,
   onCancel,
@@ -39,12 +49,28 @@ export function ProjectCreateForm({
   name: string;
   onNameChange: (name: string) => void;
   creating: boolean;
+  setupClient?: Client | null;
+  entryXpertId?: string;
+  onConfigured?: (
+    id: string,
+    preview?: ProjectSetupPreview,
+    choice?: ProjectSetupChoice,
+  ) => void;
   error: boolean;
   canCreate: boolean;
   onCancel: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
   const { t, i18n } = useChatkitTranslation();
+  const setup = useProjectSetup(
+    setupClient ?? null,
+    entryXpertId,
+    projectType,
+    name,
+    canCreate && !!onConfigured,
+    (id, preview, choice) => onConfigured?.(id, preview, choice),
+  );
+  const creating = ordinaryCreating || setup.sending;
   const typeId = useId();
   const selectedType = types.find(
     (type) => typeKey(type) === typeKey(projectType),
@@ -52,15 +78,19 @@ export function ProjectCreateForm({
   return (
     <form
       data-slot="composer-project-create-form"
-      className="grid gap-[calc(0.75rem*var(--chat-density-scale,1))] p-[calc(0.25rem*var(--chat-density-scale,1))]"
-      onSubmit={onSubmit}
+      className="grid min-h-0 overflow-y-auto gap-[calc(0.75rem*var(--chat-density-scale,1))] p-[calc(0.25rem*var(--chat-density-scale,1))]"
+      onSubmit={(event) => {
+        if (setup.skip) return onSubmit(event);
+        event.preventDefault();
+        if (!creating && canCreate && name.trim()) void setup.submit();
+      }}
     >
       {types.length > 0 && (
         <div className="grid min-w-0 gap-[calc(0.25rem*var(--chat-density-scale,1))] text-sm">
           <label htmlFor={typeId}>{t('composer.projects.type')}</label>
           <Select
             value={selectedType ? typeKey(selectedType) : ''}
-            disabled={creating}
+            disabled={creating || !!setup.recovery}
             onValueChange={(value) => {
               const type = types.find((item) => typeKey(item) === value);
               if (type)
@@ -100,7 +130,7 @@ export function ProjectCreateForm({
       )}
       <Input
         autoFocus
-        disabled={creating}
+        disabled={creating || !!setup.recovery}
         value={name}
         maxLength={120}
         onChange={(event) => onNameChange(event.target.value)}
@@ -108,6 +138,7 @@ export function ProjectCreateForm({
         aria-label={t('composer.projects.namePlaceholder')}
         className={controlClassName}
       />
+      <ProjectSetupFields setup={setup} disabled={creating} />
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {t('composer.projects.createError')}
@@ -123,17 +154,26 @@ export function ProjectCreateForm({
         >
           {t('composer.projects.cancel')}
         </Button>
-        <Button
-          type="submit"
-          disabled={!name.trim() || creating || !canCreate}
-          className={`${controlClassName} font-normal disabled:cursor-not-allowed`}
-        >
-          {t(
-            creating
-              ? 'composer.projects.creating'
-              : 'composer.projects.create',
-          )}
-        </Button>
+        {!setup.recovery && (
+          <Button
+            type="submit"
+            disabled={
+              !name.trim() ||
+              creating ||
+              !canCreate ||
+              (!setup.skip && !setup.ready)
+            }
+            className={`${controlClassName} font-normal disabled:cursor-not-allowed`}
+          >
+            {t(
+              creating
+                ? 'composer.projects.creating'
+                : setup.skip
+                  ? 'composer.projects.create'
+                  : 'composer.projects.createSetup',
+            )}
+          </Button>
+        )}
       </div>
     </form>
   );

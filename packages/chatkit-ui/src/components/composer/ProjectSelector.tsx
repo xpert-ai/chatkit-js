@@ -2,7 +2,9 @@ import { ProjectCreateForm } from './ProjectCreateForm';
 import { SELECTOR_SEARCH_CLASS } from './selector-styles';
 import { resolveLocalizedText } from '../../i18n/localized-text';
 import * as React from 'react';
-import type { ProjectSelection } from '@xpert-ai/chatkit-types';
+import { ProjectSetupNotice, type SetupNotice } from './ProjectSetupNotice';
+import type { ProjectSelectorProps } from './project-selector-types';
+export type { ProjectSelectorProps } from './project-selector-types';
 import {
   Check,
   ChevronDown,
@@ -34,41 +36,6 @@ import { ProjectFilterButton } from './ProjectFilterButton';
 import { ProjectListViewport } from './ProjectListViewport';
 import { ProjectManagementMenu } from './ProjectManagementMenu';
 
-export type ProjectSelectorProps = {
-  /** Contain focus and scrolling when the selector is inside a modal dialog. */
-  modal?: boolean;
-  client: Client | null;
-  xpertId?: string;
-  activeProjectId?: string | null;
-  selection?: ProjectSelection;
-  autoNewEnabled?: boolean;
-  autoNewMode?: 'on-send' | 'after-confirmation';
-  allowNone?: boolean;
-  disabled?: boolean;
-  ready?: boolean;
-  locked?: boolean;
-  label?: string;
-  onAvailabilityChange?: (available: boolean) => void;
-  onProjectChange?: (
-    projectId: string | null,
-    selection?: ProjectSelection,
-  ) => void;
-  createEnabled?: boolean;
-  onProjectCreate?: (name: string, projectType?: XpertProjectTypeRef) => void;
-  onProjectTypeCreate?: (projectType: XpertProjectTypeRef) => void;
-  /** Limit creation to types supported by the caller's setup flow; discovery is unchanged. */
-  createProjectTypes?: readonly XpertProjectTypeRef[];
-  /** Fixed discovery and creation scope for a View that requires a particular Project type. */
-  projectType?: XpertProjectTypeRef;
-  groupProjectUsage?: 'independent' | 'reuse';
-  discoveryAction?: { label: string; onSelect: () => void };
-  management?: { label: string; onSelect: () => void; lockedReason?: string };
-  triggerRef?: React.Ref<HTMLButtonElement>;
-  onCloseAutoFocus?: React.ComponentProps<
-    typeof PopoverContent
-  >['onCloseAutoFocus'];
-};
-
 const PROJECT_PAGE_SIZE = 20;
 
 export function ProjectSelector({
@@ -99,6 +66,7 @@ export function ProjectSelector({
 }: ProjectSelectorProps) {
   const { t, i18n } = useChatkitTranslation();
   const { theme } = useTheme();
+  const [notice, setNotice] = React.useState<SetupNotice>();
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState('');
   const [createMode, setCreateMode] = React.useState(false);
@@ -544,6 +512,7 @@ export function ProjectSelector({
           collisionPadding={8}
           className={cn(
             'flex max-h-(--radix-popover-content-available-height) w-80 max-w-[calc(100vw-1rem)] overflow-hidden bg-popover p-1 text-popover-foreground shadow-md',
+            createMode && 'w-[25rem]',
             panelRoundedClass,
           )}
         >
@@ -602,6 +571,35 @@ export function ProjectSelector({
             ) : null}
             {createMode ? (
               <ProjectCreateForm
+                setupClient={
+                  !onProjectCreate &&
+                  createEnabled &&
+                  creationType?.binding.kind === 'project'
+                    ? client
+                    : null
+                }
+                entryXpertId={xpertId}
+                onConfigured={(id, preview, choice) => {
+                  const scenario = preview?.scenarios.find(
+                    (item) => item.sopKey === choice?.sopKey,
+                  );
+                  setNotice(
+                    preview?.launchAssistant && scenario && xpertId && client
+                      ? {
+                          client,
+                          entry: xpertId,
+                          projectId: id,
+                          title: scenario.title,
+                          assistant: preview.launchAssistant,
+                        }
+                      : undefined,
+                  );
+
+                  onProjectChange?.(id, { mode: 'existing', projectId: id });
+                  setCreateMode(false);
+                  setNewProjectName('');
+                  setOpen(false);
+                }}
                 types={types.filter(
                   (type) =>
                     type.binding.kind === 'project' &&
@@ -968,6 +966,15 @@ export function ProjectSelector({
           </div>
         </PopoverContent>
       </Popover>
+      {notice &&
+        notice.client === client &&
+        notice.entry === xpertId &&
+        notice.projectId === activeProjectId && (
+          <ProjectSetupNotice
+            notice={notice}
+            dismiss={() => setNotice(undefined)}
+          />
+        )}
     </div>
   );
 }

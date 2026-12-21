@@ -41,6 +41,10 @@ export type WorkbenchContextValue = {
     messageId: string;
     participantId: string;
   }) => void;
+  openProjectAssistant?: (
+    projectId: string,
+    assistantId: string,
+  ) => Promise<unknown>;
   openProject?: (projectId: string, viewKey?: string) => Promise<unknown>;
   openArtifact?: (
     resource: ArtifactIdentity,

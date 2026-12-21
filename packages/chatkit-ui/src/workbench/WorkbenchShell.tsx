@@ -1,3 +1,4 @@
+import { projectNavigation } from './shell/commands/project-navigation';
 import { openNativeTool } from './shell/open-native-tool';
 import { workbenchStorageScope } from './shell/workbench-storage-scope';
 import { useSideChatShortcut } from './side-chat/useSideChatShortcut';
@@ -739,12 +740,7 @@ function WorkbenchContent({
         setActiveViewKey,
         reviewTitle: t('fileActivity.review'),
       }),
-      openProject: (projectId, viewKey) =>
-        executeClientCommand(
-          'workbench.navigation.open',
-          { target: 'assistant.project', projectId, viewKey },
-          { key: viewKey ?? 'chatkit.project-recovery' },
-        ),
+      ...projectNavigation(executeClientCommand),
       toggle: () => {
         if (!available) return;
         if (open) {
