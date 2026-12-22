@@ -16,11 +16,8 @@ vi.mock('../../i18n/useChatkitTranslation', () => ({
       const labels: Record<string, string> = {
         'composer.requestUserInput.title': 'Input requested',
         'composer.requestUserInput.recommended': 'Recommended',
-        'composer.requestUserInput.other': 'Other',
-        'composer.requestUserInput.otherPlaceholder': 'Type a custom answer',
         'composer.requestUserInput.continue': 'Continue',
         'composer.requestUserInput.send': 'Send',
-        'composer.requestUserInput.dismiss': 'Dismiss',
         'composer.requestUserInput.previousQuestion': 'Previous question',
         'composer.requestUserInput.nextQuestion': 'Next question',
         'composer.requestUserInput.questionProgress': `${values?.current} of ${values?.total}`,
@@ -48,6 +45,9 @@ function createRequest(
     toolCallId: 'call-1',
     createdAt: 1,
     params: {
+      schemaVersion: 1,
+      mode: 'blocking',
+      purpose: 'clarification',
       questions,
     },
   };
@@ -145,7 +145,7 @@ describe('RequestUserInputPanel', () => {
     };
   });
 
-  it('renders one Codex-style question and submits a selected option click', () => {
+  it('renders one question and submits a selected option click', () => {
     const onSubmit = vi.fn();
     render(
       <RequestUserInputPanel
@@ -171,8 +171,7 @@ describe('RequestUserInputPanel', () => {
       'Change only the requested surface.',
     );
 
-    const continueButton = screen.getByRole('button', { name: /continue/i });
-    expect(continueButton).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
 
     fireEvent.keyDown(document, { key: 'ArrowDown' });
     expect(firstOption).toHaveAttribute('aria-pressed', 'true');
@@ -196,7 +195,7 @@ describe('RequestUserInputPanel', () => {
     ]);
   });
 
-  it('clicking an option advances to the next question and Other uses Continue', () => {
+  it('clicking an option advances to the next question and the free answer uses Send', () => {
     const onSubmit = vi.fn();
     render(
       <RequestUserInputPanel
@@ -222,7 +221,7 @@ describe('RequestUserInputPanel', () => {
       />,
     );
 
-    const continueButton = screen.getByRole('button', { name: /continue/i });
+    expect(screen.getByRole('button', { name: /continue/i })).toBeDisabled();
     expect(screen.getByText('1 of 2')).toBeInTheDocument();
     expect(screen.getByText('Which scope should I use?')).toBeInTheDocument();
     expect(
@@ -233,14 +232,15 @@ describe('RequestUserInputPanel', () => {
 
     expect(screen.getByText('2 of 2')).toBeInTheDocument();
     expect(screen.getByText('When should this ship?')).toBeInTheDocument();
-    expect(continueButton).toBeDisabled();
+    const sendButton = screen.getByRole('button', { name: 'Send' });
+    expect(sendButton).toBeDisabled();
 
-    fireEvent.change(screen.getByPlaceholderText('Type a custom answer'), {
+    fireEvent.change(screen.getByRole('textbox'), {
       target: { value: 'After design review' },
     });
-    expect(continueButton).not.toBeDisabled();
+    expect(sendButton).not.toBeDisabled();
 
-    fireEvent.click(continueButton);
+    fireEvent.click(sendButton);
     expect(onSubmit).toHaveBeenCalledWith([
       expect.objectContaining({
         id: 'scope',
@@ -311,10 +311,10 @@ describe('RequestUserInputPanel', () => {
     );
 
     const panel = screen.getByLabelText('Input requested');
-    expect(panel).toHaveClass('py-2');
-    expect(screen.getByRole('button', { name: /^1\. Minimal/i })).toHaveClass(
-      'min-h-8',
-    );
+    expect(panel).toHaveClass('p-[var(--density-padding,1rem)]');
+    expect(
+      panel.querySelector('[data-slot="request-user-input-question"]'),
+    ).toHaveClass('text-[15px]');
   });
 
   it('supports keyboard shortcuts for option selection and dismissal', () => {

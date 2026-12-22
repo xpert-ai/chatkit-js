@@ -3,19 +3,16 @@ import {
   REQUEST_USER_INPUT_RESULT_TYPE,
   REQUEST_USER_INPUT_TOOL_NAME,
   isRequestUserInputForm,
-  isRequestUserInputQuestions,
   validateUserInputValues,
   type UserInputValues,
   type ClientToolMessageInput,
   type RequestUserInputAnswer,
   type RequestUserInputResult,
-  type RequestUserInputToolArgs,
 } from '@xpert-ai/chatkit-types';
 import { useCallback, useRef, useState } from 'react';
 import { createMessageId } from '../../../lib/utils';
 import { createAbortError } from '../transport/errors';
 import type { PendingRequestUserInput } from '../types';
-import { getRequestUserInputResultPurpose } from './client-tools';
 
 export function useStreamUserInput() {
   const [pendingRequestUserInput, setPendingRequestUserInput] =
@@ -55,7 +52,7 @@ export function useStreamUserInput() {
   );
 
   const waitForRequestUserInput = useCallback(
-    (toolCall: ToolCall, params: RequestUserInputToolArgs) => {
+    (toolCall: ToolCall, params: PendingRequestUserInput['params']) => {
       if (isRequestUserInputForm(params) && params.mode !== 'blocking') {
         throw new Error(
           'Non-blocking user input is not supported by this host.',
@@ -110,17 +107,14 @@ export function useStreamUserInput() {
       if (!form && !Array.isArray(answers)) return;
       const content: RequestUserInputResult = {
         type: REQUEST_USER_INPUT_RESULT_TYPE,
-        purpose: getRequestUserInputResultPurpose(pendingRequest.params),
+        purpose: 'clarification',
+        schemaVersion: 1,
         answers:
           Array.isArray(answers) && status === 'submitted' ? answers : [],
         status,
         requestId: pendingRequest.id,
-        ...(isRequestUserInputQuestions(pendingRequest.params)
-          ? { schemaVersion: 1 as const }
-          : {}),
         ...(form
           ? {
-              schemaVersion: 1,
               form,
               ...(validated?.valid ? { values: validated.values } : {}),
             }

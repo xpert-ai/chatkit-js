@@ -32,7 +32,6 @@ export {
   normalizeConversationMessagesPage,
 } from './stream/history/pagination';
 export {
-  getRequestUserInputResultPurpose,
   normalizeRequestUserInputParams,
   normalizeRequestUserInputToolCall,
   normalizeToolMessagesResponse,

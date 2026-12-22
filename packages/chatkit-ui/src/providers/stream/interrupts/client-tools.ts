@@ -1,8 +1,6 @@
 import { resolveAppClientTool } from '../../../components/thread/messages/mcp-app/bridge/app-tools';
 import type { ToolCall } from '@langchain/core/messages/tool';
 import {
-  REQUEST_USER_INPUT_RESULT_PURPOSE_IMPLEMENTATION_CONFIRMATION,
-  REQUEST_USER_INPUT_RESULT_PURPOSE_PLAN_CLARIFICATION,
   REQUEST_USER_INPUT_TOOL_NAME,
   isRequestUserInputForm,
   isRequestUserInputQuestions,
@@ -11,15 +9,16 @@ import {
   type ClientToolMessageInput,
   type ClientToolRequest,
   type LangGraphInterruptPayload,
-  type RequestUserInputQuestion,
-  type RequestUserInputResultPurpose,
-  type RequestUserInputToolArgs,
 } from '@xpert-ai/chatkit-types';
 import type React from 'react';
 import { createMessageId } from '../../../lib/utils';
 import type { ParentMessenger } from '../../ParentMessenger';
 import { findLatestAssistantMessageIndex } from '../messages/reducer';
-import type { ChatKitAIMessage, StateType } from '../types';
+import type {
+  ChatKitAIMessage,
+  PendingRequestUserInput,
+  StateType,
+} from '../types';
 
 export function normalizeClientToolRequest(
   value: unknown,
@@ -27,106 +26,22 @@ export function normalizeClientToolRequest(
   return isClientToolRequest(value) ? value : null;
 }
 
-export function readTrimmedString(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  return trimmed ? trimmed : null;
-}
-
 export function normalizeRequestUserInputParams(
   value: unknown,
-): RequestUserInputToolArgs | null {
-  if (isRequestUserInputForm(value)) return value;
-  if (isRequestUserInputQuestions(value)) return value;
-  if (!value || typeof value !== 'object') return null;
-  // Invalid versioned requests must not fall back to the legacy Plan protocol.
-  if (
-    'schemaVersion' in value ||
-    'mode' in value ||
-    'purpose' in value ||
-    'fields' in value
-  )
-    return null;
-
-  const questions = (value as { questions?: unknown }).questions;
-  if (
-    !Array.isArray(questions) ||
-    questions.length < 1 ||
-    questions.length > 3
-  ) {
-    return null;
-  }
-
-  const normalizedQuestions: RequestUserInputQuestion[] = [];
-  for (const question of questions) {
-    if (!question || typeof question !== 'object') return null;
-
-    const rawQuestion = question as {
-      id?: unknown;
-      header?: unknown;
-      question?: unknown;
-      options?: unknown;
-    };
-    const id = readTrimmedString(rawQuestion.id);
-    const header = readTrimmedString(rawQuestion.header);
-    const questionText = readTrimmedString(rawQuestion.question);
-    if (!id || !header || !questionText) return null;
-
-    const options = rawQuestion.options;
-    if (!Array.isArray(options) || options.length < 2 || options.length > 3) {
-      return null;
-    }
-
-    const normalizedOptions = options.map((option) => {
-      if (!option || typeof option !== 'object') return null;
-      const rawOption = option as {
-        label?: unknown;
-        description?: unknown;
-      };
-      const label = readTrimmedString(rawOption.label);
-      if (!label || typeof rawOption.description !== 'string') return null;
-
-      return {
-        label,
-        description: rawOption.description.trim(),
-      };
-    });
-
-    if (normalizedOptions.some((option) => option === null)) return null;
-
-    normalizedQuestions.push({
-      id,
-      header,
-      question: questionText,
-      options: normalizedOptions as RequestUserInputQuestion['options'],
-    });
-  }
-
-  return { questions: normalizedQuestions };
+): PendingRequestUserInput['params'] | null {
+  return isRequestUserInputForm(value) || isRequestUserInputQuestions(value)
+    ? value
+    : null;
 }
 
 export function normalizeRequestUserInputToolCall(
   call: ToolCall,
-): RequestUserInputToolArgs | null {
+): PendingRequestUserInput['params'] | null {
   if (call.name !== REQUEST_USER_INPUT_TOOL_NAME) {
     return null;
   }
 
   return normalizeRequestUserInputParams(call.args);
-}
-
-export function getRequestUserInputResultPurpose(
-  params: RequestUserInputToolArgs,
-): RequestUserInputResultPurpose {
-  if (isRequestUserInputForm(params) || isRequestUserInputQuestions(params))
-    return 'clarification';
-  const questions = params.questions;
-
-  if (questions.length === 1 && questions[0]?.id === 'implement_plan') {
-    return REQUEST_USER_INPUT_RESULT_PURPOSE_IMPLEMENTATION_CONFIRMATION;
-  }
-
-  return REQUEST_USER_INPUT_RESULT_PURPOSE_PLAN_CLARIFICATION;
 }
 
 export function collectClientToolRequests(
@@ -252,13 +167,13 @@ export async function resolveClientToolCallResponse(
     sendCommand: ParentMessenger['sendCommand'];
     waitForRequestUserInput: (
       call: ToolCall,
-      params: RequestUserInputToolArgs,
+      params: PendingRequestUserInput['params'],
     ) => Promise<ClientToolMessageInput>;
   },
 ): Promise<unknown | null> {
-  const requestUserInputParams = normalizeRequestUserInputToolCall(call);
-  if (requestUserInputParams) {
-    return waitForRequestUserInput(call, requestUserInputParams);
+  if (call.name === REQUEST_USER_INPUT_TOOL_NAME) {
+    const params = normalizeRequestUserInputParams(call.args);
+    return params ? waitForRequestUserInput(call, params) : null;
   }
 
   const appResponse = await resolveAppClientTool(

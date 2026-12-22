@@ -68,6 +68,32 @@ function pointerClick(target: HTMLElement) {
 describe('Workbench drawer menu interaction boundary', () => {
   setupWorkbenchTests();
 
+  it('opens project recovery without mounting a stale View after discovery is denied', async () => {
+    mocks.listSlotViews.mockRejectedValue(
+      Object.assign(new Error('Forbidden'), { status: 403 }),
+    );
+    render(
+      <WorkbenchShell
+        options={{ ...baseOptions, workbench: { enabled: true } }}
+        locale="en-US"
+        onRequestContextChange={vi.fn()}
+      >
+        <WorkbenchToggleButton />
+      </WorkbenchShell>,
+    );
+    setObservedWidth(720);
+    await waitFor(() =>
+      expect(screen.getByLabelText('Open views')).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByLabelText('Open views'));
+    expect(
+      await screen.findByText(
+        /This view cannot be opened in the current project/,
+      ),
+    ).toBeVisible();
+    expect(screen.queryByTestId('remote-view')).not.toBeInTheDocument();
+  });
+
   it.each([
     ['Documents', 'Documents'],
     ['Files', 'Files'],

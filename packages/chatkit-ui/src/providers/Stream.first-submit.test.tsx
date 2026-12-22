@@ -1,3 +1,4 @@
+import { useProjectActions } from './ProjectActions';
 import React from 'react';
 import {
   act,
@@ -104,6 +105,11 @@ import { buildInjectedRequestOptions } from '../lib/request-options';
 import { toQueuedSendRequest } from '../lib/follow-ups';
 
 let latestStream: StreamContextType | null = null;
+
+function GrantProbe() {
+  const { create } = useProjectActions();
+  return <span>{create ? 'can-create' : 'cannot-create'}</span>;
+}
 
 function StreamProbe() {
   latestStream = useStreamContext();
@@ -316,6 +322,15 @@ describe('first submission setup', () => {
   );
 
   it('shows the auto-created Project name and files during a live run without remounting the composer', async () => {
+    sdkMocks.capabilities.mockResolvedValue({
+      skills: [],
+      plugins: [],
+      allowedActions: [
+        'assistant.project.directory.read',
+        'project.detail.read',
+        'project.create',
+      ],
+    });
     sdkMocks.getProject.mockResolvedValue({
       id: 'created-project',
       name: 'New tender project',
@@ -398,9 +413,11 @@ describe('first submission setup', () => {
         xpertId="xpert-1"
         projectSelection={{ mode: 'auto-new' }}
       >
+        <GrantProbe />
         <ComposerProbe />
       </StreamProvider>,
     );
+    await screen.findByText('can-create');
     let submission!: Promise<void>;
     act(() => {
       submission = getStream().submit(
@@ -472,9 +489,21 @@ describe('first submission setup', () => {
     expect(queryState.value).toBeNull();
   });
 
-  it.each(['none', 'auto-new'] as const)(
-    'sends explicit %s intent without inheriting an old Project id',
-    async (mode) => {
+  it.each([
+    ['none', true, 'none'],
+    ['auto-new', true, 'auto-new'],
+    ['auto-new', false, 'none'],
+  ] as const)(
+    'submits %s with creation grant %s as %s without inheriting a stale project',
+    async (mode, create, expected) => {
+      sdkMocks.capabilities.mockResolvedValue({
+        skills: [],
+        plugins: [],
+        allowedActions: [
+          'assistant.project.directory.read',
+          ...(create ? ['project.create'] : []),
+        ],
+      });
       sdkMocks.threadsCreate.mockResolvedValue({
         thread_id: 'thread-1',
         metadata: { id: 'conversation-1' },
@@ -490,9 +519,12 @@ describe('first submission setup', () => {
           xpertId="xpert-1"
           projectSelection={{ mode }}
         >
+          <GrantProbe />
           <StreamProbe />
         </StreamProvider>,
       );
+      await waitFor(() => expect(sdkMocks.capabilities).toHaveBeenCalled());
+      await screen.findByText(create ? 'can-create' : 'cannot-create');
       await act(async () => {
         await getStream().submit(
           { projectId: 'stale-project', input: { input: 'Outline only' } },
@@ -505,7 +537,7 @@ describe('first submission setup', () => {
         expect.objectContaining({
           input: expect.objectContaining({
             projectId: undefined,
-            projectSelection: { mode },
+            projectSelection: { mode: expected },
           }),
         }),
       );

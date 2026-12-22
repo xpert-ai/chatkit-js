@@ -10,6 +10,7 @@ import { useStreamContext } from '../../providers/Stream';
 import { useWorkbench } from '../../workbench/context';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import { useAssistantInfo } from '../../hooks/useAssistantInfo';
+import { useProjectActions } from '../../providers/ProjectActions';
 import { resolveAssistantProjects } from '../../lib/assistant-projects';
 
 export type ProjectCreationEntry = Extract<
@@ -19,7 +20,7 @@ export type ProjectCreationEntry = Extract<
 
 /** Application creation belongs to the embedded Workbench, not host URL routing. */
 export function ProjectCreationChat({
-  creationEnabled,
+  creationEnabled: hostCreationEnabled,
   onProjectEntry,
   ...props
 }: ChatProps & {
@@ -34,16 +35,23 @@ export function ProjectCreationChat({
     stream.apiKey ? stream.client : null,
     stream.assistantId,
   );
-  const projects = resolveAssistantProjects(
+  const { create } = useProjectActions();
+  const creationEnabled = hostCreationEnabled && create;
+  const configured = resolveAssistantProjects(
     assistant?.config,
     props.options?.composer?.projects,
   );
+  const projects = creationEnabled
+    ? configured
+    : { ...configured, createEnabled: false, autoNewEnabled: false };
   const options = props.options
     ? { ...props.options, composer: { ...props.options.composer, projects } }
     : props.options;
   const projectSelection =
-    props.projectSelection ??
-    (projects?.autoNewEnabled ? { mode: 'auto-new' as const } : undefined);
+    !create && props.projectSelection?.mode === 'auto-new'
+      ? { mode: 'none' as const }
+      : (props.projectSelection ??
+        (projects?.autoNewEnabled ? { mode: 'auto-new' as const } : undefined));
   const workbench = useWorkbench();
   const { t } = useChatkitTranslation();
   const [error, setError] = React.useState<string | null>(null);

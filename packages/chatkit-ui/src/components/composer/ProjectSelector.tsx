@@ -31,6 +31,8 @@ import { Input } from '../ui/input';
 import { Button } from '../ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import { Separator } from '../ui/separator';
+import { useProjectActions } from '../../providers/ProjectActions';
+import { useProjectLabel } from './useProjectLabel';
 import { groupProjects } from './project-groups';
 import { ProjectFilterButton } from './ProjectFilterButton';
 import { ProjectListViewport } from './ProjectListViewport';
@@ -43,19 +45,19 @@ export function ProjectSelector({
   client,
   xpertId,
   activeProjectId,
-  selection,
-  autoNewEnabled = false,
+  selection: requestedSelection,
+  autoNewEnabled: allowAutoNew = false,
   autoNewMode = 'on-send',
   allowNone = true,
   disabled = false,
-  ready = true,
+  ready: hostReady = true,
   locked = false,
   label,
   onAvailabilityChange,
   onProjectChange,
-  onProjectCreate,
-  createEnabled = false,
-  onProjectTypeCreate,
+  onProjectCreate: requestCreate,
+  createEnabled: allowCreate = false,
+  onProjectTypeCreate: requestTypeCreate,
   createProjectTypes,
   projectType,
   groupProjectUsage,
@@ -64,6 +66,16 @@ export function ProjectSelector({
   triggerRef,
   onCloseAutoFocus,
 }: ProjectSelectorProps) {
+  const actions = useProjectActions(Boolean(groupProjectUsage));
+  const ready = hostReady && actions.directory;
+  const createEnabled = allowCreate && actions.create;
+  const autoNewEnabled = allowAutoNew && actions.create;
+  const selection =
+    !actions.create && requestedSelection?.mode === 'auto-new'
+      ? undefined
+      : requestedSelection;
+  const onProjectCreate = actions.create ? requestCreate : undefined;
+  const onProjectTypeCreate = actions.create ? requestTypeCreate : undefined;
   const { t, i18n } = useChatkitTranslation();
   const { theme } = useTheme();
   const [notice, setNotice] = React.useState<SetupNotice>();
@@ -85,7 +97,7 @@ export function ProjectSelector({
       createRequest.current?.abort();
       createRequest.current = null;
     };
-  }, [client, xpertId]);
+  }, [client, xpertId, actions.create]);
 
   const [projects, setProjects] = React.useState<XpertProject[]>([]);
   const [types, setTypes] = React.useState<XpertProjectTypeSummary[]>([]);
@@ -106,11 +118,6 @@ export function ProjectSelector({
   const [showFilters, setShowFilters] = React.useState(false);
   const [catalogReady, setCatalogReady] = React.useState(false);
   const [catalogFailed, setCatalogFailed] = React.useState(false);
-  const [resolvedProject, setResolvedProject] = React.useState<{
-    client: Client;
-    id: string;
-    name: string;
-  } | null>(null);
   const [loadFailed, setLoadFailed] = React.useState(false);
   const [loadedFor, setLoadedFor] = React.useState<{
     client: Client;
@@ -119,10 +126,17 @@ export function ProjectSelector({
   const panelRoundedClass = getPanelRoundedClass(theme.radius);
   const menuItemRoundedClass = getMenuItemRoundedClass(theme.radius);
 
-  const activeLabel =
-    resolvedProject?.client === client && resolvedProject.id === activeProjectId
-      ? resolvedProject.name
-      : label;
+  const activeLabel = useProjectLabel({
+    client,
+    xpertId,
+    activeProjectId,
+    projects,
+    loadedFor,
+    ready,
+    canReadDetails: actions.detail,
+    locked,
+    label,
+  });
   const lockedProjectLabel =
     label?.trim() || activeLabel || activeProjectId || undefined;
 
@@ -145,7 +159,7 @@ export function ProjectSelector({
     setCatalogReady(false);
     setCatalogFailed(false);
     if (!ready) return;
-    if (!client || !xpertId || locked) {
+    if (!client || !xpertId || locked || !actions.types) {
       setCatalogReady(true);
       return;
     }
@@ -183,32 +197,11 @@ export function ProjectSelector({
     client,
     xpertId,
     locked,
+    actions.types,
     ready,
     projectType?.applicationKey,
     projectType?.projectTypeKey,
   ]);
-
-  React.useEffect(() => {
-    if (
-      !ready ||
-      !activeProjectId ||
-      !client?.projects?.get ||
-      (locked && label?.trim())
-    ) {
-      return;
-    }
-    const controller = new AbortController();
-    client.projects
-      .get(activeProjectId, { signal: controller.signal })
-      .then((project) => {
-        if (!controller.signal.aborted && project.id === activeProjectId) {
-          setResolvedProject({ client, id: project.id, name: project.name });
-        }
-      })
-      // Keep the id fallback if the name is temporarily unavailable.
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, [client, activeProjectId, label, locked, ready]);
 
   React.useEffect(() => {
     if (locked) {
@@ -315,11 +308,6 @@ export function ProjectSelector({
     retry,
   ]);
 
-  const activeProject = React.useMemo(
-    () => projects.find((project) => project.id === activeProjectId) ?? null,
-    [activeProjectId, projects],
-  );
-
   const groups = React.useMemo(
     () =>
       groupProjects(
@@ -389,8 +377,8 @@ export function ProjectSelector({
     !catalogFailed;
 
   React.useEffect(() => {
-    onAvailabilityChange?.(projectRailAvailable);
-  }, [onAvailabilityChange, projectRailAvailable]);
+    onAvailabilityChange?.(actions.directory && projectRailAvailable);
+  }, [actions.directory, onAvailabilityChange, projectRailAvailable]);
 
   /** Reset only the type scope; the user's search and selected Project remain intact. */
   const clearTypeFilter = () => {
@@ -458,7 +446,7 @@ export function ProjectSelector({
     );
   }
 
-  if (!projectRailAvailable) return null;
+  if (!actions.directory || !projectRailAvailable) return null;
 
   return (
     <div
@@ -488,8 +476,7 @@ export function ProjectSelector({
           >
             <Folder className="size-3.5 shrink-0" />
             <span className="truncate">
-              {activeProject?.name ??
-                activeLabel ??
+              {activeLabel ??
                 (selection?.mode === 'auto-new'
                   ? t(
                       autoNewMode === 'after-confirmation'

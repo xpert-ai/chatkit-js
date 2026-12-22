@@ -7,6 +7,7 @@ import {
 } from '@testing-library/react';
 import { A2UIProvider, useA2UI, type Types } from '@xpert-ai/a2ui-react';
 import { describe, expect, it, vi } from 'vitest';
+import { HTTPError } from '@xpert-ai/xpert-sdk';
 import { StreamContext } from '../../../providers/stream/context';
 import type { StreamContextType } from '../../../providers/stream/types';
 import { WidgetActions } from './widget-actions';
@@ -388,6 +389,19 @@ describe('Widget action destinations', () => {
       context: { choice: 'yes' },
     });
     expect(host).toHaveBeenCalledTimes(1);
+  });
+
+  it('refreshes a stale decision during an answer without replaying it or replacing the thread', async () => {
+    const { submit, refreshWidget, loadThread, view, tree } = setup(
+      vi.fn().mockRejectedValue(new HTTPError(409, '{"message":"Assistance expired"}')),
+    );
+    view.rerender(tree('original', true));
+    fireEvent.click(screen.getByText('report.approve'));
+    await waitFor(() => expect(refreshWidget).toHaveBeenCalledExactlyOnceWith(
+      'original', 'message', 'widget', expect.any(Function),
+    ));
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(loadThread).not.toHaveBeenCalled();
   });
 
   it('reads only the target card after a widget action and never loads thread history', async () => {

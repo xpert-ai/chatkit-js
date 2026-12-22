@@ -1,3 +1,5 @@
+import { parseResourceCardContent } from '@xpert-ai/chatkit-types';
+import { applyResourceCard } from '../../../lib/stream-resource-card';
 import type { ChatKitMessageContentPart, ChatKitAIMessage, StateType } from '../types';
 
 function matches(part: ChatKitMessageContentPart, widgetId: string) {
@@ -23,6 +25,7 @@ export function reconcileWidget(
   messageId: string,
   widgetId: string,
   part: ChatKitMessageContentPart,
+  fresh?: ChatKitAIMessage,
 ): StateType {
   if (!matches(part, widgetId)) return state;
   const index = state.messages.findIndex((message) => message.id === messageId);
@@ -34,5 +37,17 @@ export function reconcileWidget(
   content[position] = part;
   const messages = state.messages.slice();
   messages[index] = { ...current, content };
+  if (fresh?.id === messageId && Array.isArray(fresh.content)) {
+    for (const item of fresh.content) {
+      const card = parseResourceCardContent(item);
+      if (!card || card.data.resource.id !== widgetId) continue;
+      if (!content.some((old) => parseResourceCardContent(old)?.id === card.id))
+        continue;
+      return {
+        ...state,
+        messages: applyResourceCard(messages, { ...card, messageId }),
+      };
+    }
+  }
   return { ...state, messages };
 }
