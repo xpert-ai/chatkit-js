@@ -582,6 +582,10 @@ function WorkbenchContent({
     setNotification,
   });
 
+  // A denied directory has no usable manifests. Keep the scoped recovery UI reachable.
+  const recoverProject = Boolean(
+    runtimeScope.projectId && error && !loading && discovery.projectAccessDenied,
+  );
   const available = workbenchAvailable({
     groupReady: Boolean(stream.group && stream.runtimeScopeReady),
     authenticated,
@@ -590,21 +594,23 @@ function WorkbenchContent({
     assistantId: stream.assistantId,
     sideChat: sideChats.sessions.some((session) => session.opened),
     remoteViewsEnabled,
-    scopeReady: viewsScope === viewScopeKey,
+    scopeReady: viewsScope === viewScopeKey || recoverProject,
     loading,
     count: views.length,
   });
 
-  const disabledReason = workbenchDisabledReason({
-    external: hasExternalRuns || background.runs.length > 0,
-    assistantId: stream.assistantId,
-    authenticated,
-    loading,
-    count: views.length,
-    error,
-    sideChatEnabled,
-    t,
-  });
+  const disabledReason = recoverProject
+    ? t('workbench.projectRecovery.unavailable')
+    : workbenchDisabledReason({
+        external: hasExternalRuns || background.runs.length > 0,
+        assistantId: stream.assistantId,
+        authenticated,
+        loading,
+        count: views.length,
+        error,
+        sideChatEnabled,
+        t,
+      });
 
   const navigateResourceCard = useResourceCardNavigation(executeClientCommand);
   const resourceCardActions = useWorkbenchResourceCardActions({

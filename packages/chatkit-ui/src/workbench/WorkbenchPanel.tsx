@@ -919,8 +919,10 @@ export function WorkbenchPanel({
         ) : error ? (
           <ViewRecoveryNotice
             message={
-              projectAccessDenied && targeted
-                ? t('workbench.projectRecovery.resourceUnavailable')
+              projectAccessDenied
+                ? targeted
+                  ? t('workbench.projectRecovery.resourceUnavailable')
+                  : t('workbench.projectRecovery.unavailable')
                 : t('workbench.loadFailed')
             }
             onRetry={onReload}
