@@ -1,5 +1,13 @@
 # @xpert-ai/chatkit-types
 
+## 0.33.0
+
+### Minor Changes
+
+- 41cfa01: Add `agent_call` to the ChatKit message types. Show sub-agent and external expert calls at their original position in the parent timeline. Use `@xpert-ai/xpert-sdk` 0.36.0 to display each transcript in Workbench and refresh the activity list as runs progress.
+- ed5eac4: Support optional resource card groups in personal and group chats. Cards with a shared namespace and group key in one message can collapse together. Cards without a valid group stay independently visible.
+- 3b1ff86: Support optional scoped CSS for resource card shells, field lists and read-only A2UI content. Invalid styles fall back to the host theme without changing card actions.
+
 ## 0.32.0
 
 ### Minor Changes

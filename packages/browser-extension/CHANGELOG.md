@@ -1,5 +1,17 @@
 # @xpert-ai/chatkit-browser-extension
 
+## 0.33.0
+
+### Patch Changes
+
+- Updated dependencies [41cfa01]
+- Updated dependencies [ed5eac4]
+- Updated dependencies [3b1ff86]
+  - @xpert-ai/chatkit-types@0.33.0
+  - @xpert-ai/chatkit-web-shared@0.33.0
+  - @xpert-ai/chatkit-host-automation@0.33.0
+  - @xpert-ai/chatkit-web-component@0.33.0
+
 ## 0.32.0
 
 ### Patch Changes
