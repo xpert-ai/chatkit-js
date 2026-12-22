@@ -11,6 +11,7 @@ import type { ChatKitOptions, ProjectSelection } from '@xpert-ai/chatkit-types';
 
 import App from './App';
 import { Chat } from './components/chat';
+import { ProjectActionsContext } from './providers/ProjectActions';
 import { StreamProvider, useStreamContext } from './providers/Stream';
 import { WorkbenchShell } from './workbench/WorkbenchShell';
 import { useAssistantInfo } from './hooks/useAssistantInfo';
@@ -147,7 +148,13 @@ vi.mock('./providers/Stream', () => ({
     apiKey: projectMocks.apiKey,
   }),
   StreamProvider: vi.fn(({ children }: { children: React.ReactNode }) => (
-    <div data-testid="stream-provider">{children}</div>
+    <ProjectActionsContext.Provider
+      value={(action) =>
+        Boolean(projectMocks.apiKey) && action === 'project.create'
+      }
+    >
+      <div data-testid="stream-provider">{children}</div>
+    </ProjectActionsContext.Provider>
   )),
 }));
 
