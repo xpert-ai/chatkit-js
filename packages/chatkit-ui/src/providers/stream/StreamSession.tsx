@@ -1,3 +1,4 @@
+import { ProjectActionsContext } from '../ProjectActions';
 import { useRuntimeActions } from '../../hooks/useRuntimeActions';
 import { useReadRecovery } from './connection/useReadRecovery';
 import { useThreadActivitySubscription } from './activity/useThreadActivitySubscription';
@@ -304,7 +305,10 @@ export const StreamSession = ({
     ...history,
     additionalContext,
     conversationProject,
-    projectSelection,
+    projectSelection:
+      projectSelection?.mode === 'auto-new' && !can('project.create')
+        ? { mode: 'none' }
+        : projectSelection,
     assistantId,
     refreshConversationProject,
     projectId,
@@ -549,6 +553,10 @@ export const StreamSession = ({
   };
 
   return (
-    <StreamContext.Provider value={value}>{children}</StreamContext.Provider>
+    <StreamContext.Provider value={value}>
+      <ProjectActionsContext.Provider value={can}>
+        {children}
+      </ProjectActionsContext.Provider>
+    </StreamContext.Provider>
   );
 };

@@ -1,4 +1,5 @@
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { renderWithProjectActions as render } from '../../providers/testing/renderWithProjectActions';
+import { cleanup, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Client } from '@xpert-ai/xpert-sdk';
 import { ProjectSelector } from './ProjectSelector';

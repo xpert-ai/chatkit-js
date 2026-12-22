@@ -1,7 +1,9 @@
+import { render as renderUnscoped } from '@testing-library/react';
+import { renderWithProjectActions as render } from '../../providers/testing/renderWithProjectActions';
+import { ProjectActionsContext } from '../../providers/ProjectActions';
 import {
   act,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
@@ -16,6 +18,7 @@ vi.mock('../../i18n/useChatkitTranslation', () => ({
     i18n: { language: 'en' },
     t: (key: string) =>
       ({
+        'composer.projects.new': 'New project',
         'composer.projects.select': 'Select project',
         'composer.projects.search': 'Search projects',
         'composer.projects.empty': 'No projects available',
@@ -291,4 +294,173 @@ describe('Project selector stability', () => {
     ).toHaveStyle({ height: '96px', flexBasis: '96px' });
     measurement.mockRestore();
   });
+});
+
+it('keeps member type filters when creation alone is disabled', async () => {
+  const client = clientFixture();
+  render(
+    <ProjectSelector
+      client={client}
+      xpertId="assistant"
+      createEnabled={false}
+    />,
+  );
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Select project' }),
+  );
+  await screen.findByText('First case');
+  expect(client.projects.types).toHaveBeenCalledTimes(1);
+  expect(
+    screen.getByRole('button', { name: 'Filter application and type' }),
+  ).toBeVisible();
+});
+
+const directory = (node: React.ReactNode) => (
+  <ProjectActionsContext.Provider
+    value={(action) => action === 'assistant.project.directory.read'}
+  >
+    {node}
+  </ProjectActionsContext.Provider>
+);
+
+it('uses only the available directory for a visitor and keeps the selection during search', async () => {
+  const client = clientFixture();
+  const onProjectChange = vi.fn();
+  const props = {
+    client,
+    xpertId: 'assistant',
+    onProjectChange,
+    createEnabled: true,
+    autoNewEnabled: true,
+  };
+  const { rerender } = render(directory(<ProjectSelector {...props} />));
+  const trigger = await screen.findByRole('button', { name: 'Select project' });
+  fireEvent.click(trigger);
+  fireEvent.click(await screen.findByText('First case'));
+  expect(onProjectChange).toHaveBeenCalledWith('case-1');
+  rerender(directory(<ProjectSelector {...props} activeProjectId="case-1" />));
+  expect(trigger).toHaveTextContent('First case');
+  fireEvent.click(trigger);
+  expect(
+    screen.queryByRole('button', { name: 'New project' }),
+  ).not.toBeInTheDocument();
+  vi.mocked(client.projects.list).mockResolvedValue({
+    items: [choices[1]],
+    total: 1,
+  });
+  fireEvent.change(screen.getByPlaceholderText('Search projects'), {
+    target: { value: 'Second case' },
+  });
+  await waitFor(() =>
+    expect(client.projects.list).toHaveBeenCalledWith(
+      expect.objectContaining({
+        xpertId: 'assistant',
+        search: 'Second case',
+        status: 'active',
+      }),
+    ),
+  );
+  expect(trigger).toHaveTextContent('First case');
+  expect(client.projects.types).not.toHaveBeenCalled();
+  expect(client.projects.get).not.toHaveBeenCalled();
+});
+
+it('does not carry a directory selection into a different Assistant', async () => {
+  const client = clientFixture();
+  const props = {
+    client,
+    activeProjectId: 'case-1',
+    createEnabled: true,
+    autoNewEnabled: true,
+  };
+  const { rerender } = render(
+    directory(<ProjectSelector {...props} xpertId="one" />),
+  );
+  await screen.findByText('First case');
+  vi.mocked(client.projects.list).mockResolvedValue({ items: [], total: 0 });
+  rerender(directory(<ProjectSelector {...props} xpertId="two" />));
+  expect(screen.queryByText('First case')).not.toBeInTheDocument();
+  await waitFor(() =>
+    expect(client.projects.list).toHaveBeenCalledWith(
+      expect.objectContaining({ xpertId: 'two' }),
+    ),
+  );
+  expect(client.projects.get).not.toHaveBeenCalled();
+  expect(client.projects.types).not.toHaveBeenCalled();
+});
+
+it('requests nothing until directory access is granted and clears UI on revocation', async () => {
+  const client = clientFixture();
+  function selector(actions: string[]) {
+    return (
+      <ProjectActionsContext.Provider
+        value={(action) => actions.includes(action)}
+      >
+        <ProjectSelector
+          client={client}
+          xpertId="assistant"
+          createEnabled
+          autoNewEnabled
+        />
+      </ProjectActionsContext.Provider>
+    );
+  }
+  const { rerender } = render(selector([]));
+  expect(client.projects.list).not.toHaveBeenCalled();
+  expect(client.projects.types).not.toHaveBeenCalled();
+  rerender(selector(['assistant.project.directory.read']));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Select project' }),
+  );
+  await screen.findByText('First case');
+  expect(
+    document.querySelector('[data-slot=composer-project-auto-new]'),
+  ).toBeNull();
+  expect(screen.queryByText('New project')).toBeNull();
+  expect(client.projects.types).not.toHaveBeenCalled();
+  rerender(selector([]));
+  expect(screen.queryByText('First case')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Select project' })).toBeNull();
+});
+
+it('allows type and detail reads without offering creation for a read-only member', async () => {
+  const client = clientFixture();
+  render(
+    <ProjectActionsContext.Provider
+      value={(action) => action !== 'project.create'}
+    >
+      <ProjectSelector
+        client={client}
+        xpertId="assistant"
+        createEnabled
+        autoNewEnabled
+        activeProjectId="case-1"
+      />
+    </ProjectActionsContext.Provider>,
+  );
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Select project' }),
+  );
+  await screen.findByText('Second case');
+  expect(client.projects.types).toHaveBeenCalledTimes(1);
+  expect(client.projects.get).toHaveBeenCalled();
+  expect(
+    document.querySelector('[data-slot=composer-project-auto-new]'),
+  ).toBeNull();
+  expect(screen.queryByText('New project')).toBeNull();
+});
+
+it('does not infer any permissions from host options without a session provider', () => {
+  const client = clientFixture();
+  renderUnscoped(
+    <ProjectSelector
+      client={client}
+      xpertId="assistant"
+      autoNewEnabled
+      createEnabled
+    />,
+  );
+  expect(screen.queryByRole('button')).toBeNull();
+  expect(client.projects.list).not.toHaveBeenCalled();
+  expect(client.projects.types).not.toHaveBeenCalled();
 });
