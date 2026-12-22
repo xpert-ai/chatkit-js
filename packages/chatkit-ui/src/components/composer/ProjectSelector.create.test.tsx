@@ -1,7 +1,7 @@
+import { renderWithProjectActions as render } from '../../providers/testing/renderWithProjectActions';
 import {
   act,
   fireEvent,
-  render,
   screen,
   waitFor,
 } from '@testing-library/react';

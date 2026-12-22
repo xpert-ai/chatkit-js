@@ -1,5 +1,6 @@
+import { renderWithProjectActions as render } from '../../providers/testing/renderWithProjectActions';
 import * as React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   Client,

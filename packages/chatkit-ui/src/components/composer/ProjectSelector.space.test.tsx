@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { renderWithProjectActions as render } from '../../providers/testing/renderWithProjectActions';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Client } from '@xpert-ai/xpert-sdk';
 import { ProjectSelector } from './ProjectSelector';
