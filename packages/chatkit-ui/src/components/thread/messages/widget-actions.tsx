@@ -145,8 +145,12 @@ export function WidgetActions({
       if (result.refresh === 'thread') await stream.loadThread(threadId);
       else if (result.refresh === 'widget') await readWidget(origin);
     } catch (err) {
-      if (origin === scope.current)
-        setError(actionErrorMessage(err, t('widget.actionFailed')));
+      if (origin !== scope.current) return;
+      setError(actionErrorMessage(err, t('widget.actionFailed')));
+      // A stale revision invalidates the buttons. Read the bound message only,
+      // even during an active answer. Never resubmit a user's decision.
+      if (toServer && err instanceof HTTPError && err.status === 409)
+        await readWidget(origin);
     } finally {
       if (origin === scope.current) {
         pending.current = false;

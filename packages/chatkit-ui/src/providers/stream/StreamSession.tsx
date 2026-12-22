@@ -451,7 +451,7 @@ export const StreamSession = ({
         throw new Error('Widget unavailable');
       setValues((previous) =>
         scope.activeThreadIdRef.current === threadId && current()
-          ? reconcileWidget(previous, messageId, widgetId, part)
+          ? reconcileWidget(previous, messageId, widgetId, part, fresh)
           : previous,
       );
     },
