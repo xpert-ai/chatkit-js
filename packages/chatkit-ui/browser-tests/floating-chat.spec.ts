@@ -41,6 +41,21 @@ test.beforeEach(async ({ page }) => {
   );
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`${origin}dev/workbench-start/?running`);
+  // Measure the compact layout after the portaled composer has settled.
+  await page.getByRole('textbox', { name: '消息' }).evaluate(async (input) => {
+    await document.fonts.ready;
+    const surface = input.closest('.chatkit-floating-chat-surface')!;
+    await new Promise(requestAnimationFrame);
+    await Promise.allSettled(
+      surface
+        .getAnimations({ subtree: true })
+        .filter(
+          (animation) =>
+            animation.effect?.getComputedTiming().endTime !== Infinity,
+        )
+        .map((animation) => animation.finished),
+    );
+  });
 });
 
 test('reveals the header on hover and the transcript on focus, retaining draft and menu behavior', async ({
@@ -352,6 +367,22 @@ test('fades completion in and out without moving the composer, and disables depa
   const input = page.getByRole('textbox', { name: '消息' });
   const before = (await input.boundingBox())!.y;
   const notice = page.locator('.chatkit-floating-chat-completion-motion');
+  // Pause on mount and exit before a Playwright round trip can miss the fade.
+  await page.locator('.chatkit-floating-chat-surface').evaluate((surface) => {
+    const observer = new MutationObserver(() => {
+      const card = surface.querySelector(
+        '.chatkit-floating-chat-completion-motion',
+      );
+      if (!card) return;
+      card.getAnimations().forEach((animation) => animation.pause());
+      if (card.hasAttribute('inert')) observer.disconnect();
+    });
+    observer.observe(surface, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ['inert'],
+    });
+  });
   await page
     .getByRole('button', { name: '模拟完成本轮' })
     .evaluate((node: HTMLButtonElement) => node.click());
