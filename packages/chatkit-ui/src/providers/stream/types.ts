@@ -8,7 +8,8 @@ import type {
   HITLDecision,
   RequestUserInputAnswer,
   UserInputValues,
-  RequestUserInputToolArgs,
+  RequestUserInputForm,
+  RequestUserInputQuestions,
   TChatRequest,
   TChatTaskSummaryContribution,
   TXpertChatResumeRequest,
@@ -90,7 +91,7 @@ export type HistoryMessagePaginationState = {
 export type PendingRequestUserInput = {
   id: string;
   toolCallId?: string;
-  params: RequestUserInputToolArgs;
+  params: RequestUserInputForm | RequestUserInputQuestions;
   createdAt: number;
 };
 

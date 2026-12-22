@@ -160,6 +160,8 @@ export type HITLDecision =
   | HITLRespondDecision;
 
 export interface HITLResponse {
+  /** Correlates a decision with the pending request. It does not confer authority. */
+  toolCallId?: string;
   decisions: HITLDecision[];
 }
 

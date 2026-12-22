@@ -1,15 +1,12 @@
 import {
   ChatMessageEventTypeEnum,
   ChatMessageTypeEnum,
-  REQUEST_USER_INPUT_RESULT_PURPOSE_IMPLEMENTATION_CONFIRMATION,
-  REQUEST_USER_INPUT_RESULT_PURPOSE_PLAN_CLARIFICATION,
   REQUEST_USER_INPUT_RESULT_TYPE,
 } from '@xpert-ai/chatkit-types';
 import { describe, expect, it, vi } from 'vitest';
 import { createLangGraphEventState } from '../../langGraphEventMapper';
 import {
   applyStreamEvent,
-  getRequestUserInputResultPurpose,
   normalizeRequestUserInputParams,
   normalizeRequestUserInputToolCall,
   normalizeToolMessagesResponse,
@@ -18,6 +15,9 @@ import {
 
 describe('request_user_input normalization', () => {
   const validParams = {
+    schemaVersion: 1,
+    mode: 'blocking',
+    purpose: 'clarification',
     questions: [
       {
         id: 'scope',
@@ -37,7 +37,7 @@ describe('request_user_input normalization', () => {
     ],
   };
 
-  it('accepts Codex request_user_input params', () => {
+  it('accepts versioned request_user_input questions', () => {
     expect(normalizeRequestUserInputParams(validParams)).toEqual(validParams);
     expect(
       normalizeRequestUserInputToolCall({
@@ -50,13 +50,10 @@ describe('request_user_input normalization', () => {
 
   it('preserves ordinary clarification and never infers Plan approval from the question id', () => {
     const ordinary = {
-      schemaVersion: 1 as const,
-      mode: 'blocking' as const,
-      purpose: 'clarification' as const,
+      ...validParams,
       questions: [{ ...validParams.questions[0], id: 'implement_plan' }],
     };
     expect(normalizeRequestUserInputParams(ordinary)).toEqual(ordinary);
-    expect(getRequestUserInputResultPurpose(ordinary)).toBe('clarification');
     for (const invalid of [
       { ...ordinary, schemaVersion: 2 },
       { ...ordinary, mode: 'non_blocking' },
@@ -84,15 +81,16 @@ describe('request_user_input normalization', () => {
 
   it('rejects missing or malformed questions', () => {
     expect(normalizeRequestUserInputParams({})).toBeNull();
-    expect(normalizeRequestUserInputParams({ questions: [] })).toBeNull();
+    expect(
+      normalizeRequestUserInputParams({ ...validParams, questions: [] }),
+    ).toBeNull();
     expect(
       normalizeRequestUserInputParams({
-        questions: [
-          validParams.questions[0],
-          validParams.questions[0],
-          validParams.questions[0],
-          validParams.questions[0],
-        ],
+        ...validParams,
+        questions: ['a', 'b', 'c', 'd'].map((id) => ({
+          ...validParams.questions[0],
+          id,
+        })),
       }),
     ).toBeNull();
   });
@@ -100,6 +98,7 @@ describe('request_user_input normalization', () => {
   it('rejects malformed option counts', () => {
     expect(
       normalizeRequestUserInputParams({
+        ...validParams,
         questions: [
           {
             ...validParams.questions[0],
@@ -110,13 +109,14 @@ describe('request_user_input normalization', () => {
     ).toBeNull();
     expect(
       normalizeRequestUserInputParams({
+        ...validParams,
         questions: [
           {
             ...validParams.questions[0],
             options: [
               ...validParams.questions[0].options,
-              validParams.questions[0].options[0],
-              validParams.questions[0].options[1],
+              { label: 'Third', description: '' },
+              { label: 'Fourth', description: '' },
             ],
           },
         ],
@@ -132,7 +132,8 @@ describe('request_user_input normalization', () => {
       status: 'success',
       content: {
         type: REQUEST_USER_INPUT_RESULT_TYPE,
-        purpose: REQUEST_USER_INPUT_RESULT_PURPOSE_PLAN_CLARIFICATION,
+        purpose: 'clarification',
+        schemaVersion: 1,
         answers: [],
       },
     });
@@ -161,32 +162,23 @@ describe('request_user_input normalization', () => {
     expect(sendCommand).not.toHaveBeenCalled();
   });
 
-  it('marks request_user_input results as clarification until the implementation confirmation question', () => {
-    expect(getRequestUserInputResultPurpose(validParams)).toBe(
-      REQUEST_USER_INPUT_RESULT_PURPOSE_PLAN_CLARIFICATION,
-    );
-    expect(
-      getRequestUserInputResultPurpose({
-        questions: [
-          {
-            id: 'implement_plan',
-            header: 'Confirm',
-            question: 'Implement this plan?',
-            options: [
-              {
-                label: 'Yes, implement this plan',
-                description: 'Proceed with the proposed implementation.',
-              },
-              {
-                label: 'No, stop here',
-                description: 'Do not implement anything.',
-              },
-            ],
-          },
-        ],
-      }),
-    ).toBe(REQUEST_USER_INPUT_RESULT_PURPOSE_IMPLEMENTATION_CONFIRMATION);
-  });
+  it.each(['scope', 'implement_plan'])(
+    'rejects unversioned %s without prompting or falling back to the host',
+    async (id) => {
+      const args = { questions: [{ ...validParams.questions[0], id }] };
+      const sendCommand = vi.fn();
+      const waitForRequestUserInput = vi.fn();
+      expect(normalizeRequestUserInputParams(args)).toBeNull();
+      expect(
+        await resolveClientToolCallResponse(
+          { name: 'request_user_input', args, id: 'call-1' },
+          { isParentAvailable: true, sendCommand, waitForRequestUserInput },
+        ),
+      ).toBeNull();
+      expect(sendCommand).not.toHaveBeenCalled();
+      expect(waitForRequestUserInput).not.toHaveBeenCalled();
+    },
+  );
 
   it('remembers request_user_input clientToolCalls from interrupt events for result components', () => {
     let state = {

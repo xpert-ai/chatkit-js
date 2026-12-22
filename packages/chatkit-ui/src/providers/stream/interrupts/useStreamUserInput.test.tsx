@@ -1,7 +1,10 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { useStreamUserInput } from './useStreamUserInput';
-import type { RequestUserInputForm } from '@xpert-ai/chatkit-types';
+import type {
+  RequestUserInputForm,
+  RequestUserInputQuestions,
+} from '@xpert-ai/chatkit-types';
 
 const form: RequestUserInputForm = {
   schemaVersion: 1,
@@ -19,6 +22,45 @@ const form: RequestUserInputForm = {
 };
 const call = { name: 'request_user_input', id: 'call-1', args: form };
 describe('user input lifecycle', () => {
+  it('only returns clarification when a question named implement_plan is answered Yes', async () => {
+    const params: RequestUserInputQuestions = {
+      schemaVersion: 1,
+      mode: 'blocking',
+      purpose: 'clarification',
+      questions: [
+        {
+          id: 'implement_plan',
+          header: 'Scope',
+          question: 'Include the plan?',
+          options: [
+            { label: 'Yes', description: '' },
+            { label: 'No', description: '' },
+          ],
+        },
+      ],
+    };
+    const { result } = renderHook(useStreamUserInput);
+    let promise!: ReturnType<typeof result.current.waitForRequestUserInput>;
+    act(() => {
+      promise = result.current.waitForRequestUserInput(
+        { ...call, args: params },
+        params,
+      );
+    });
+    const answer = {
+      id: 'implement_plan',
+      type: 'option' as const,
+      value: 'Yes',
+      question: 'Include the plan?',
+    };
+    act(() => result.current.submitRequestUserInput([answer]));
+    expect((await promise).content).toMatchObject({
+      schemaVersion: 1,
+      purpose: 'clarification',
+      status: 'submitted',
+      answers: [answer],
+    });
+  });
   it('returns typed clarification once and accepts a later clarification round', async () => {
     const { result } = renderHook(useStreamUserInput);
     let promise!: ReturnType<typeof result.current.waitForRequestUserInput>;

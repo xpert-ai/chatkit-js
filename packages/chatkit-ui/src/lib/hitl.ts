@@ -194,7 +194,11 @@ export function useHITLInterrupts({
       }
 
       updatePendingHITLRequest(null);
-      const response: HITLResponse = { decisions };
+      const { toolCallId } = pendingRequest.request;
+      const response: HITLResponse = {
+        decisions,
+        ...(toolCallId ? { toolCallId } : {}),
+      };
 
       if (resolver) {
         hitlResolverRef.current = null;
