@@ -76,6 +76,7 @@ import { WorkbenchBrowserPreview } from './browser-preview/WorkbenchBrowserPrevi
 import { SideChatView } from './side-chat/SideChatView';
 import { sideChatViewKey, isSideChatView } from './side-chat/types';
 import type { useWorkbenchSideChat } from './shell/side-chat/useWorkbenchSideChat';
+import type { ViewToolAccess } from './client-commands';
 import type { TerminalRestriction } from './native/terminal/terminal-restriction';
 
 export { SIDE_CHAT_VIEW_KEY, type SideChatSession } from './side-chat/types';
@@ -153,6 +154,7 @@ type WorkbenchPanelProps = {
     commandKey: string,
     payload: unknown,
     manifest: XpertExtensionViewManifest,
+    tools?: ViewToolAccess,
   ) => Promise<unknown>;
 };
 
@@ -254,6 +256,33 @@ export function WorkbenchPanel({
     },
     [terminalScope],
   );
+  function toolsFor(view: XpertExtensionViewManifest): ViewToolAccess {
+    return {
+      openTool(tool) {
+        const allowed = view.clientCommands?.some(
+          (command) =>
+            command.key === 'workbench.navigation.open' &&
+            command.permissions?.includes('workbench.tool.' + tool),
+        );
+        if (!allowed) return { success: false, code: 'forbidden' };
+        if (
+          !visible ||
+          view.key !== activeViewKey ||
+          !contextReady ||
+          !stream.threadId ||
+          !stream.conversationId ||
+          !native ||
+          !onOpenNative
+        )
+          return { success: false, code: 'tool_unavailable' };
+        if (tool === 'terminal' && terminalUnavailable)
+          return { success: false, code: terminalUnavailable };
+        onOpenNative(tool);
+        return { success: true };
+      },
+    };
+  }
+
   const fileScope = React.useMemo<WorkspaceFileScope | null>(
     () =>
       workspaceFileScope({
@@ -881,10 +910,12 @@ export function WorkbenchPanel({
                 takeInitialManifest={takeInitialManifest}
                 onNotify={onNotify}
                 onClientCommand={(command, payload, manifest) =>
-                  onClientCommand(command, payload, {
-                    ...manifest,
-                    key: view.key,
-                  })
+                  onClientCommand(
+                    command,
+                    payload,
+                    { ...manifest, key: view.key },
+                    toolsFor(view),
+                  )
                 }
                 initialQuery={viewQueries[view.key]}
               />

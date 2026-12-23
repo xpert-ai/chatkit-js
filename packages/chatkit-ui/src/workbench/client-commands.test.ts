@@ -30,6 +30,49 @@ function fixture(result: unknown = { success: false, code: 'unsupported' }) {
   return { host, execute };
 }
 describe('Workbench built-in commands', () => {
+  it.each([
+    {},
+    { tool: 'unknown' },
+    { tool: 'terminal', command: 'pwd' },
+    { tool: 'terminal', conversationId: 'another' },
+    { tool: 'terminal', projectId: 'other' },
+    { tool: 'terminal', parameters: { input: 'test' } },
+  ])(
+    'rejects invalid tool navigation without forwarding: %j',
+    async (input) => {
+      const { host, execute } = fixture();
+      host.openTool = vi.fn();
+      await expect(
+        execute('workbench.navigation.open', {
+          target: 'workbench.tool',
+          ...input,
+        }),
+      ).resolves.toEqual({ success: false, code: 'bad_request' });
+      expect(host.openTool).not.toHaveBeenCalled();
+      expect(host.forward).not.toHaveBeenCalled();
+    },
+  );
+  it('keeps unsupported and restricted tool navigation local', async () => {
+    const { host, execute } = fixture();
+    const open = () =>
+      execute('workbench.navigation.open', {
+        target: 'workbench.tool',
+        tool: 'terminal',
+      });
+    await expect(open()).resolves.toMatchObject({
+      success: false,
+      code: 'unsupported',
+    });
+    host.openTool = vi
+      .fn()
+      .mockReturnValue({ success: false, code: 'computer_desktop_required' });
+    await expect(open()).resolves.toEqual({
+      success: false,
+      code: 'computer_desktop_required',
+    });
+    expect(host.openTool).toHaveBeenCalledWith('terminal');
+    expect(host.forward).not.toHaveBeenCalled();
+  });
   it('locates public group history without resolving or leaving the private Assistant runtime', async () => {
     const { host, execute } = fixture();
     host.group = { id: 'group', threadId: 'public-thread' };

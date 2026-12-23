@@ -7,6 +7,8 @@ import {
   field,
   parseAppendReferences,
   parseNavigation,
+  toolNavigation,
+  type WorkbenchTool,
   parseNavigationSession,
   parsePreview,
   type NavigationSession,
@@ -33,6 +35,10 @@ export type WorkbenchCommandHost = {
   projectId?: string;
   isCurrent?: (navigation?: NavigationPayload) => boolean;
   prepareLeave?: () => Promise<boolean>;
+  /** Only supplied by a visible remote view with a live Workbench context. */
+  openTool?: (
+    tool: WorkbenchTool,
+  ) => { success: true } | { success: false; code: string };
   openView: (key: string, query: XpertViewQuery) => boolean | Promise<boolean>;
   /** Let a routed host render legacy View types this shell cannot display yet. */
   forwardUnavailableView?: boolean;
@@ -57,6 +63,8 @@ export type WorkbenchCommandHost = {
   ) => void;
   forward: (request: ChatKitWorkbenchClientCommandRequest) => Promise<unknown>;
 };
+export type ViewToolAccess = Required<Pick<WorkbenchCommandHost, 'openTool'>>;
+
 const invalid = () => ({ success: false, code: 'bad_request' });
 export const unsupportedCommand = (commandKey: string) => ({
   success: false,
@@ -150,6 +158,17 @@ export async function executeWorkbenchCommand(
   if (commandKey === 'workbench.navigation.open') {
     const navigation = parseNavigation(payload);
     if (!navigation.target) return invalid();
+    if (navigation.target === 'workbench.tool') {
+      const input = toolNavigation.safeParse(payload);
+      if (!input.success) return invalid();
+      // A missing or restricted native tool must never fall through to a routed host.
+      if (!host.openTool || request.resourceCard)
+        return unsupportedCommand(commandKey);
+      const result = host.openTool(input.data.tool);
+      return result.success
+        ? { success: true, status: 'opened', ...input.data }
+        : result;
+    }
     if (navigation.target === 'group.message') {
       if (
         !host.group?.threadId ||

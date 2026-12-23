@@ -36,6 +36,7 @@ import type { WorkbenchPreview } from '../../preview/types';
 import { ViewFilePreviewAccess } from '../../remote-view/view-file-preview-access';
 import {
   executeWorkbenchCommand,
+  type ViewToolAccess,
   unsupportedCommand,
 } from '../../client-commands';
 import {
@@ -193,9 +194,12 @@ export function useWorkbenchClientCommands({
       commandKey: string,
       payload: unknown,
       manifest: Pick<XpertExtensionViewManifest, 'key'>,
-      resourceCard?: { messageId: string; id: string },
+      origin?: { messageId: string; id: string } | ViewToolAccess,
       signal?: AbortSignal,
     ): Promise<unknown> => {
+      const resourceCard = origin && 'messageId' in origin ? origin : undefined;
+      const openTool =
+        origin && 'openTool' in origin ? origin.openTool : undefined;
       const context = currentContext.current;
       const userActivated = navigator.userActivation?.isActive === true;
       if (commandKey === OPEN_FILE_EDITOR) {
@@ -483,6 +487,7 @@ export function useWorkbenchClientCommands({
         viewKey: manifest.key,
       };
       return executeWorkbenchCommand(request, {
+        openTool,
         openExternal: (url) => {
           if (!userActivated) return false;
           const popup = window.open('about:blank', '_blank');

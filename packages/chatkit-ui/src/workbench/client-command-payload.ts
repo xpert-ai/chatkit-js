@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { UrlWorkbenchPreview } from './preview/types';
 import type { ChatKitWorkbenchNavigationSession } from '@xpert-ai/chatkit-types';
 import type {
@@ -7,6 +8,13 @@ import type {
 } from '@xpert-ai/xpert-sdk';
 import { normalizeReferences } from '../lib/references';
 import { parseViewQuery } from './protocol';
+
+// Tool links focus a host-owned tab. They never carry commands or routing overrides.
+export const toolNavigation = z.strictObject({
+  target: z.literal('workbench.tool'),
+  tool: z.literal('terminal'),
+});
+export type WorkbenchTool = z.infer<typeof toolNavigation>['tool'];
 
 export type NavigationSession = ChatKitWorkbenchNavigationSession;
 export type NavigationPayload = {
