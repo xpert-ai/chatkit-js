@@ -1,5 +1,12 @@
 # @xpert-ai/chatkit-types
 
+## 0.34.0
+
+### Minor Changes
+
+- ebdeb00: Support URL starters that open the Workbench browser. Keep subagent transcripts,
+  avatars and tab selection current while a conversation is running.
+
 ## 0.33.1
 
 ### Patch Changes

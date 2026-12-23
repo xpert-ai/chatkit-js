@@ -1,5 +1,19 @@
 # @xpert-ai/chatkit-ui
 
+## 0.34.0
+
+### Minor Changes
+
+- ebdeb00: Support URL starters that open the Workbench browser. Keep subagent transcripts,
+  avatars and tab selection current while a conversation is running.
+- c231c38: Allow an active Workbench view to open the current conversation’s terminal through `workbench.navigation.open` when it declares the `workbench.tool.terminal` permission. Keep existing terminal restrictions in effect and reject requests from resource cards.
+
+### Patch Changes
+
+- Updated dependencies [ebdeb00]
+  - @xpert-ai/chatkit-types@0.34.0
+  - @xpert-ai/chatkit-web-shared@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes
