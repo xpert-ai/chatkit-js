@@ -7,7 +7,10 @@ import type {
   XpertViewQuery,
 } from '@xpert-ai/xpert-sdk';
 import { EditorLifecycle } from './editors/editor-lifecycle';
-import { useWorkbenchViewNavigation } from './useHostedWorkbenchNavigation';
+import {
+  useHostedWorkbenchNavigation,
+  useWorkbenchViewNavigation,
+} from './useHostedWorkbenchNavigation';
 
 const local = vi.hoisted(() =>
   vi.fn(() => ({ remember: vi.fn(), forget: vi.fn() })),
@@ -23,6 +26,46 @@ vi.mock('../hooks/useParentMessenger', () => ({
   useParentMessenger: () => parent,
 }));
 const views = [{ key: 'markdown' }] as XpertExtensionViewManifest[];
+
+it('keeps native focus on a late URL echo but honors history and explicit refocus', async () => {
+  const first = { viewKey: 'a' };
+  const second = { viewKey: 'b' };
+  const restore = vi.fn(() => true);
+  const onNavigationChange = vi.fn();
+  const state = (
+    view: typeof first,
+    currentView: typeof first | null,
+    requestId?: string,
+  ) => ({
+    projectId: 'project',
+    scopeKey: 'scope',
+    ready: true,
+    currentView,
+    canPublish: currentView !== null,
+    options: {
+      navigation: { projectId: 'project', view, requestId },
+      onNavigationChange,
+    },
+    restore,
+    onError: vi.fn(),
+    close: vi.fn(),
+  });
+  const f = renderHook(useHostedWorkbenchNavigation, {
+    initialProps: state(first, first),
+  });
+  restore.mockClear();
+  f.rerender(state(first, second));
+  await waitFor(() => expect(onNavigationChange).toHaveBeenCalledTimes(1));
+  f.rerender(state(first, null));
+  f.rerender(state(second, null));
+  expect(restore).not.toHaveBeenCalled();
+  f.rerender(state(first, null));
+  expect(restore).toHaveBeenLastCalledWith(first);
+  f.rerender(state(second, null));
+  expect(restore).toHaveBeenLastCalledWith(second);
+  f.rerender(state(second, null, 'menu-click'));
+  expect(restore).toHaveBeenCalledTimes(3);
+});
 
 function fixture(
   view:

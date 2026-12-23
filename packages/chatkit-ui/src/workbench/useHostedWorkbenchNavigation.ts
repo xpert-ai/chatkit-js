@@ -53,6 +53,7 @@ export function useHostedWorkbenchNavigation(input: {
     scopeKey: string;
     navigation: ChatKitWorkbenchNavigation;
   } | null>(null);
+  const awaitingEcho = React.useRef<typeof applied.current>(null);
   const pending = React.useRef<HostedView | undefined>(undefined);
   const emitted = React.useRef<HostedView | undefined>(undefined);
   const navigation = input.options?.navigation;
@@ -64,6 +65,20 @@ export function useHostedWorkbenchNavigation(input: {
     const request = { scopeKey, navigation };
     if (isEqual(applied.current, request)) return;
     applied.current = request;
+    // A native tab keeps the last routed URL. Acknowledge our own late echo
+    // once, without refocusing it. A new menu request or history entry wins.
+    const echo = awaitingEcho.current;
+    awaitingEcho.current = null;
+    if (
+      input.canPublish === false &&
+      echo?.scopeKey === scopeKey &&
+      echo.navigation.projectId === navigation.projectId &&
+      echo.navigation.requestId === navigation.requestId &&
+      sameView(echo.navigation.view, navigation.view)
+    ) {
+      pending.current = undefined;
+      return;
+    }
     pending.current = navigation.view;
     emitted.current = undefined;
     const isCurrent = () =>
@@ -92,7 +107,7 @@ export function useHostedWorkbenchNavigation(input: {
     } catch (error) {
       failed(error);
     }
-  }, [scopeKey, navigation, input.ready, input.projectId]);
+  }, [scopeKey, navigation, input.ready, input.projectId, input.canPublish]);
 
   React.useEffect(() => {
     if (
@@ -111,6 +126,10 @@ export function useHostedWorkbenchNavigation(input: {
     if (input.canPublish === false || sameView(emitted.current, currentView))
       return;
     emitted.current = currentView;
+    awaitingEcho.current = {
+      scopeKey,
+      navigation: { ...navigation, view: currentView },
+    };
     const state: ChatKitWorkbenchNavigation = {
       projectId: input.projectId,
       view: currentView,
