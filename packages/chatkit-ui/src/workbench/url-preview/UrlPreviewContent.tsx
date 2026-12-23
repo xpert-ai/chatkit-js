@@ -4,6 +4,29 @@ import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import type { UrlWorkbenchPreview } from '../preview/types';
 import { ImagePreview } from '../../components/file-preview/ImagePreview';
 
+const previewSandbox = 'allow-scripts allow-forms allow-downloads';
+
+// Web apps need their own origin for module scripts and same-origin requests.
+// Never grant it to a document that could share an origin with the host UI.
+function isExternalWebPage(url: URL) {
+  if (
+    url.protocol !== 'https:' ||
+    typeof window === 'undefined' ||
+    url.origin === window.location.origin
+  ) {
+    return false;
+  }
+  const ancestors = window.location.ancestorOrigins;
+  if (ancestors?.length) {
+    return !ancestors.contains(url.origin) && !ancestors.contains('null');
+  }
+  if (window.top === window) return true;
+  // Without ancestorOrigins, the referrer identifies at most the direct parent.
+  if (window.parent !== window.top || !document.referrer) return false;
+  const parentOrigin = new URL(document.referrer).origin;
+  return parentOrigin !== 'null' && parentOrigin !== url.origin;
+}
+
 export function UrlPreviewContent({
   preview,
   toolbar,
@@ -17,6 +40,10 @@ export function UrlPreviewContent({
   const page = preview.file?.evidence?.locator?.page;
   const url = new URL(preview.url);
   if (page) url.hash = `page=${page}`;
+  const sandbox =
+    preview.kind === 'browser' && isExternalWebPage(url)
+      ? `${previewSandbox} allow-same-origin`
+      : previewSandbox;
   return (
     <section
       className="flex h-full min-h-0 flex-col"
@@ -57,10 +84,10 @@ export function UrlPreviewContent({
         />
       ) : (
         <iframe
-          key={reloadKey}
+          key={`${sandbox}:${reloadKey ?? 0}`}
           title={preview.title}
           src={url.href}
-          sandbox="allow-scripts allow-forms allow-downloads"
+          sandbox={sandbox}
           referrerPolicy="no-referrer"
           className="min-h-0 w-full flex-1 border-0 bg-background"
         />

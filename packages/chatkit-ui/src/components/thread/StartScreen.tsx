@@ -1,3 +1,4 @@
+import { useStarterActions } from '../../workbench/browser-preview/useStarterActions';
 import * as React from 'react';
 import {
   ArrowUpRight,
@@ -51,7 +52,7 @@ export function StartScreen({
 }: StartScreenProps) {
   const { t } = useChatkitTranslation();
   const greeting = startScreen?.greeting ?? t('startScreen.greeting');
-  const prompts = startScreen?.prompts ?? [];
+  const prompts = useStarterActions(startScreen?.prompts, onSelect);
   if (floating) {
     return (
       <div data-slot="floating-start">
@@ -63,9 +64,9 @@ export function StartScreen({
                 key={index}
                 type="button"
                 className="rounded-chat-item"
-                disabled={disabled}
+                disabled={disabled || item.unavailable}
                 title={item.label}
-                onClick={() => onSelect?.(item.prompt)}
+                onClick={item.select}
               >
                 <span className="truncate">{item.label}</span>
                 <ArrowUpRight />
@@ -101,8 +102,8 @@ export function StartScreen({
               <button
                 key={index}
                 type="button"
-                disabled={disabled}
-                onClick={() => onSelect?.(item.prompt)}
+                disabled={disabled || item.unavailable}
+                onClick={item.select}
                 className={cn(
                   'flex min-w-0 items-center gap-[calc(0.75rem*var(--chat-density-scale,1))] rounded-chat-panel border bg-card p-[calc(1rem*var(--chat-density-scale,1))] text-left text-card-foreground',
                   'hover:border-primary/20 hover:bg-muted/50 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50',

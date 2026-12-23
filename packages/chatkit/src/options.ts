@@ -16,9 +16,12 @@ export * from './widgets';
 
 export type StartScreenPrompt = {
   label: string;
-  prompt: string;
   icon?: IconName;
-};
+} & (
+  | { prompt: string; url?: never }
+  /** Open this address in the Workbench browser instead of composing a message. */
+  | { url: string; prompt?: string }
+);
 
 export type HeaderIcon =
   | 'sidebar-left'

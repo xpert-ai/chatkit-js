@@ -1,3 +1,4 @@
+import { useStarterActions } from '../browser-preview/useStarterActions';
 import * as React from 'react';
 import type { StartScreenPrompt } from '@xpert-ai/chatkit-types';
 import {
@@ -111,6 +112,7 @@ function ShortcutPicker({
   const [group, setGroup] = React.useState<string>();
   const [confirm, setConfirm] = React.useState<string>();
   const results = React.useRef<HTMLDivElement>(null);
+  const starterActions = useStarterActions(starters, onStarter);
   const entries: Entry[] = [];
   const active = workflow.shortcutCommand;
   for (const scenario of active?.workflow?.scenarios ?? []) {
@@ -164,14 +166,14 @@ function ShortcutPicker({
       select: () => onResource(entry.item, entry.subcommand),
     });
   }
-  starters?.forEach((starter, index) =>
+  starterActions.forEach((starter, index) =>
     entries.push({
       id: `starter:${index}`,
       group: t('workbench.composer.examples'),
       label: starter.label,
-      disabled: startersDisabled,
-      select: () => onStarter(starter.prompt),
-      replacesDraft: hasDraft,
+      disabled: startersDisabled || starter.unavailable,
+      select: starter.select,
+      replacesDraft: hasDraft && !starter.link,
     }),
   );
   const groups = Array.from(new Set(entries.map((entry) => entry.group)));
