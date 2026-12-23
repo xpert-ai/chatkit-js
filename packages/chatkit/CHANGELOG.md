@@ -1,5 +1,11 @@
 # @xpert-ai/chatkit-types
 
+## 0.33.1
+
+### Patch Changes
+
+- a0cc3af: Return the pending tool call ID with plan decisions so the server can match each reply to its request. ChatKit now accepts versioned clarification questions and forms for user input and no longer infers plan approval from legacy questions.
+
 ## 0.33.0
 
 ### Minor Changes
