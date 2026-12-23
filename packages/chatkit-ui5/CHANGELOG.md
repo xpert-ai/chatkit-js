@@ -1,5 +1,13 @@
 # @xpert-ai/chatkit-ui5
 
+## 0.34.0
+
+### Patch Changes
+
+- Updated dependencies [ebdeb00]
+  - @xpert-ai/chatkit-types@0.34.0
+  - @xpert-ai/chatkit-web-component@0.34.0
+
 ## 0.33.0
 
 ### Patch Changes

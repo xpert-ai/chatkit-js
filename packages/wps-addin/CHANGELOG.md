@@ -1,5 +1,13 @@
 # @xpert-ai/chatkit-wps-addin
 
+## 0.34.0
+
+### Patch Changes
+
+- Updated dependencies [ebdeb00]
+  - @xpert-ai/chatkit-types@0.34.0
+  - @xpert-ai/chatkit-react@0.34.0
+
 ## 0.33.0
 
 ### Patch Changes
