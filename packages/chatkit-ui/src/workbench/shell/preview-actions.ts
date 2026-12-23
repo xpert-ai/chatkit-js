@@ -24,9 +24,10 @@ export function workbenchPreviewActions({
   reviewTitle: string;
 }): Pick<
   WorkbenchContextValue,
-  'openPresentation' | 'closePresentation' | 'openFileReview'
+  'openBrowser' | 'openPresentation' | 'closePresentation' | 'openFileReview'
 > {
   return {
+    openBrowser: enabled && authenticated ? openPreview : undefined,
     openPresentation: enabled && authenticated ? openPreview : undefined,
     closePresentation: (key) => {
       removePreview(key);

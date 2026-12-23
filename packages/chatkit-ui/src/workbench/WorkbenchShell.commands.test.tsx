@@ -11,15 +11,104 @@ const {
   WorkbenchShell,
   WorkbenchToggleButton,
   useWorkbench,
-  SIDE_CHAT_CLOSE_CONFIRMATION_STORAGE_KEY,
   externalMessages,
   manifest,
   baseOptions,
   setObservedWidth,
 } = fixture;
 
+function remoteView() {
+  if (!mocks.remoteViewProps) throw new Error('Expected a mounted remote view');
+  return mocks.remoteViewProps;
+}
+
 describe('WorkbenchShell', () => {
   setupWorkbenchTests();
+  const toolLink = { target: 'workbench.tool', tool: 'terminal' };
+  const navigationCommand = 'workbench.navigation.open';
+  async function renderToolSource(permissions: string[]) {
+    const source = {
+      ...manifest,
+      clientCommands: [{ key: navigationCommand, permissions }],
+    };
+    mocks.listSlotViews.mockResolvedValue([source]);
+    const forward = vi.fn();
+    render(
+      <WorkbenchShell
+        options={{
+          ...baseOptions,
+          workbench: { enabled: true, onClientCommand: forward },
+        }}
+        locale="en-US"
+        onRequestContextChange={vi.fn()}
+      >
+        <WorkbenchToggleButton />
+      </WorkbenchShell>,
+    );
+    setObservedWidth(1200);
+    await waitFor(() =>
+      expect(screen.getByLabelText('Open views')).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByLabelText('Open views'));
+    const tab = await screen.findByRole('tab', { name: 'Documents' });
+    const open = () =>
+      remoteView().onClientCommand(navigationCommand, toolLink, source);
+    return { tab, open, forward };
+  }
+
+  it('opens and refocuses a native terminal from any authorized active view', async () => {
+    const { tab, open, forward } = await renderToolSource([
+      'workbench.tool.terminal',
+    ]);
+    await act(async () => {
+      await expect(open()).resolves.toEqual({
+        success: true,
+        status: 'opened',
+        ...toolLink,
+      });
+    });
+    const terminal = await screen.findByTestId('terminal');
+    await expect(open()).resolves.toEqual({
+      success: false,
+      code: 'tool_unavailable',
+    });
+    fireEvent.click(tab);
+    await act(async () => {
+      await expect(open()).resolves.toMatchObject({ success: true });
+    });
+    expect(screen.getByTestId('terminal')).toBe(terminal);
+    expect(screen.getByRole('tab', { name: 'Terminal' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(tab).toBeInTheDocument();
+    expect(forward).not.toHaveBeenCalled();
+    expect(mocks.stream.reset).not.toHaveBeenCalled();
+  });
+
+  it('does not grant tool access through ordinary view navigation', async () => {
+    const { open, forward } = await renderToolSource([]);
+    await expect(open()).resolves.toEqual({
+      success: false,
+      code: 'forbidden',
+    });
+    expect(screen.queryByTestId('terminal')).not.toBeInTheDocument();
+    expect(forward).not.toHaveBeenCalled();
+  });
+
+  it('does not launch a tool without a current conversation', async () => {
+    mocks.stream.conversationId = null;
+    const { open, forward } = await renderToolSource([
+      'workbench.tool.terminal',
+    ]);
+    await expect(open()).resolves.toEqual({
+      success: false,
+      code: 'tool_unavailable',
+    });
+    expect(screen.queryByTestId('terminal')).not.toBeInTheDocument();
+    expect(forward).not.toHaveBeenCalled();
+  });
+
   it('inserts an editable task into the composer without submitting or changing threads', async () => {
     mocks.listSlotViews.mockResolvedValue([manifest]);
     render(
@@ -39,7 +128,7 @@ describe('WorkbenchShell', () => {
     await waitFor(() => expect(mocks.remoteViewProps).not.toBeNull());
     let result: unknown;
     await act(async () => {
-      result = await mocks.remoteViewProps!.onClientCommand(
+      result = await remoteView().onClientCommand(
         'assistant.composer.insert',
         {
           text: 'Hotel example',
@@ -91,7 +180,7 @@ describe('WorkbenchShell', () => {
       for (let i = 0; i < 2; i++) {
         let response!: Promise<unknown>;
         act(() => {
-          response = mocks.remoteViewProps!.onClientCommand(
+          response = remoteView().onClientCommand(
             'workbench.navigation.open',
             {
               target,

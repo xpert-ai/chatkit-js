@@ -3,6 +3,11 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { StartScreen } from './StartScreen';
+import {
+  disabledWorkbenchContext,
+  WorkbenchContext,
+} from '../../workbench/context';
+import { resolveWorkbenchAddress } from '../../workbench/browser-preview/workbench-address';
 
 vi.mock('../../i18n/useChatkitTranslation', () => ({
   useChatkitTranslation: () => ({
@@ -24,6 +29,51 @@ const startScreen = {
 };
 
 describe('StartScreen', () => {
+  it('opens an explicit URL just like the address bar and keeps URL-shaped prompts as text', () => {
+    const url = 'https://example.test/report?year=2026#monthly';
+    const address = resolveWorkbenchAddress(url, '/api/ai');
+    if (address.kind !== 'url') throw new Error('Invalid test address');
+    const openBrowser = vi.fn();
+    const onSelect = vi.fn();
+    render(
+      <WorkbenchContext.Provider
+        value={{ ...disabledWorkbenchContext, enabled: true, openBrowser }}
+      >
+        <StartScreen
+          startScreen={{
+            prompts: [
+              { label: 'Report', url },
+              { label: 'Prompt', prompt: url },
+              { label: 'Blocked', url: 'javascript:void(0)', prompt: '' },
+            ],
+          }}
+          onSelect={onSelect}
+        />
+      </WorkbenchContext.Provider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Report' }));
+    expect(openBrowser).toHaveBeenCalledWith({
+      ...address.preview,
+      title: 'Report',
+    });
+    expect(onSelect).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Prompt' }));
+    expect(onSelect).toHaveBeenCalledWith(url);
+    expect(openBrowser).toHaveBeenCalledOnce();
+    expect(screen.getByRole('button', { name: 'Blocked' })).toBeDisabled();
+  });
+
+  it('disables URL starters when the Workbench browser is unavailable', () => {
+    render(
+      <StartScreen
+        startScreen={{
+          prompts: [{ label: 'Report', url: 'https://example.test/' }],
+        }}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Report' })).toBeDisabled();
+  });
+
   it('shows up to two floating examples only while the draft is empty', () => {
     const onSelect = vi.fn();
     const options = {

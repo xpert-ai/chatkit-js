@@ -25,7 +25,10 @@ import {
   TooltipTrigger,
 } from '../components/ui/tooltip';
 
-import type { PresentationWorkbenchPreview } from './preview/types';
+import type {
+  PresentationWorkbenchPreview,
+  UrlWorkbenchPreview,
+} from './preview/types';
 import type { ExternalAssistantRun } from './external-assistant/external-assistant-runs';
 
 export type WorkbenchContextValue = {
@@ -36,6 +39,7 @@ export type WorkbenchContextValue = {
     resource: ConversationResourceTarget,
     options?: { signal?: AbortSignal },
   ) => Promise<unknown>;
+  openBrowser?: (preview: UrlWorkbenchPreview) => void;
   openPresentation?: (preview: PresentationWorkbenchPreview) => void;
   closePresentation?: (key: string) => void;
   openGroupAssistant?: (target: {

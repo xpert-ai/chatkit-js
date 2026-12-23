@@ -56,11 +56,6 @@ export function useAgentTranscript({
     scope: typeof scope;
     version: number;
   }>();
-  const jobVersion = targetThreadId
-    ? reading?.scope === scope
-      ? reading.version
-      : run?.info.transcriptVersion
-    : undefined;
   const [state, setState] = useState<{
     scope: typeof scope;
     items: Item[];
@@ -76,8 +71,9 @@ export function useAgentTranscript({
   } | null>(null);
   const pending = !!run && needsUpdate(run.info);
   const live = !!run?.liveIndex;
-  const revision =
-    jobVersion ?? (live || !pending ? run?.info.transcriptVersion : undefined);
+  const version =
+    reading?.scope === scope ? reading.version : run?.info.transcriptVersion;
+  const revision = targetThreadId || live || !pending ? version : undefined;
   useEffect(() => {
     if (!client || !threadId || !id || !active) {
       setReading(undefined);
@@ -89,7 +85,7 @@ export function useAgentTranscript({
       return;
     const get = api.getTranscript.bind(api);
     const request = new AbortController();
-    if (checkpoint.current?.scope !== scope || jobVersion !== undefined)
+    if (checkpoint.current?.scope !== scope || targetThreadId)
       checkpoint.current = {
         scope,
         items: new Map(),
@@ -101,16 +97,11 @@ export function useAgentTranscript({
     // On reconnect the fallback may briefly expose the original message's
     // placeholder version. Keep a completed reply until a newer revision arrives.
     if (cursor.complete && cursor.after > 0 && revision !== undefined) {
-      if (live && revision === cursor.after) return;
-      if (
-        !live &&
-        !pending &&
-        revision <= cursor.after &&
-        Array.from(cursor.items.values()).some(
-          (item) => item.role === 'assistant',
-        )
-      )
-        return;
+      const hasReply = Array.from(cursor.items.values()).some(
+        (item) => item.role === 'assistant',
+      );
+      if (live && revision === cursor.after && (pending || hasReply)) return;
+      if (!live && !pending && revision <= cursor.after && hasReply) return;
     }
     const { items } = cursor;
     // A terminal execution may be visible before the enclosing reply is saved.
@@ -125,7 +116,7 @@ export function useAgentTranscript({
         });
         return;
       }
-      if (jobVersion !== undefined) setReading({ scope, version: jobVersion });
+      if (revision !== undefined) setReading({ scope, version: revision });
       try {
         for (;;) {
           const { after } = cursor;
@@ -175,12 +166,10 @@ export function useAgentTranscript({
         if (live && settleRetries-- > 0) timer = setTimeout(refresh, 1500);
         if (live) return;
       } finally {
-        if (jobVersion !== undefined && !request.signal.aborted)
-          setReading(undefined);
+        if (!request.signal.aborted) setReading(undefined);
       }
-      if (live && !(targetThreadId && !pending)) return;
       if (pending) {
-        timer = setTimeout(refresh, 1500);
+        if (!live) timer = setTimeout(refresh, 1500);
       } else if (
         settleRetries > 0 &&
         !Array.from(items.values()).some((item) => item.role === 'assistant')
@@ -205,7 +194,6 @@ export function useAgentTranscript({
     revision,
     targetThreadId,
     targetConversationId,
-    jobVersion,
   ]);
   const current = state?.scope === scope ? state : undefined;
   const messages = useMemo(() => {
