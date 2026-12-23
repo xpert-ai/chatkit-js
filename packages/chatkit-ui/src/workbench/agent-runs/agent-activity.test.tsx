@@ -32,6 +32,174 @@ describe('delegated activity discovery', () => {
     ])
       expect(readAgentActivity(agentRuns)).toBeUndefined();
   });
+  it.each(['live', 'fallback'])(
+    'fills a missing message avatar from %s discovery even if status is unchanged',
+    async (mode) => {
+      const client = clientForTest();
+      const info = { ...child, avatar: { url: '/assistant.webp' } };
+      const list = vi.spyOn(client.runs, 'listAgentRuns').mockResolvedValue({
+        items: [info],
+        hasMore: false,
+        nextCursor: 1,
+      });
+      const onUpdate = vi.fn();
+      const view = renderHook(
+        ({ filled }) =>
+          useAgentRunIndex({
+            ...base,
+            source: filled ? [{ ...source[0], info }] : source,
+            client,
+            primaryRunning: true,
+            activity:
+              mode === 'live'
+                ? [{ ...info, transcriptVersion: filled ? 2 : 1 }]
+                : undefined,
+            onUpdate,
+          }),
+        { initialProps: { filled: false } },
+      );
+      await waitFor(() =>
+        expect(onUpdate).toHaveBeenCalledWith(
+          't',
+          expect.objectContaining({
+            id: child.id,
+            avatar: expect.objectContaining(info.avatar),
+          }),
+        ),
+      );
+      view.rerender({ filled: true });
+      expect(onUpdate).toHaveBeenCalledTimes(1);
+      expect(list).toHaveBeenCalledTimes(mode === 'live' ? 0 : 1);
+      view.unmount();
+    },
+  );
+  it('applies a start to a pending card but only its missing avatar to a completed card', () => {
+    const info = { ...child, avatar: { url: '/assistant.webp' } };
+    const onUpdate = vi.fn();
+    const view = renderHook(
+      ({ status }) =>
+        useAgentRunIndex({
+          ...base,
+          source: [{ ...source[0], info: { ...child, status } }],
+          activity: [info],
+          onUpdate,
+        }),
+      { initialProps: { status: 'pending' } },
+    );
+    expect(view.result.current[0].info.status).toBe('running');
+    expect(onUpdate).toHaveBeenLastCalledWith('t', info);
+    view.rerender({ status: 'success' });
+    expect(view.result.current[0].info).toMatchObject({
+      status: 'success',
+      avatar: info.avatar,
+    });
+    expect(onUpdate).toHaveBeenLastCalledWith('t', {
+      id: child.id,
+      avatar: info.avatar,
+    });
+    view.unmount();
+  });
+  it('finishes a slow live page before catching up with the newest child revision', async () => {
+    const client = clientForTest();
+    let finish!: () => void;
+    const first = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const read = vi
+      .spyOn(client.runs, 'getTranscript')
+      .mockImplementation(async (_thread, id, options) => {
+        if (!options?.after) await first;
+        const seq = options?.after ? 3 : 1;
+        return {
+          run: { ...child, id, transcriptVersion: seq },
+          items: [
+            {
+              id: 'answer',
+              role: 'assistant',
+              firstSeq: 1,
+              seq,
+              content: [{ type: 'text', text: 'v' + seq }],
+            },
+          ],
+          nextCursor: seq,
+          hasMore: false,
+        };
+      });
+    const view = renderHook(
+      ({ version }) =>
+        useAgentTranscript({
+          client,
+          threadId: 't',
+          active: true,
+          runs: source,
+          run: {
+            ...source[0],
+            liveIndex: true,
+            info: { ...child, transcriptVersion: version },
+          },
+        }),
+      { initialProps: { version: 1 } },
+    );
+    view.rerender({ version: 2 });
+    view.rerender({ version: 3 });
+    expect(read).toHaveBeenCalledTimes(1);
+    await act(async () => finish());
+    await waitFor(() =>
+      expect(view.result.current.messages[0]?.content).toEqual([
+        { type: 'text', text: 'v3' },
+      ]),
+    );
+    expect(read.mock.calls.map(([, , options]) => options?.after)).toEqual([
+      0, 1,
+    ]);
+    view.unmount();
+  });
+  it('retrieves a completed child reply that became visible just after its input', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const client = clientForTest();
+    const info = { ...child, status: 'success', transcriptVersion: 0 };
+    const read = vi
+      .spyOn(client.runs, 'getTranscript')
+      .mockImplementation(async (_thread, id, options) => {
+        const seq = options?.after ? 2 : 1;
+        return {
+          run: { ...info, id },
+          items: [
+            {
+              id: String(seq),
+              role: seq === 1 ? 'user' : 'assistant',
+              firstSeq: seq,
+              seq,
+              content: [
+                { type: 'text', text: seq === 1 ? 'request' : 'reply' },
+              ],
+            },
+          ],
+          nextCursor: seq,
+          hasMore: false,
+        };
+      });
+    const view = renderHook(() =>
+      useAgentTranscript({
+        client,
+        threadId: 't',
+        active: true,
+        runs: source,
+        run: { ...source[0], liveIndex: true, info },
+      }),
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(view.result.current.messages.map((item) => item.type)).toEqual([
+      'user',
+      'assistant',
+    ]);
+    expect(read.mock.calls.map(([, , options]) => options?.after)).toEqual([
+      0, 1,
+    ]);
+    view.unmount();
+  });
   it('stops fallback reads for ten parallel runs even with the panel closed and reconciles a late async notification', async () => {
     vi.useFakeTimers();
     const client = clientForTest();

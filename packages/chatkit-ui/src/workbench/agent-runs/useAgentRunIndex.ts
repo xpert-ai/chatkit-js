@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
-import { isRunningRunStatus } from '../../lib/agent-run-render-tree';
+import {
+  isRunningRunStatus,
+  normalizeRunStatus,
+} from '../../lib/agent-run-render-tree';
 import {
   mergeAgentRunInfo,
   normalizeAgentRunInfo,
@@ -18,6 +21,30 @@ const pageSchema = z.object({
   hasMore: z.boolean(),
   items: z.array(z.unknown()),
 });
+
+function staleStart(current: AgentRunInfo, incoming: AgentRunInfo) {
+  return (
+    isRunningRunStatus(incoming.status) &&
+    !['pending', 'waiting', 'running'].includes(
+      normalizeRunStatus(current.status),
+    )
+  );
+}
+
+// Discovery can resolve a configured avatar after the streaming call was
+// inserted. Patch only the avatar when the rest of the card is already current.
+function messageUpdate(current: AgentRunInfo, incoming: AgentRunInfo) {
+  if (
+    !staleStart(current, incoming) &&
+    (incoming.status !== current.status ||
+      incoming.worker?.notification !== current.worker?.notification ||
+      incoming.businessOutcome?.status !== current.businessOutcome?.status)
+  )
+    return incoming;
+  if (!current.avatar && incoming.avatar)
+    return { id: incoming.id, avatar: incoming.avatar };
+}
+
 /** One batched read per thread, including background work after the primary run has ended. */
 export function useAgentRunIndex({
   client,
@@ -60,18 +87,8 @@ export function useAgentRunIndex({
     for (const run of latest.current.source) {
       const info = byId.get(run.id);
       if (!info || run.info.transcriptVersion === undefined) continue;
-      if (
-        info.status !== run.info.status ||
-        info.worker?.notification !== run.info.worker?.notification ||
-        info.businessOutcome?.status !== run.info.businessOutcome?.status
-      ) {
-        if (
-          !isRunningRunStatus(run.info.status) &&
-          isRunningRunStatus(info.status)
-        )
-          continue;
-        latest.current.onUpdate?.(threadId, info);
-      }
+      const update = messageUpdate(run.info, info);
+      if (update) latest.current.onUpdate?.(threadId, update);
     }
   }, [active, byId, threadId, signature]);
   useEffect(() => {
@@ -122,13 +139,8 @@ export function useAgentRunIndex({
             (primaryRunning && !info?.lastActivity)
           )
             again = true;
-          if (
-            info &&
-            (info.status !== run.info.status ||
-              info.worker?.notification !== run.info.worker?.notification ||
-              info.businessOutcome?.status !== run.info.businessOutcome?.status)
-          )
-            latest.current.onUpdate?.(threadId, info);
+          const update = info && messageUpdate(run.info, info);
+          if (update) latest.current.onUpdate?.(threadId, update);
         }
       } catch (error) {
         if (request.signal.aborted) return;
@@ -175,11 +187,9 @@ export function useAgentRunIndex({
       items.delete(run.id);
       if (run.info.transcriptVersion === undefined) return run;
       if (!incoming) return live ? { ...run, liveIndex: true } : run;
-      const info =
-        !isRunningRunStatus(run.info.status) &&
-        isRunningRunStatus(incoming.status)
-          ? mergeAgentRunInfo(incoming, run.info)
-          : mergeAgentRunInfo(run.info, incoming);
+      const info = staleStart(run.info, incoming)
+        ? mergeAgentRunInfo(incoming, run.info)
+        : mergeAgentRunInfo(run.info, incoming);
       return { ...run, info, liveIndex: live };
     });
     for (const info of items.values())
