@@ -13,6 +13,6 @@ export function useProjectActions(group = false) {
     types: group || can('project.types.read'),
     detail: group || can('project.detail.read'),
     create: group || can('project.create'),
-    hostCreate: !group && can('project.create.host'),
+    manualCreate: !group && can('project.create.manual'),
   };
 }

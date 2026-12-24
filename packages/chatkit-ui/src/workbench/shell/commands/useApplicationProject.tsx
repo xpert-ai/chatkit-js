@@ -1,25 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type {
-  HostProjectCreation,
-  ProjectCreationView,
-  ProjectTeamPreview,
-} from '@xpert-ai/chatkit-types';
+import type { ChatKitWorkbenchClientCommandRequest } from '@xpert-ai/chatkit-types';
+import type { ProjectCreationTeam } from '@xpert-ai/xpert-sdk';
+import { useProjectActions } from '../../../providers/ProjectActions';
 import { ProjectCreation } from '../../../components/composer/ProjectCreation';
-import { useHostProjectCreation } from '../../../components/composer/useHostProjectCreation';
 import type { WorkbenchRuntime } from '../../WorkbenchRuntime';
 
 export const CREATE_APP_PROJECT = 'workbench.project.create_from_app';
 
 export function useApplicationProject(
-  handler: HostProjectCreation | undefined,
   stream: WorkbenchRuntime,
   contextKey: string,
+  forward: (request: ChatKitWorkbenchClientCommandRequest) => Promise<unknown>,
+  enabled: boolean,
 ) {
-  const host = useHostProjectCreation(handler);
-  const { assistantId, projectId, client } = stream;
+  const { assistantId, client } = stream;
+  const { manualCreate } = useProjectActions();
+  const allowed =
+    manualCreate &&
+    enabled &&
+    !stream.group &&
+    stream.runtimeScopeReady !== false;
   const [source, setSource] = useState<{
-    view: ProjectCreationView;
-    team: ProjectTeamPreview;
+    viewKey: string;
+    team: ProjectCreationTeam;
+    open: (projectId: string) => Promise<boolean>;
   }>();
   const active = useRef<symbol | null>(null);
   const close = useCallback(() => {
@@ -31,24 +35,47 @@ export function useApplicationProject(
     return () => {
       active.current = null;
     };
-  }, [close, host, contextKey, client]);
+  }, [close, allowed, contextKey, client]);
 
   const start = useCallback(
     async (viewKey: string, signal?: AbortSignal) => {
-      if (!host || !assistantId || !viewKey)
+      if (!allowed || !assistantId || !viewKey)
         return { success: false, code: 'forbidden' };
       if (active.current) return { success: false, code: 'busy' };
       const token = Symbol();
       let accepted = false;
       active.current = token;
-      const view = { viewKey, projectId: projectId ?? null };
       try {
-        const result = await host.prepareView(assistantId, view);
+        const team = await client.projects.assistants({
+          xpertId: assistantId,
+          viewKey,
+          signal,
+        });
         if (active.current !== token || signal?.aborted)
           return { success: false, code: 'context_changed' };
-        if ('code' in result) return result;
+        if (!team.assistants.some(({ id }) => id === assistantId))
+          return { success: false, code: 'unavailable' };
         accepted = true;
-        setSource({ view, team: result });
+        setSource({
+          viewKey,
+          team,
+          async open(projectId) {
+            if (active.current !== token) return false;
+            const result = await forward({
+              commandKey: CREATE_APP_PROJECT,
+              hostType: 'agent',
+              hostId: assistantId,
+              viewKey,
+              payload: { projectId },
+            });
+            return (
+              typeof result === 'object' &&
+              result !== null &&
+              'success' in result &&
+              result.success === true
+            );
+          },
+        });
         // The remote request ends before human input. No team data crosses into the plugin.
         return { success: true, status: 'opened' };
       } catch {
@@ -57,19 +84,19 @@ export function useApplicationProject(
         if (active.current === token && !accepted) active.current = null;
       }
     },
-    [host, assistantId, projectId],
+    [allowed, assistantId, client, forward],
   );
   const dialog =
-    source && host && assistantId ? (
+    source && allowed && assistantId ? (
       <ProjectCreation
         source={source}
         assistantId={assistantId}
         client={client}
-        host={host}
+        manual
         types={[]}
         projectType={source.team.projectType}
         onTypeChange={() => {}}
-        kind="application"
+        selectTeam
         canCreate
         onCreated={close}
         onCancel={close}

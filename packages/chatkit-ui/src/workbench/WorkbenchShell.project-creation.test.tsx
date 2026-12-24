@@ -1,3 +1,4 @@
+import { ProjectActionsContext } from '../providers/ProjectActions';
 import { describe, expect, it } from 'vitest';
 import { setupWorkbenchTests, fixture } from './WorkbenchShell.test-fixture';
 const {
@@ -75,7 +76,6 @@ describe('Workbench application project creation', () => {
 describe('Hosted project creation from a remote View', () => {
   setupWorkbenchTests();
   const command = 'workbench.project.create_from_app';
-  const view = { viewKey: manifest.key, projectId: 'project-1' };
   const team = {
     projectType: { applicationKey: 'app', projectTypeKey: 'sample' },
     assistants: [
@@ -90,20 +90,26 @@ describe('Hosted project creation from a remote View', () => {
     };
     mocks.listSlotViews.mockResolvedValue([source]);
     const forward = vi.fn();
-    const hostCreation = vi.fn().mockResolvedValueOnce(team);
+    const assistants = vi.fn().mockResolvedValue(team);
+    const create = vi.fn().mockResolvedValue({ id: 'new' });
+    Object.assign(mocks.stream.client, { projects: { assistants, create } });
     const props = {
       options: {
         ...baseOptions,
-        composer: { projects: { enabled: true, hostCreation } },
+        composer: { projects: { enabled: true } },
         workbench: { enabled: true, onClientCommand: forward },
       },
       locale: 'en-US',
       onRequestContextChange: vi.fn(),
     };
     const shell = () => (
-      <WorkbenchShell {...props}>
-        <WorkbenchToggleButton />
-      </WorkbenchShell>
+      <ProjectActionsContext.Provider
+        value={(action) => action === 'project.create.manual'}
+      >
+        <WorkbenchShell {...props}>
+          <WorkbenchToggleButton />
+        </WorkbenchShell>
+      </ProjectActionsContext.Provider>
     );
     const { rerender } = render(shell());
     setObservedWidth(1200);
@@ -123,11 +129,17 @@ describe('Hosted project creation from a remote View', () => {
         },
         source,
       );
-    return { start, hostCreation, forward, refresh: () => rerender(shell()) };
+    return {
+      start,
+      assistants,
+      create,
+      forward,
+      refresh: () => rerender(shell()),
+    };
   }
 
   it('opens the ChatKit form, ignores plugin selections, and retries only navigation', async () => {
-    const { start, hostCreation, forward } = await mount();
+    const { start, assistants, create, forward } = await mount();
     await act(async () => {
       await expect(start()).resolves.toEqual({
         success: true,
@@ -135,11 +147,12 @@ describe('Hosted project creation from a remote View', () => {
       });
       await expect(start()).resolves.toEqual({ success: false, code: 'busy' });
     });
-    expect(hostCreation).toHaveBeenCalledExactlyOnceWith({
-      action: 'prepareView',
-      assistantId: 'agent-1',
-      view,
-    });
+    expect(assistants).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        xpertId: 'agent-1',
+        viewKey: manifest.key,
+      }),
+    );
     expect(forward).not.toHaveBeenCalled();
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(screen.queryByRole('combobox')).toBeNull();
@@ -147,42 +160,46 @@ describe('Hosted project creation from a remote View', () => {
     expect(name).toHaveValue('');
     fireEvent.change(name, { target: { value: '  Second  ' } });
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Reviewer' }));
-    hostCreation
-      .mockResolvedValueOnce({ id: 'new' })
-      .mockResolvedValueOnce({ opened: false })
-      .mockResolvedValueOnce({ opened: true });
+    forward
+      .mockResolvedValueOnce({ success: false })
+      .mockResolvedValueOnce({ success: true });
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     const retry = await screen.findByRole('button', { name: 'Open project' });
-    expect(hostCreation).toHaveBeenNthCalledWith(2, {
-      action: 'create',
-      assistantId: 'agent-1',
-      view,
-      projectType: team.projectType,
-      name: 'Second',
-      kind: 'application',
-      xpertIds: ['agent-1'],
-    });
+    expect(create).toHaveBeenCalledExactlyOnceWith(
+      {
+        projectType: team.projectType,
+        name: 'Second',
+        xpertIds: ['agent-1'],
+      },
+      {
+        entryXpertId: 'agent-1',
+        viewKey: manifest.key,
+        signal: expect.any(AbortSignal),
+      },
+    );
     fireEvent.click(retry);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(hostCreation).toHaveBeenCalledTimes(4);
-    expect(hostCreation).toHaveBeenLastCalledWith({
-      action: 'open',
-      id: 'new',
-      assistantId: 'agent-1',
-      view,
+    expect(create).toHaveBeenCalledOnce();
+    expect(forward).toHaveBeenCalledTimes(2);
+    expect(forward).toHaveBeenLastCalledWith({
+      commandKey: command,
+      hostId: 'agent-1',
+      hostType: 'agent',
+      viewKey: manifest.key,
+      payload: { projectId: 'new' },
     });
-    expect(hostCreation.mock.calls[2]).toEqual(hostCreation.mock.calls[3]);
+    expect(forward.mock.calls[0]).toEqual(forward.mock.calls[1]);
   });
-  it('rejects undeclared commands before calling the host', async () => {
-    const { start, hostCreation } = await mount(false);
+  it('rejects undeclared commands before calling the SDK', async () => {
+    const { start, assistants } = await mount(false);
     await expect(start()).resolves.toEqual({
       success: false,
       code: 'forbidden',
     });
-    expect(hostCreation).not.toHaveBeenCalled();
+    expect(assistants).not.toHaveBeenCalled();
   });
   it('discards an open form on a scope change', async () => {
-    const { start, hostCreation, refresh } = await mount();
+    const { start, assistants, refresh } = await mount();
     await act(async () => {
       await start();
     });
@@ -190,10 +207,10 @@ describe('Hosted project creation from a remote View', () => {
     mocks.stream.projectId = 'different';
     refresh();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(hostCreation).toHaveBeenCalledOnce();
+    expect(assistants).toHaveBeenCalledOnce();
   });
   it('blocks another write after an uncertain result', async () => {
-    const { start, hostCreation } = await mount();
+    const { start, create } = await mount();
     await act(async () => {
       await start();
     });
@@ -201,13 +218,13 @@ describe('Hosted project creation from a remote View', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Project name' }), {
       target: { value: 'B' },
     });
-    hostCreation.mockRejectedValueOnce(new Error('offline'));
+    create.mockRejectedValueOnce(new Error('offline'));
     const submit = screen.getByRole('button', { name: 'Create' });
     fireEvent.click(submit);
     await screen.findByText(/Creation result is uncertain/);
     expect(submit).toBeDisabled();
     fireEvent.click(submit);
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(hostCreation).toHaveBeenCalledTimes(2);
+    expect(create).toHaveBeenCalledOnce();
   });
 });

@@ -2,11 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import type {
   ChatKitWorkbenchClientCommandRequest,
   ChatKitWorkbenchNavigation,
-  HostProjectCreation,
 } from '@xpert-ai/chatkit-types';
 const bridge = vi.hoisted(() => ({
   handlers: {} as {
-    onProjectCreation: HostProjectCreation;
     onWorkbenchNavigationChange: (
       navigation: ChatKitWorkbenchNavigation,
     ) => Promise<void>;
@@ -35,30 +33,6 @@ const request: ChatKitWorkbenchClientCommandRequest = {
 };
 
 describe('Workbench host bridge', () => {
-  it('routes manual Project requests only to the currently configured host', async () => {
-    const element = document.createElement('xpertai-chatkit') as ChatKitElement;
-    const api = {
-      apiUrl: 'https://example.org/api/ai',
-      xpertId: 'main',
-      getClientSecret: async () => 'secret',
-    };
-    const payload = {
-      assistantId: 'main',
-      name: 'Case B',
-      projectType: { applicationKey: 'app', projectTypeKey: 'case' },
-      kind: 'application' as const,
-      xpertIds: ['main'],
-    };
-    const hostCreation = vi.fn().mockResolvedValue({ id: 'B' });
-    element.setOptions({ api, composer: { projects: { enabled: true, hostCreation } } });
-    const request = { ...payload, action: 'create' as const };
-    await expect(bridge.handlers.onProjectCreation(request)).resolves.toEqual({ id: 'B' });
-    expect(hostCreation).toHaveBeenCalledWith(request);
-    element.setOptions({ api });
-    await expect(bridge.handlers.onProjectCreation(request)).rejects.toThrow();
-    expect(hostCreation).toHaveBeenCalledOnce();
-  });
-
   it('forwards the complete routed View state to the embedder', async () => {
     const element = document.createElement('xpertai-chatkit') as ChatKitElement;
     const onNavigationChange = vi.fn();

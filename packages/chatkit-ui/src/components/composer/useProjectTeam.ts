@@ -1,25 +1,34 @@
-import type { ProjectCreationHost } from './useHostProjectCreation';
 import { useEffect, useMemo, useState } from 'react';
 import type {
-  ProjectCreationType,
-  ProjectTeamPreview,
-} from '@xpert-ai/chatkit-types';
+  ProjectCreationTeam,
+  XpertProjectTypeRef,
+} from '@xpert-ai/xpert-sdk';
+
+export type PreviewTeam = (xpertId: string) => Promise<ProjectCreationTeam>;
 
 export function useProjectTeam(
-  preview: ProjectCreationHost['previewTeam'] | undefined,
+  preview: PreviewTeam | undefined,
   assistantId: string | undefined,
-  { applicationKey, projectTypeKey }: ProjectCreationType,
+  { applicationKey, projectTypeKey }: XpertProjectTypeRef,
 ) {
   const [attempt, setAttempt] = useState(0);
   const request = useMemo(
     () =>
       preview && assistantId
         ? {
-            load: () =>
-              preview({
-                assistantId,
-                projectType: { applicationKey, projectTypeKey },
-              }),
+            load: async () => {
+              const team = await preview(assistantId);
+              if (
+                team.projectType.applicationKey !== applicationKey ||
+                team.projectType.projectTypeKey !== projectTypeKey ||
+                !team.assistants.some(({ id }) => id === assistantId)
+              ) {
+                throw new Error(
+                  'Project team does not match the current selection',
+                );
+              }
+              return team;
+            },
             assistantId,
           }
         : undefined,
@@ -27,7 +36,7 @@ export function useProjectTeam(
   );
   const [result, setResult] = useState<{
     request: typeof request;
-    data: ProjectTeamPreview | null;
+    data: ProjectCreationTeam | null;
     selected?: string[];
   }>();
   useEffect(() => {

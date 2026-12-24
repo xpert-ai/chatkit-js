@@ -20,7 +20,7 @@ export type ProjectCreationEntry = Extract<
 
 /** Application creation belongs to the embedded Workbench, not host URL routing. */
 export function ProjectCreationChat({
-  creationEnabled: hostCreationEnabled,
+  creationEnabled: controlsEnabled,
   onProjectEntry,
   ...props
 }: ChatProps & {
@@ -35,8 +35,8 @@ export function ProjectCreationChat({
     stream.apiKey ? stream.client : null,
     stream.assistantId,
   );
-  const { create, hostCreate } = useProjectActions();
-  const creationEnabled = hostCreationEnabled && create;
+  const { create, manualCreate } = useProjectActions();
+  const creationEnabled = controlsEnabled && create;
   const configured = resolveAssistantProjects(
     assistant?.config,
     props.options?.composer?.projects,
@@ -45,8 +45,7 @@ export function ProjectCreationChat({
     ? configured
     : {
         ...configured,
-        createEnabled:
-          hostCreationEnabled && hostCreate && !!configured?.hostCreation,
+        createEnabled: controlsEnabled && manualCreate,
         autoNewEnabled: false,
       };
   const options = props.options

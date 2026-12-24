@@ -23,7 +23,6 @@ export type ProjectSelectorProps = {
     selection?: ProjectSelection,
   ) => void;
   createEnabled?: boolean;
-  hostCreation?: import('@xpert-ai/chatkit-types').HostProjectCreation;
   onProjectCreate?: (name: string, projectType?: XpertProjectTypeRef) => void;
   onProjectTypeCreate?: (projectType: XpertProjectTypeRef) => void;
   /** Limit creation to types supported by the caller's setup flow; discovery is unchanged. */

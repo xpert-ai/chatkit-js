@@ -29,7 +29,10 @@ import {
   type XpertViewQuery,
 } from '@xpert-ai/xpert-sdk';
 import * as React from 'react';
-import type { ResourceCardOpenTarget } from '@xpert-ai/chatkit-types';
+import type {
+  ChatKitWorkbenchClientCommandRequest,
+  ResourceCardOpenTarget,
+} from '@xpert-ai/chatkit-types';
 import type { useParentMessenger } from '../../../hooks/useParentMessenger';
 import type { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
 import { buildHumanMessageInputPayload } from '../../../lib/references';
@@ -131,12 +134,30 @@ export function useWorkbenchClientCommands({
     stream.threadId,
     stream.group?.id,
   ]);
+  const forward = React.useCallback(
+    async (request: ChatKitWorkbenchClientCommandRequest) => {
+      // Tab identities belong to local editor state; hosts authorize the registered View.
+      const hostRequest = {
+        ...request,
+        viewKey: contentViewKey(request.viewKey),
+      };
+      const onClientCommand = options?.workbench?.onClientCommand;
+      if (typeof onClientCommand === 'function')
+        return onClientCommand(hostRequest);
+      if (parentMessenger.isParentAvailable)
+        return parentMessenger.sendCommand(
+          'onWorkbenchClientCommand',
+          hostRequest,
+        );
+      return unsupportedCommand(request.commandKey);
+    },
+    [options?.workbench?.onClientCommand, parentMessenger],
+  );
   const { start: startProject, dialog: projectDialog } = useApplicationProject(
-    stream.group || stream.runtimeScopeReady === false
-      ? undefined
-      : options?.composer?.projects?.hostCreation,
     stream,
     contextKey,
+    forward,
+    options?.composer?.projects?.createEnabled !== false,
   );
   const assistantScope = JSON.stringify([
     stream.apiUrl,
@@ -213,10 +234,7 @@ export function useWorkbenchClientCommands({
         origin && 'openTool' in origin ? origin.openTool : undefined;
       const context = currentContext.current;
       const userActivated = navigator.userActivation?.isActive === true;
-      if (
-        commandKey === CREATE_APP_PROJECT &&
-        options?.composer?.projects?.hostCreation
-      ) {
+      if (commandKey === CREATE_APP_PROJECT) {
         if (
           resourceCard ||
           stream.group ||
@@ -608,22 +626,7 @@ export function useWorkbenchClientCommands({
         navigate: onNavigate,
         openExecution,
         openMessage,
-        forward: async (request) => {
-          // Tab identities belong to local editor state; hosts authorize the registered View.
-          const hostRequest = {
-            ...request,
-            viewKey: contentViewKey(request.viewKey),
-          };
-          const onClientCommand = options?.workbench?.onClientCommand;
-          if (typeof onClientCommand === 'function')
-            return onClientCommand(hostRequest);
-          if (parentMessenger.isParentAvailable)
-            return parentMessenger.sendCommand(
-              'onWorkbenchClientCommand',
-              hostRequest,
-            );
-          return unsupportedCommand(request.commandKey);
-        },
+        forward,
       });
     },
     [
@@ -641,8 +644,7 @@ export function useWorkbenchClientCommands({
       onNavigate,
       openExecution,
       openMessage,
-      options?.workbench?.onClientCommand,
-      options?.composer?.projects?.hostCreation,
+      forward,
       viewsReady,
       startProject,
       options?.workbench?.navigation,

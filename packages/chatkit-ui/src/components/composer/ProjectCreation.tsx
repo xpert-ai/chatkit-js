@@ -5,19 +5,13 @@ import {
   useState,
   type ComponentProps,
 } from 'react';
-import type {
-  ProjectCreationRequest,
-  ProjectCreationView,
-  ProjectTeamPreview,
-} from '@xpert-ai/chatkit-types';
-import type { Client } from '@xpert-ai/xpert-sdk';
+import type { Client, ProjectCreationTeam } from '@xpert-ai/xpert-sdk';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
 import { getSurfaceThemeStyle } from '../../lib/theme-surfaces';
 import { useTheme } from '../../providers/Theme';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
 import { ProjectCreateForm } from './ProjectCreateForm';
-import type { ProjectCreationHost } from './useHostProjectCreation';
 
 type Fields = ComponentProps<typeof ProjectCreateForm>;
 type Props = Pick<
@@ -25,9 +19,13 @@ type Props = Pick<
   'types' | 'projectType' | 'onTypeChange' | 'onCancel' | 'canCreate'
 > & {
   assistantId: string;
-  kind?: ProjectCreationRequest['kind'];
-  host?: ProjectCreationHost;
-  source?: { view: ProjectCreationView; team: ProjectTeamPreview };
+  selectTeam?: boolean;
+  manual?: boolean;
+  source?: {
+    viewKey: string;
+    team: ProjectCreationTeam;
+    open: (id: string) => Promise<boolean>;
+  };
   client: Client;
   setup?: boolean;
   onManualCreate?: (name: string) => void;
@@ -36,8 +34,8 @@ type Props = Pick<
 
 export function ProjectCreation({
   assistantId,
-  kind,
-  host,
+  selectTeam,
+  manual,
   source,
   client,
   setup,
@@ -52,16 +50,19 @@ export function ProjectCreation({
   const [error, setError] = useState<Fields['error']>(false);
   const [created, setCreated] = useState<string>();
   const request = useRef<AbortController | null>(null);
-  const preview = useCallback(async () => {
-    if (!source) throw new Error('Missing project view');
-    return source.team;
-  }, [source]);
+  const preview = useCallback(
+    (xpertId: string) =>
+      source
+        ? Promise.resolve(source.team)
+        : client.projects.assistants({ xpertId }),
+    [source, client],
+  );
   useEffect(
     () => () => {
       request.current?.abort();
       request.current = null;
     },
-    [client, assistantId, host, source],
+    [client, assistantId, manual, source],
   );
 
   async function submit(xpertIds?: string[]) {
@@ -76,45 +77,48 @@ export function ProjectCreation({
     try {
       let id = created;
       if (!id) {
-        const result =
-          host && kind
-            ? await host.create(
-                {
-                  assistantId,
-                  kind,
-                  name: trimmed,
-                  projectType: fields.projectType,
-                  ...(xpertIds && { xpertIds }),
-                },
-                source?.view,
-              )
-            : await client.projects.create(
-                {
-                  name: trimmed,
-                  xpertIds: [assistantId],
-                  projectType: fields.projectType,
-                },
-                { signal: controller.signal },
-              );
-        if (controller.signal.aborted || !result) return;
-        if ('code' in result) {
-          setError(result.code === 'unknown' ? 'unknown' : true);
+        if (selectTeam && !xpertIds?.length) {
+          setError(true);
+          return;
+        }
+        const result = await client.projects.create(
+          {
+            name: trimmed,
+            projectType: fields.projectType,
+            xpertIds: xpertIds ?? [assistantId],
+          },
+          {
+            signal: controller.signal,
+            ...(manual && { entryXpertId: assistantId }),
+            ...(source && { viewKey: source.viewKey }),
+          },
+        );
+        if (controller.signal.aborted) return;
+        if (!result?.id?.trim()) {
+          setError('unknown');
           return;
         }
         id = result.id;
       }
-      if (source && host) {
+      if (source) {
         // Once committed, a failed navigation may only repeat the open operation.
         setCreated(id);
-        if (
-          !(await host.open(assistantId, source.view, id)) ||
-          controller.signal.aborted
-        )
-          return;
+        if (!(await source.open(id)) || controller.signal.aborted) return;
       }
       onCreated(id);
-    } catch {
-      if (!controller.signal.aborted) setError(true);
+    } catch (cause) {
+      if (controller.signal.aborted) return;
+      const status =
+        typeof cause === 'object' && cause !== null && 'status' in cause
+          ? cause.status
+          : undefined;
+      const rejected =
+        typeof status === 'number' &&
+        status >= 400 &&
+        status < 500 &&
+        status !== 408 &&
+        status !== 409;
+      setError(manual && !rejected ? 'unknown' : true);
     } finally {
       if (request.current === controller) {
         request.current = null;
@@ -126,16 +130,10 @@ export function ProjectCreation({
   const form = (
     <ProjectCreateForm
       {...fields}
-      setupClient={setup && !onManualCreate && !(host && kind) ? client : null}
+      setupClient={setup && !onManualCreate && !manual ? client : null}
       entryXpertId={assistantId}
       onConfigured={onCreated}
-      previewTeam={
-        source
-          ? preview
-          : kind === 'application'
-            ? host?.previewTeam
-            : undefined
-      }
+      previewTeam={selectTeam ? preview : undefined}
       name={name}
       onNameChange={setName}
       creating={creating}
@@ -143,7 +141,7 @@ export function ProjectCreation({
       onSubmit={(_, ids) => void submit(ids)}
     />
   );
-  if (!host) return form;
+  if (!manual) return form;
   return (
     <Dialog
       open

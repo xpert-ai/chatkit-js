@@ -1,4 +1,4 @@
-import type { ProjectCreationHost } from './useHostProjectCreation';
+import type { PreviewTeam } from './useProjectTeam';
 import { ProjectTeamFields } from './ProjectTeamFields';
 import { useProjectTeam } from './useProjectTeam';
 import { useProjectSetup } from './useProjectSetup';
@@ -48,7 +48,7 @@ export function ProjectCreateForm({
   onSubmit,
 }: {
   types: XpertProjectTypeSummary[];
-  previewTeam?: ProjectCreationHost['previewTeam'];
+  previewTeam?: PreviewTeam;
   projectType: XpertProjectTypeRef;
   onTypeChange: (type: XpertProjectTypeRef) => void;
   name: string;

@@ -1,14 +1,14 @@
 import type { XpertProjectTypeRef } from '@xpert-ai/xpert-sdk';
 
-import type { CreationType } from './useHostProjectCreation';
+import type { XpertProjectTypeSummary as CreationType } from '@xpert-ai/xpert-sdk';
 
 function implicitCreationType(
-  hostChoices: readonly CreationType[],
+  choices: readonly CreationType[],
 ): XpertProjectTypeRef {
   const general = { applicationKey: 'platform', projectTypeKey: 'general' };
   // The type picker is inside the form. Keep General when possible, otherwise
-  // let the user open the form with the first available host project type.
-  const available = hostChoices.filter((type) => type.available);
+  // let the user open the form with the first available project type.
+  const available = choices.filter((type) => type.available);
   if (!available.length || available.some((type) => matches(type, general))) {
     return general;
   }
@@ -73,7 +73,7 @@ export function projectCreationChoices({
     defaultType ??
     implicitCreationType(requireMatch && !applicationKey ? choices : []);
   const creationType = types.find((type) => matches(type, creationRef));
-  // Legacy SDKs without a catalog can still create directly. A host must advertise the target.
+  // Legacy SDKs without a catalog can still create directly. A scoped catalog must advertise the target.
   const available =
     allowed(creationRef) &&
     ((!requireMatch && !types.length) || !!creationType?.available);

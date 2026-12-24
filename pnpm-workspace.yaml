@@ -8,3 +8,6 @@ allowBuilds:
   msw: set this to true or false
 gitChecks: false
 publishBranch: main
+# Remove when the SDK containing manual project creation is released.
+patchedDependencies:
+  '@xpert-ai/xpert-sdk@0.39.0': patches/@xpert-ai__xpert-sdk@0.39.0.patch

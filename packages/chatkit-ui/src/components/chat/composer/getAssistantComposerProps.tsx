@@ -461,7 +461,6 @@ export function getAssistantComposerProps({
               onProjectChange: handleProjectSelectionChange,
               createEnabled:
                 options?.composer?.projects?.createEnabled !== false,
-              hostCreation: options?.composer?.projects?.hostCreation,
               onProjectCreate,
               onProjectTypeCreate,
             }

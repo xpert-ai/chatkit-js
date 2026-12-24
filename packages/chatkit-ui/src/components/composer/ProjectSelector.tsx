@@ -1,9 +1,4 @@
-import {
-  hostCreationKind,
-  useHostProjectCreation,
-  useHostCreationCatalog,
-  type CreationType,
-} from './useHostProjectCreation';
+import { creationKind, useCreationCatalog } from './useCreationCatalog';
 import { ProjectCreation } from './ProjectCreation';
 import { SELECTOR_SEARCH_CLASS } from './selector-styles';
 import { resolveLocalizedText } from '../../i18n/localized-text';
@@ -64,7 +59,6 @@ export function ProjectSelector({
   onProjectChange,
   onProjectCreate: requestCreate,
   createEnabled: allowCreate = false,
-  hostCreation,
   onProjectTypeCreate: requestTypeCreate,
   createProjectTypes,
   projectType,
@@ -76,13 +70,9 @@ export function ProjectSelector({
 }: ProjectSelectorProps) {
   const actions = useProjectActions(Boolean(groupProjectUsage));
   const ready = hostReady && actions.directory;
-  const host = useHostProjectCreation(
-    allowCreate && !groupProjectUsage && (actions.create || actions.hostCreate)
-      ? hostCreation
-      : undefined,
-  );
-  const delegated = actions.create ? undefined : host;
-  const createEnabled = allowCreate && (actions.create || !!delegated);
+  const manual = allowCreate && actions.manualCreate;
+  const manualOnly = manual && !actions.create;
+  const createEnabled = allowCreate && (actions.create || manual);
   const autoNewEnabled = allowAutoNew && actions.create;
   const selection =
     !actions.create && requestedSelection?.mode === 'auto-new'
@@ -101,10 +91,10 @@ export function ProjectSelector({
   React.useEffect(() => {
     setCreationChoice(undefined);
     setCreateMode(false);
-  }, [client, xpertId, activeProjectId, actions.create, createEnabled, host]);
+  }, [client, xpertId, activeProjectId, actions.create, createEnabled, manual]);
 
   const [projects, setProjects] = React.useState<XpertProject[]>([]);
-  const [types, setTypes] = React.useState<CreationType[]>([]);
+  const [types, setTypes] = React.useState<XpertProjectTypeSummary[]>([]);
   const [defaultType, setDefaultType] = React.useState<
     XpertProjectTypeRef | undefined
   >();
@@ -120,8 +110,8 @@ export function ProjectSelector({
   const [retry, setRetry] = React.useState(0);
   const [view, setView] = React.useState<'grouped' | 'recent'>('grouped');
   const [showFilters, setShowFilters] = React.useState(false);
-  const hostCatalog = useHostCreationCatalog(
-    delegated && open && ready && !locked && client ? delegated : undefined,
+  const manualCatalog = useCreationCatalog(
+    manualOnly && open && ready && !locked && client ? client : undefined,
     xpertId,
   );
   const [catalogReady, setCatalogReady] = React.useState(false);
@@ -342,26 +332,25 @@ export function ProjectSelector({
       applicationKey,
       projectTypeKey,
       scopedTypes,
-      defaultType: delegated ? hostCatalog?.defaultProjectType : defaultType,
+      defaultType: manualOnly ? manualCatalog?.defaultProjectType : defaultType,
       projectType,
       creationChoice,
-      types: delegated ? hostCatalog?.items : types,
-      requireMatch: !!delegated && !hostCatalog?.generalOnly,
+      types: manualOnly ? manualCatalog?.items : types,
+      requireMatch: !!manualOnly && !manualCatalog?.generalOnly,
       createProjectTypes,
     });
-  const emptyCatalog = delegated ? hostCatalog?.generalOnly : !types.length;
+  const emptyCatalog = manualOnly ? manualCatalog?.generalOnly : !types.length;
   const kind =
     emptyCatalog &&
     creationRef.applicationKey === 'platform' &&
     creationRef.projectTypeKey === 'general'
       ? 'general'
-      : hostCreationKind(creationType);
-  const routeToHost = host && kind && !onProjectCreate;
+      : creationKind(creationType);
   const canCreate =
     catalogReady &&
     !catalogFailed &&
     available &&
-    (!delegated || !!routeToHost) &&
+    (!manualOnly || !!kind) &&
     (creationType?.binding.kind === 'entity'
       ? Boolean(onProjectTypeCreate)
       : Boolean(onProjectCreate || (createEnabled && client && xpertId)));
@@ -456,14 +445,14 @@ export function ProjectSelector({
 
   if (!actions.directory || !projectRailAvailable) return null;
 
-  const hosted = !!host && !onProjectCreate;
+  const showDialog = manual && !!kind && !onProjectCreate;
   const form =
     createMode && xpertId && client ? (
       <ProjectCreation
         assistantId={xpertId}
         client={client}
-        host={hosted ? host : undefined}
-        kind={kind}
+        manual={showDialog}
+        selectTeam={showDialog && kind === 'application'}
         types={choices}
         projectType={creationRef}
         onTypeChange={setCreationChoice}
@@ -480,7 +469,7 @@ export function ProjectSelector({
         }
         onCancel={() => {
           setCreateMode(false);
-          if (hosted) setOpen(false);
+          if (showDialog) setOpen(false);
         }}
         onCreated={(id, preview, choice) => {
           const scenario = preview?.scenarios.find(
@@ -510,7 +499,7 @@ export function ProjectSelector({
     >
       <Popover
         modal={modal}
-        open={open && !(createMode && hosted)}
+        open={open && !(createMode && showDialog)}
         onOpenChange={(nextOpen) => {
           setOpen(nextOpen);
           if (!nextOpen) {
@@ -611,7 +600,7 @@ export function ProjectSelector({
               </div>
             ) : null}
             {createMode ? (
-              !hosted && form
+              !showDialog && form
             ) : (
               <>
                 <div
@@ -858,7 +847,7 @@ export function ProjectSelector({
                 {createEnabled || onProjectCreate || onProjectTypeCreate ? (
                   <>
                     <Separator className="mt-1" />
-                    {hostCatalog === null && (
+                    {manualCatalog === null && (
                       <ProjectMessage>
                         {t('composer.projects.loadError')}
                       </ProjectMessage>
@@ -915,7 +904,7 @@ export function ProjectSelector({
           </div>
         </PopoverContent>
       </Popover>
-      {hosted && form}
+      {showDialog && form}
       {notice &&
         notice.client === client &&
         notice.entry === xpertId &&

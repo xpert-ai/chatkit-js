@@ -19,8 +19,7 @@ export function HostedApp({
     assistantId: options?.api.xpertId,
     // A sibling creation changes the host's Project credential, not the mounted workbench.
     projectId:
-      options?.composer?.projects?.hostCreation &&
-      'getClientSecret' in options.api
+      options?.composer?.projects?.enabled && 'getClientSecret' in options.api
         ? options.api.projectId
         : undefined,
     groupId: options?.group?.id,

@@ -100,7 +100,6 @@ it('refreshes the Project credential in place when the host selects the new sibl
     .mockResolvedValueOnce('cs-A')
     .mockResolvedValueOnce('cs-B');
   const parent = { isParentAvailable: true, sendCommand };
-  const hostCreation = vi.fn();
   const view = (projectId: string) => (
     <HostedApp
       options={{
@@ -110,7 +109,7 @@ it('refreshes the Project credential in place when the host selects the new sibl
           projectId,
           getClientSecret: vi.fn(),
         },
-        composer: { projects: { enabled: true, hostCreation } },
+        composer: { projects: { enabled: true } },
       }}
       parent={parent}
       initialClientSecret=""

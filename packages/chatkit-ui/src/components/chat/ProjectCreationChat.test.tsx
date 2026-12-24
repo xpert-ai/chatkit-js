@@ -1,11 +1,6 @@
 import { renderWithProjectActions as render } from '../../providers/testing/renderWithProjectActions';
 import * as React from 'react';
-import {
-  act,
-  fireEvent,
-  screen,
-  waitFor,
-} from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectCreationChat } from './ProjectCreationChat';
 import { ProjectActionsContext } from '../../providers/ProjectActions';
@@ -62,35 +57,40 @@ describe('ProjectCreationChat', () => {
     mocks.enabled = true;
   });
 
-  it('allows a manual host handoff without enabling automatic creation or entity workflows', () => {
+  it('allows a manual SDK creation without enabling automatic creation or entity workflows', () => {
     const view = (enabled: boolean) => (
-      <ProjectActionsContext.Provider value={(key) => key === 'project.create.host'}>
+      <ProjectActionsContext.Provider
+        value={(key) => key === 'project.create.manual'}
+      >
         <ProjectCreationChat
           creationEnabled={enabled}
           options={{
-            api: { apiUrl: '/api', xpertId: 'assistant', getClientSecret: vi.fn() },
+            api: {
+              apiUrl: '/api',
+              xpertId: 'assistant',
+              getClientSecret: vi.fn(),
+            },
             composer: {
               projects: {
                 enabled: true,
                 autoNewEnabled: true,
-                hostCreation: vi.fn(),
               },
             },
           }}
-          projectSelection={{mode:'auto-new'}}
+          projectSelection={{ mode: 'auto-new' }}
           onProjectEntry={vi.fn()}
         />
       </ProjectActionsContext.Provider>
     );
-    const {rerender} = render(view(true));
+    const { rerender } = render(view(true));
     const button = screen.getByText('Create');
-    expect(button).toHaveAttribute('data-manual','true');
-    expect(button).toHaveAttribute('data-auto','false');
-    expect(button).toHaveAttribute('data-selection','none');
+    expect(button).toHaveAttribute('data-manual', 'true');
+    expect(button).toHaveAttribute('data-auto', 'false');
+    expect(button).toHaveAttribute('data-selection', 'none');
     fireEvent.click(button);
     expect(mocks.typeEntry).not.toHaveBeenCalled();
     rerender(view(false));
-    expect(button).toHaveAttribute('data-manual','false');
+    expect(button).toHaveAttribute('data-manual', 'false');
   });
 
   it('deduplicates clicks and resolves creation without the current Project id', async () => {

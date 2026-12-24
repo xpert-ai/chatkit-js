@@ -1,0 +1,131 @@
+diff --git a/dist/client.js b/dist/client.js
+--- a/dist/client.js
++++ b/dist/client.js
+@@ -1561,5 +1561,9 @@
+ }
+ // A lost response may follow a committed project. Never replay a confirmation.
+-class ProjectSetupWrites extends BaseClient {
++class ProjectWrites extends BaseClient {
++    create(input, options) {
++        const { entryXpertId, viewKey, signal } = options;
++        return this.fetch("", { method: "POST", json: input, params: { entryXpertId, viewKey }, signal });
++    }
+     submit(path, input, signal) {
+         return this.fetch(path, { method: "POST", json: input, signal });
+@@ -1567,9 +1571,9 @@
+ }
+ export class ProjectsClient extends BaseClient {
+-    setupWrites;
++    writes;
+     constructor(config) {
+         const apiUrl = deriveXpertApiUrl(config?.apiUrl, "ai/projects");
+         super({ ...config, apiUrl });
+-        this.setupWrites = new ProjectSetupWrites({
++        this.writes = new ProjectWrites({
+             ...config,
+             apiUrl,
+@@ -1595,4 +1599,8 @@
+     /** Create a Project using the current interactive user's permissions. */
+     async create(input, options = {}) {
++        // Interactive confirmations carry their Assistant scope and must never be replayed.
++        if (options.entryXpertId !== undefined) {
++            return this.writes.create(input, { ...options, entryXpertId: options.entryXpertId });
++        }
+         return this.fetch("", {
+             method: "POST",
+@@ -1605,5 +1613,5 @@
+     }
+     async createWithSetup(input, options) {
+-        return this.setupWrites.submit("/pipeline-setup/create", input, options?.signal);
++        return this.writes.submit("/pipeline-setup/create", input, options?.signal);
+     }
+     async previewExistingSetup(projectId, input, options) {
+@@ -1611,5 +1619,5 @@
+     }
+     async applySetup(projectId, input, options) {
+-        return this.setupWrites.submit(`/${encodeURIComponent(projectId)}/pipeline-setup/apply`, input, options?.signal);
++        return this.writes.submit(`/${encodeURIComponent(projectId)}/pipeline-setup/apply`, input, options?.signal);
+     }
+     async getSetupBinding(projectId, bindingId, options) {
+@@ -1617,5 +1625,9 @@
+     }
+     async types(options = {}) {
+-        return this.fetch("/types", { params: { xpertId: options.xpertId }, signal: options.signal });
++        const { xpertId, purpose, signal } = options;
++        return this.fetch("/types", { params: { xpertId, purpose }, signal });
++    }
++    async assistants({ xpertId, viewKey, signal }) {
++        return this.fetch("/assistants", { params: { xpertId, viewKey }, signal });
+     }
+     async typeEntry(type, options = {}) {
+diff --git a/dist/client.d.ts b/dist/client.d.ts
+--- a/dist/client.d.ts
++++ b/dist/client.d.ts
+@@ -12,5 +12,5 @@
+ import { WorkbenchClient } from "./workbench.js";
+ import type { MessageFileChangeStats } from "./types.messages.js";
+-import { Assistant, AssistantGraph, AssistantSortBy, AssistantSelectField, AssistantVersion, CancelAction, Checkpoint, Config, Cron, CronSelectField, CronCreateForThreadResponse, CronCreateResponse, CronSortBy, DefaultValues, GraphSchema, Item, ListNamespaceResponse, Metadata, Run, RunSelectField, RunStatus, SearchItemsResponse, SortOrder, Subgraphs, Thread, ThreadContextUsage, ThreadSelectField, ThreadSortBy, ThreadState, ThreadStatus, ThreadPauseResult, ThreadCopyOptions, ThreadCapabilities, Knowledgebase, ChatConversation, ConversationBranchRequest, ChatMessage, ChatMessageFeedback, ChatTaskSummarySection, ChatTaskSummarySectionPage, ChatTaskSummarySnapshot, Pagination, RuntimeCapabilitiesResponse, AssistantModelsResponse, SandboxManagedService, SandboxManagedServiceLogs, SandboxManagedServicePreviewSession, SandboxManagedServiceStartInput, ThreadGoal, ThreadGoalPatchRequest, ThreadGoalSetRequest, XpertProject, XpertProjectListOptions, XpertProjectCreateInput, XpertProjectTypeRef, XpertProjectTypeCatalog, XpertProjectEntry, XpertWorkspaceFile, XpertWorkspaceFileListOptions, XpertWorkspace, XpertWorkspaceDefaultOptions, ConnectorConnectRequest, ConnectorConnectResponse, ConnectorConsentRequest, ConnectorBinding, ConnectorBindingCreateRequest, ConnectorPersonalAccountInstance, ConnectorRuntimeOptionsResponse, ConnectorRuntimeStatus, ConnectorScope, ConnectorOAuthStatusResponse, ConnectorStrategyDefinition } from "./schema.js";
++import { Assistant, AssistantGraph, AssistantSortBy, AssistantSelectField, AssistantVersion, CancelAction, Checkpoint, Config, Cron, CronSelectField, CronCreateForThreadResponse, CronCreateResponse, CronSortBy, DefaultValues, GraphSchema, Item, ListNamespaceResponse, Metadata, Run, RunSelectField, RunStatus, SearchItemsResponse, SortOrder, Subgraphs, Thread, ThreadContextUsage, ThreadSelectField, ThreadSortBy, ThreadState, ThreadStatus, ThreadPauseResult, ThreadCopyOptions, ThreadCapabilities, Knowledgebase, ChatConversation, ConversationBranchRequest, ChatMessage, ChatMessageFeedback, ChatTaskSummarySection, ChatTaskSummarySectionPage, ChatTaskSummarySnapshot, Pagination, RuntimeCapabilitiesResponse, AssistantModelsResponse, SandboxManagedService, SandboxManagedServiceLogs, SandboxManagedServicePreviewSession, SandboxManagedServiceStartInput, ThreadGoal, ThreadGoalPatchRequest, ThreadGoalSetRequest, XpertProject, XpertProjectListOptions, XpertProjectCreateInput, XpertProjectTypeRef, XpertProjectTypeCatalog, ProjectCreationTeam, XpertProjectEntry, XpertWorkspaceFile, XpertWorkspaceFileListOptions, XpertWorkspace, XpertWorkspaceDefaultOptions, ConnectorConnectRequest, ConnectorConnectResponse, ConnectorConsentRequest, ConnectorBinding, ConnectorBindingCreateRequest, ConnectorPersonalAccountInstance, ConnectorRuntimeOptionsResponse, ConnectorRuntimeStatus, ConnectorScope, ConnectorOAuthStatusResponse, ConnectorStrategyDefinition } from "./schema.js";
+ import type { RuntimeResourceAuthorization, RuntimeResourceCatalog, RuntimeResourceCommand, RuntimeResourceKind, RuntimeResourcesSelection } from "./runtime-resources.js";
+ import type { Command, CronsCreatePayload, OnConflictBehavior, RunsCreatePayload, RunsStreamPayload, RunsWaitPayload, StreamEvent } from "./types.js";
+@@ -861,5 +861,5 @@
+ }
+ export declare class ProjectsClient extends BaseClient {
+-    private readonly setupWrites;
++    private readonly writes;
+     constructor(config?: ClientConfig);
+     list(options: XpertProjectListOptions): Promise<Pagination<XpertProject>>;
+@@ -867,4 +867,6 @@
+     create(input: XpertProjectCreateInput, options?: {
+         signal?: AbortSignal;
++        entryXpertId?: string;
++        viewKey?: string;
+     }): Promise<XpertProject>;
+     previewSetup(input: ProjectSetupNewPreviewInput, options?: {
+@@ -885,6 +887,12 @@
+     types(options?: {
+         xpertId?: string;
++        purpose?: "creation";
+         signal?: AbortSignal;
+     }): Promise<XpertProjectTypeCatalog>;
++    assistants({ xpertId, viewKey, signal }: {
++        xpertId: string;
++        viewKey?: string;
++        signal?: AbortSignal;
++    }): Promise<ProjectCreationTeam>;
+     typeEntry(type: XpertProjectTypeRef, options?: {
+         projectId?: string;
+diff --git a/dist/schema.d.ts b/dist/schema.d.ts
+--- a/dist/schema.d.ts
++++ b/dist/schema.d.ts
+@@ -542,5 +542,20 @@
+     projectTypeKey: string;
+ };
++export type ProjectCreationTeam = {
++    projectType: XpertProjectTypeRef;
++    assistants: {
++        id: string;
++        name: string;
++        requires?: string[];
++    }[];
++    roles?: {
++        key: string;
++        title: string;
++        xpertIds: string[];
++    }[];
++};
+ export type XpertProjectTypeSummary = XpertProjectTypeRef & {
++    /** Only installed applications can advertise team selection. */
++    creation?: "application";
+     applicationTitle: RuntimeI18nText;
+     title: RuntimeI18nText;
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -10,5 +10,5 @@
+ export { McpAppSessionError, isMcpAppSessionError } from './mcp/session-error.js';
+ export type { McpAppSessionErrorCode } from './mcp/session-error.js';
+-export type { Assistant, AssistantBase, AssistantGraph, AssistantModelAvatar, AssistantModelOption, AssistantModelsResponse, AssistantVersion, Checkpoint, Config, Cron, CronCreateForThreadResponse, CronCreateResponse, DefaultValues, GraphSchema, Interrupt, Item, ListNamespaceResponse, Metadata, Run, SearchItem, SearchItemsResponse, Thread, ThreadContextUsage, ThreadState, ThreadStatus, ThreadRunControl, ThreadDisplayPause, ThreadPauseResult, ThreadCopyOptions, ThreadCapabilities, ThreadGoal, ThreadGoalPatchRequest, ThreadGoalSetRequest, ThreadGoalStatus, ThreadGoalUserStatus, ChatConversation, ConversationBranchRequest, ConversationBranchSource, ChatMessageBranching, ChatMessageBranchUnavailableReason, ChatConversationFile, ChatConversationFileParseMode, ChatConversationFilePurpose, ChatConversationFileStatus, ChatConversationFrom, ChatConversationOptions, ChatConversationStatus, ChatMessage, ChatAgentRunSummary, ChatMessageInputCheckpoint, ChatMessageFeedback, ChatMessageFeedbackRating, ChatFileChange, ChatTaskSummaryAgent, ChatTaskSummaryContribution, ChatTaskSummaryList, ChatTaskSummaryOutput, ChatTaskSummaryPending, ChatTaskSummaryPlan, ChatTaskSummaryResourceReference, ChatTaskSummarySection, ChatTaskSummarySectionItem, ChatTaskSummarySectionPage, ChatTaskSummarySnapshot, ChatTaskSummarySource, ChatTaskSummaryTodos, ChatFollowUpMode, ChatFollowUpRequest, ChatRequest, ChatRequestHuman, ChatResumeDecision, ChatResumeRequest, ChatRetryRequest, ChatSendRequest, ProjectSelection, ChatState, ChatTarget, ChatInterruptPatch, LegacyChatRequest, RunInput, IconDefinition, RuntimeCapabilitiesResponse, RuntimeCapabilitiesSelection, RuntimeCapabilityIcon, RuntimeCapabilityPlugin, RuntimeCapabilityPluginMeta, RuntimeCapabilitySkill, RuntimeCapabilitySkillMeta, RuntimeCapabilitySubAgent, RuntimeCapabilitiesSelectionSet, RuntimeI18nObject, RuntimeI18nText, ConnectorAppCredentialField, ConnectorAuthorizationMode, ConnectorAuthMethodDefinition, ConnectorBinding, ConnectorBindingCreateRequest, ConnectorConsentRequest, ConnectorConnectRequest, ConnectorConnectResponse, ConnectorCredentialFormDefinition, ConnectorDefinitionBase, ConnectorInstance, ConnectorOAuthStatusResponse, ConnectorPersonalAccountInstance, ConnectorProfile, ConnectorRuntimeOption, ConnectorRuntimeOptions, ConnectorRuntimeOptionsResponse, ConnectorRuntimeStatus, ConnectorScope, ConnectorStatus, ConnectorStrategyDefinition, PersonalConnectorAccount, RuntimePromptWorkflow, RuntimeSlashCommand, RuntimeSlashCommandAction, RuntimeSlashCommandAvailability, RuntimeSlashCommandCapability, RuntimeSlashCommandKind, SandboxManagedService, SandboxManagedServiceEnvEntry, SandboxManagedServiceLogs, SandboxManagedServicePreviewSession, SandboxManagedServiceStartInput, SandboxManagedServiceStatus, SandboxManagedServiceTransportMode, Pagination, ThreadTask, StorageFile, XpertProject, XpertProjectAvailabilityStatus, XpertProjectListOptions, XpertProjectTypeRef, XpertProjectTypeSummary, XpertProjectTypeCatalog, XpertProjectEntry, XpertProjectStatus, XpertWorkspace, XpertWorkspaceAccessPurpose, XpertWorkspaceDefaultOptions, XpertWorkspaceFile, XpertWorkspaceFileListOptions, XpertWorkspaceStatus, } from './schema.js';
++export type { Assistant, AssistantBase, AssistantGraph, AssistantModelAvatar, AssistantModelOption, AssistantModelsResponse, AssistantVersion, Checkpoint, Config, Cron, CronCreateForThreadResponse, CronCreateResponse, DefaultValues, GraphSchema, Interrupt, Item, ListNamespaceResponse, Metadata, Run, SearchItem, SearchItemsResponse, Thread, ThreadContextUsage, ThreadState, ThreadStatus, ThreadRunControl, ThreadDisplayPause, ThreadPauseResult, ThreadCopyOptions, ThreadCapabilities, ThreadGoal, ThreadGoalPatchRequest, ThreadGoalSetRequest, ThreadGoalStatus, ThreadGoalUserStatus, ChatConversation, ConversationBranchRequest, ConversationBranchSource, ChatMessageBranching, ChatMessageBranchUnavailableReason, ChatConversationFile, ChatConversationFileParseMode, ChatConversationFilePurpose, ChatConversationFileStatus, ChatConversationFrom, ChatConversationOptions, ChatConversationStatus, ChatMessage, ChatAgentRunSummary, ChatMessageInputCheckpoint, ChatMessageFeedback, ChatMessageFeedbackRating, ChatFileChange, ChatTaskSummaryAgent, ChatTaskSummaryContribution, ChatTaskSummaryList, ChatTaskSummaryOutput, ChatTaskSummaryPending, ChatTaskSummaryPlan, ChatTaskSummaryResourceReference, ChatTaskSummarySection, ChatTaskSummarySectionItem, ChatTaskSummarySectionPage, ChatTaskSummarySnapshot, ChatTaskSummarySource, ChatTaskSummaryTodos, ChatFollowUpMode, ChatFollowUpRequest, ChatRequest, ChatRequestHuman, ChatResumeDecision, ChatResumeRequest, ChatRetryRequest, ChatSendRequest, ProjectSelection, ChatState, ChatTarget, ChatInterruptPatch, LegacyChatRequest, RunInput, IconDefinition, RuntimeCapabilitiesResponse, RuntimeCapabilitiesSelection, RuntimeCapabilityIcon, RuntimeCapabilityPlugin, RuntimeCapabilityPluginMeta, RuntimeCapabilitySkill, RuntimeCapabilitySkillMeta, RuntimeCapabilitySubAgent, RuntimeCapabilitiesSelectionSet, RuntimeI18nObject, RuntimeI18nText, ConnectorAppCredentialField, ConnectorAuthorizationMode, ConnectorAuthMethodDefinition, ConnectorBinding, ConnectorBindingCreateRequest, ConnectorConsentRequest, ConnectorConnectRequest, ConnectorConnectResponse, ConnectorCredentialFormDefinition, ConnectorDefinitionBase, ConnectorInstance, ConnectorOAuthStatusResponse, ConnectorPersonalAccountInstance, ConnectorProfile, ConnectorRuntimeOption, ConnectorRuntimeOptions, ConnectorRuntimeOptionsResponse, ConnectorRuntimeStatus, ConnectorScope, ConnectorStatus, ConnectorStrategyDefinition, PersonalConnectorAccount, RuntimePromptWorkflow, RuntimeSlashCommand, RuntimeSlashCommandAction, RuntimeSlashCommandAvailability, RuntimeSlashCommandCapability, RuntimeSlashCommandKind, SandboxManagedService, SandboxManagedServiceEnvEntry, SandboxManagedServiceLogs, SandboxManagedServicePreviewSession, SandboxManagedServiceStartInput, SandboxManagedServiceStatus, SandboxManagedServiceTransportMode, Pagination, ThreadTask, StorageFile, XpertProject, XpertProjectAvailabilityStatus, XpertProjectListOptions, XpertProjectTypeRef, XpertProjectTypeSummary, XpertProjectTypeCatalog, XpertProjectCreateInput, ProjectCreationTeam, XpertProjectEntry, XpertProjectStatus, XpertWorkspace, XpertWorkspaceAccessPurpose, XpertWorkspaceDefaultOptions, XpertWorkspaceFile, XpertWorkspaceFileListOptions, XpertWorkspaceStatus, } from './schema.js';
+ export { overrideFetchImplementation } from './singletons/fetch.js';
+ export type { Command, OnConflictBehavior, RunsInvokePayload } from './types.js';
