@@ -21,19 +21,36 @@ const retryClassName =
   'rounded-chat-item border border-border bg-background px-[var(--density-padding)] py-[var(--density-gap)] text-sm text-foreground hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring';
 
 export function ViewRecoveryNotice({
+  status,
+  targeted,
   message,
   onRetry,
 }: {
-  message: string;
+  status?: number;
+  targeted?: boolean;
+  message?: string;
   onRetry?: () => void;
 }) {
   const { t } = useChatkitTranslation();
+  const description =
+    status === 403
+      ? t('workbench.viewAccessDenied')
+      : status === 401
+        ? t('workbench.viewSignInRequired')
+        : targeted
+          ? t('workbench.projectRecovery.resourceUnavailable')
+          : (message ?? t('workbench.entryUnavailable'));
   return (
     <div
       role="alert"
-      className="flex h-full flex-col items-center justify-center gap-[var(--density-gap)] p-[var(--density-padding)] text-center text-sm text-destructive"
+      className="flex h-full flex-col items-center justify-center gap-[var(--density-gap)] p-[var(--density-padding)] text-center text-sm text-foreground"
     >
-      <p>{message}</p>
+      <p className="font-medium">{description}</p>
+      {status === 403 && (
+        <p className="max-w-sm text-muted-foreground">
+          {t('workbench.viewAccessHelp')}
+        </p>
+      )}
       {onRetry && (
         <button type="button" onClick={onRetry} className={retryClassName}>
           {t('workbench.retry')}
