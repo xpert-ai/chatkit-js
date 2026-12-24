@@ -35,7 +35,7 @@ export function ProjectCreationChat({
     stream.apiKey ? stream.client : null,
     stream.assistantId,
   );
-  const { create } = useProjectActions();
+  const { create, hostCreate } = useProjectActions();
   const creationEnabled = hostCreationEnabled && create;
   const configured = resolveAssistantProjects(
     assistant?.config,
@@ -43,7 +43,12 @@ export function ProjectCreationChat({
   );
   const projects = creationEnabled
     ? configured
-    : { ...configured, createEnabled: false, autoNewEnabled: false };
+    : {
+        ...configured,
+        createEnabled:
+          hostCreationEnabled && hostCreate && !!configured?.hostCreation,
+        autoNewEnabled: false,
+      };
   const options = props.options
     ? { ...props.options, composer: { ...props.options.composer, projects } }
     : props.options;

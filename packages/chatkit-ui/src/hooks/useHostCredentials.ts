@@ -21,6 +21,7 @@ export function useHostCredentials({
   initialClientSecret,
   apiUrl,
   assistantId,
+  projectId,
   groupId,
   sessionKey,
   isParentAvailable,
@@ -29,10 +30,17 @@ export function useHostCredentials({
   initialClientSecret: string;
   apiUrl?: string;
   assistantId?: string;
+  projectId?: string;
   groupId?: string;
   sessionKey?: string;
 }) {
-  const binding = JSON.stringify([apiUrl, assistantId, groupId, sessionKey]);
+  const binding = JSON.stringify([
+    apiUrl,
+    assistantId,
+    groupId,
+    sessionKey,
+    projectId,
+  ]);
   const initialBinding = useRef(binding);
   const [, render] = useReducer((revision: number) => revision + 1, 0);
   const scope = useMemo<CredentialScope>(
@@ -54,10 +62,8 @@ export function useHostCredentials({
     if (!scope.active) return Promise.reject(requestAborted());
     if (scope.pending) return scope.pending;
     const generation = scope.generation;
-    const request = scope.sendCommand(
-      'onGetClientSecret',
-      scope.value?.secret ?? null,
-    )
+    const request = scope
+      .sendCommand('onGetClientSecret', scope.value?.secret ?? null)
       .then((result) => {
         if (!scope.active || scope.generation !== generation)
           throw requestAborted();

@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectCreationChat } from './ProjectCreationChat';
+import { ProjectActionsContext } from '../../providers/ProjectActions';
 import type { ChatProps } from './types';
 
 const mocks = vi.hoisted(() => ({
@@ -34,8 +35,11 @@ vi.mock('../../i18n/useChatkitTranslation', () => ({
   useChatkitTranslation: () => ({ t: (key: string) => key }),
 }));
 vi.mock('../chat', () => ({
-  Chat: ({ onProjectTypeCreate }: ChatProps) => (
+  Chat: ({ onProjectTypeCreate, options, projectSelection }: ChatProps) => (
     <button
+      data-manual={options?.composer?.projects?.createEnabled}
+      data-auto={options?.composer?.projects?.autoNewEnabled}
+      data-selection={projectSelection?.mode}
       onClick={() =>
         onProjectTypeCreate?.({ applicationKey: 'app', projectTypeKey: 'type' })
       }
@@ -56,6 +60,37 @@ describe('ProjectCreationChat', () => {
     vi.clearAllMocks();
     mocks.assistantId = 'assistant';
     mocks.enabled = true;
+  });
+
+  it('allows a manual host handoff without enabling automatic creation or entity workflows', () => {
+    const view = (enabled: boolean) => (
+      <ProjectActionsContext.Provider value={(key) => key === 'project.create.host'}>
+        <ProjectCreationChat
+          creationEnabled={enabled}
+          options={{
+            api: { apiUrl: '/api', xpertId: 'assistant', getClientSecret: vi.fn() },
+            composer: {
+              projects: {
+                enabled: true,
+                autoNewEnabled: true,
+                hostCreation: {listTypes: vi.fn(), create: vi.fn()},
+              },
+            },
+          }}
+          projectSelection={{mode:'auto-new'}}
+          onProjectEntry={vi.fn()}
+        />
+      </ProjectActionsContext.Provider>
+    );
+    const {rerender} = render(view(true));
+    const button = screen.getByText('Create');
+    expect(button).toHaveAttribute('data-manual','true');
+    expect(button).toHaveAttribute('data-auto','false');
+    expect(button).toHaveAttribute('data-selection','none');
+    fireEvent.click(button);
+    expect(mocks.typeEntry).not.toHaveBeenCalled();
+    rerender(view(false));
+    expect(button).toHaveAttribute('data-manual','false');
   });
 
   it('deduplicates clicks and resolves creation without the current Project id', async () => {

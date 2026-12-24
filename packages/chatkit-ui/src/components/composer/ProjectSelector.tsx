@@ -1,3 +1,9 @@
+import {
+  hostCreationKind,
+  useHostProjectCreation,
+  useHostCreationCatalog,
+  type CreationType,
+} from './useHostProjectCreation';
 import { ProjectCreateForm } from './ProjectCreateForm';
 import { SELECTOR_SEARCH_CLASS } from './selector-styles';
 import { resolveLocalizedText } from '../../i18n/localized-text';
@@ -37,6 +43,7 @@ import { groupProjects } from './project-groups';
 import { ProjectFilterButton } from './ProjectFilterButton';
 import { ProjectListViewport } from './ProjectListViewport';
 import { ProjectManagementMenu } from './ProjectManagementMenu';
+import { projectCreationChoices } from './project-creation-type';
 
 const PROJECT_PAGE_SIZE = 20;
 
@@ -57,6 +64,7 @@ export function ProjectSelector({
   onProjectChange,
   onProjectCreate: requestCreate,
   createEnabled: allowCreate = false,
+  hostCreation,
   onProjectTypeCreate: requestTypeCreate,
   createProjectTypes,
   projectType,
@@ -68,7 +76,13 @@ export function ProjectSelector({
 }: ProjectSelectorProps) {
   const actions = useProjectActions(Boolean(groupProjectUsage));
   const ready = hostReady && actions.directory;
-  const createEnabled = allowCreate && actions.create;
+  const host = useHostProjectCreation(
+    allowCreate && !groupProjectUsage && (actions.create || actions.hostCreate)
+      ? hostCreation
+      : undefined,
+  );
+  const delegated = actions.create ? undefined : host;
+  const createEnabled = allowCreate && (actions.create || !!delegated);
   const autoNewEnabled = allowAutoNew && actions.create;
   const selection =
     !actions.create && requestedSelection?.mode === 'auto-new'
@@ -97,10 +111,10 @@ export function ProjectSelector({
       createRequest.current?.abort();
       createRequest.current = null;
     };
-  }, [client, xpertId, actions.create]);
+  }, [client, xpertId, activeProjectId, actions.create, createEnabled, host]);
 
   const [projects, setProjects] = React.useState<XpertProject[]>([]);
-  const [types, setTypes] = React.useState<XpertProjectTypeSummary[]>([]);
+  const [types, setTypes] = React.useState<CreationType[]>([]);
   const [defaultType, setDefaultType] = React.useState<
     XpertProjectTypeRef | undefined
   >();
@@ -116,6 +130,10 @@ export function ProjectSelector({
   const [retry, setRetry] = React.useState(0);
   const [view, setView] = React.useState<'grouped' | 'recent'>('grouped');
   const [showFilters, setShowFilters] = React.useState(false);
+  const hostCatalog = useHostCreationCatalog(
+    delegated && open && ready && !locked && client ? delegated : undefined,
+    xpertId,
+  );
   const [catalogReady, setCatalogReady] = React.useState(false);
   const [catalogFailed, setCatalogFailed] = React.useState(false);
   const [loadFailed, setLoadFailed] = React.useState(false);
@@ -326,34 +344,31 @@ export function ProjectSelector({
   const scopedTypes = types.filter(
     (type) => type.applicationKey === applicationKey,
   );
-  const filteredCreationRef =
-    applicationKey && applicationKey !== '__unclassified'
-      ? {
-          applicationKey,
-          projectTypeKey:
-            projectTypeKey ||
-            (scopedTypes.length === 1 ? scopedTypes[0].projectTypeKey : ''),
-        }
-      : (defaultType ?? {
-          applicationKey: 'platform',
-          projectTypeKey: 'general',
-        });
-  const creationRef = projectType ?? creationChoice ?? filteredCreationRef;
-  const creationType = types.find(
-    (type) =>
-      type.applicationKey === creationRef.applicationKey &&
-      type.projectTypeKey === creationRef.projectTypeKey,
-  );
+  const { creationRef, creationType, choices, available } =
+    projectCreationChoices({
+      applicationKey,
+      projectTypeKey,
+      scopedTypes,
+      defaultType: delegated ? hostCatalog?.defaultProjectType : defaultType,
+      projectType,
+      creationChoice,
+      types: delegated ? hostCatalog?.items : types,
+      requireMatch: !!delegated && !hostCatalog?.generalOnly,
+      createProjectTypes,
+    });
+  const kind =
+    delegated &&
+    hostCatalog?.generalOnly &&
+    creationRef.applicationKey === 'platform' &&
+    creationRef.projectTypeKey === 'general'
+      ? 'general'
+      : hostCreationKind(creationType, actions.create);
+  const routeToHost = host && kind && !onProjectCreate;
   const canCreate =
     catalogReady &&
     !catalogFailed &&
-    (!createProjectTypes ||
-      createProjectTypes.some(
-        (type) =>
-          type.applicationKey === creationRef.applicationKey &&
-          type.projectTypeKey === creationRef.projectTypeKey,
-      )) &&
-    (types.length === 0 || Boolean(creationType?.available)) &&
+    available &&
+    (!delegated || !!routeToHost) &&
     (creationType?.binding.kind === 'entity'
       ? Boolean(onProjectTypeCreate)
       : Boolean(onProjectCreate || (createEnabled && client && xpertId)));
@@ -559,6 +574,7 @@ export function ProjectSelector({
             {createMode ? (
               <ProjectCreateForm
                 setupClient={
+                  !routeToHost &&
                   !onProjectCreate &&
                   createEnabled &&
                   creationType?.binding.kind === 'project'
@@ -587,19 +603,7 @@ export function ProjectSelector({
                   setNewProjectName('');
                   setOpen(false);
                 }}
-                types={types.filter(
-                  (type) =>
-                    type.binding.kind === 'project' &&
-                    (!projectType ||
-                      (type.applicationKey === projectType.applicationKey &&
-                        type.projectTypeKey === projectType.projectTypeKey)) &&
-                    (!createProjectTypes ||
-                      createProjectTypes.some(
-                        (ref) =>
-                          ref.applicationKey === type.applicationKey &&
-                          ref.projectTypeKey === type.projectTypeKey,
-                      )),
-                )}
+                types={choices}
                 projectType={creationRef}
                 onTypeChange={setCreationChoice}
                 name={newProjectName}
@@ -629,14 +633,21 @@ export function ProjectSelector({
                   setCreating(true);
                   setCreateError(false);
                   try {
-                    const project = await client.projects.create(
-                      {
-                        name,
-                        xpertIds: [xpertId],
-                        projectType: creationRef,
-                      },
-                      { signal: controller.signal },
-                    );
+                    const project = routeToHost
+                      ? await host.create({
+                          assistantId: xpertId,
+                          name,
+                          projectType: creationRef,
+                          kind,
+                        })
+                      : await client.projects.create(
+                          {
+                            name,
+                            xpertIds: [xpertId],
+                            projectType: creationRef,
+                          },
+                          { signal: controller.signal },
+                        );
                     if (controller.signal.aborted) return;
                     onProjectChange?.(project.id, {
                       mode: 'existing',
@@ -901,6 +912,11 @@ export function ProjectSelector({
                 {createEnabled || onProjectCreate || onProjectTypeCreate ? (
                   <>
                     <Separator className="mt-1" />
+                    {hostCatalog === null && (
+                      <ProjectMessage>
+                        {t('composer.projects.loadError')}
+                      </ProjectMessage>
+                    )}
                     <button
                       type="button"
                       data-slot="composer-project-create"

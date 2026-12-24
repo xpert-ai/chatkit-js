@@ -43,6 +43,8 @@ type CommandMessageMap = {
   onRealtimeVoiceCommand: import('@xpert-ai/chatkit-types').RealtimeVoiceCommand;
   onApprovalDecision: import('@xpert-ai/chatkit-types').ApprovalDecisionRequest;
   onApprovalAction: import('@xpert-ai/chatkit-types').ApprovalActionRequest;
+  onProjectCreationTypes: { assistantId: string };
+  onCreateProject: import('@xpert-ai/chatkit-types').ProjectCreationRequest;
   onConnectWorkspaceConnector: WorkspaceConnectorConnectRequest;
   onSendUserMessage: SendUserMessageParams;
   onSetComposerValue: ComposerValuePayload | null;

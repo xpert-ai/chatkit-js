@@ -967,6 +967,8 @@ export type ChatKitOptions = {
        * when the host only supports selecting existing Projects.
        */
       createEnabled?: boolean;
+      /** Create installed App projects or request manual creation outside a Project grant. */
+      hostCreation?: import('./project-selection').HostProjectCreation;
 
       /**
        * Show the configured Project as a fixed composer scope instead of a
