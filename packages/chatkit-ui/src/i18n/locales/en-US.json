@@ -187,6 +187,9 @@
         "empty": "No compatible views are available.",
         "loadFailed": "Views could not be loaded.",
         "entryUnavailable": "Remote view content is unavailable.",
+        "viewAccessDenied": "You don’t have permission to access this content.",
+        "viewAccessHelp": "Check that you’re in the right organization and project, or ask an administrator for access.",
+        "viewSignInRequired": "Your session has expired. Sign in again and retry.",
         "missingAssistant": "An assistant is required to load views.",
         "retry": "Retry",
         "tabMenu": {

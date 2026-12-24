@@ -18,9 +18,11 @@ export type StartScreenPrompt = {
   label: string;
   icon?: IconName;
 } & (
-  | { prompt: string; url?: never }
+  | { prompt: string; url?: never; viewKey?: never }
   /** Open this address in the Workbench browser instead of composing a message. */
-  | { url: string; prompt?: string }
+  | { url: string; prompt?: string; viewKey?: never }
+  /** Open a Workbench view that is available in the current assistant session. */
+  | { viewKey: string; prompt?: never; url?: never }
 );
 
 export type HeaderIcon =

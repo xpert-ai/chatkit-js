@@ -187,6 +187,9 @@
         "empty": "暂无兼容的视图。",
         "loadFailed": "视图加载失败。",
         "entryUnavailable": "远程视图内容不可用。",
+        "viewAccessDenied": "当前没有权限访问此内容。",
+        "viewAccessHelp": "请确认当前组织和项目是否正确，或联系管理员申请访问权限。",
+        "viewSignInRequired": "登录已失效，请重新登录后重试。",
         "missingAssistant": "需要 Assistant 才能加载视图。",
         "retry": "重试",
         "tabMenu": {

@@ -133,15 +133,17 @@ export function useChatRunControl({
             runControlRequest.action === 'force',
         }
       : null;
+  // Stopping only needs the active run identity. Keep Stop available while the
+  // first control-view read is pending, but do not infer pause/resume support
+  // from the stream because those actions require server capabilities.
   const canStopRun =
     !isStoppingRun &&
     targetMatches &&
-    !branchState.controlUnavailable &&
     (controlView
-      ? controlView.actions.canTerminate
+      ? !branchState.controlUnavailable && controlView.actions.canTerminate
       : Boolean(
           stream.threadId &&
-          pauseRunId &&
+          stream.activeRunId &&
           (stream.isLoading ||
             ['busy', 'pausing', 'paused'].includes(
               branchState.current?.status ?? '',

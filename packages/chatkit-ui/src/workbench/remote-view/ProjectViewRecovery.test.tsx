@@ -78,18 +78,22 @@ function fixture() {
 }
 function Frame({
   client,
+  directory = false,
   projectId,
   query,
   onRetry,
 }: {
   client: Client;
+  directory?: boolean;
   projectId?: string;
   query?: XpertViewQuery;
   onRetry?: () => void;
 }) {
   return (
     <RemoteViewFrame
-      manifest={manifest}
+      manifest={
+        directory ? { ...manifest, workbench: { fixed: true } } : manifest
+      }
       hostId="assistant"
       runtimeScope={{ projectId }}
       initialQuery={query}
@@ -107,9 +111,18 @@ function Frame({
   );
 }
 describe('Project View recovery', () => {
-  it.each([401, 403, 404])(
-    'removes already loaded project content after HTTP %i',
-    async (status) => {
+  it.each([
+    {
+      status: 401,
+      projectId: 'available',
+      label: 'workbench.viewSignInRequired',
+    },
+    { status: 403, projectId: 'available', label: 'Recover denied project' },
+    { status: 404, projectId: 'available', label: 'Recover denied project' },
+    { status: 403, projectId: undefined, label: 'workbench.viewAccessDenied' },
+  ])(
+    'removes already loaded content after HTTP $status and shows $label',
+    async ({ status, projectId, label }) => {
       const { client, entry } = fixture();
       entry.mockResolvedValue(
         '<html><body>Private project content</body></html>',
@@ -117,9 +130,12 @@ describe('Project View recovery', () => {
       vi.spyOn(client.viewHosts, 'getData').mockRejectedValue(
         new HTTPError(status, 'Revoked'),
       );
-      render(<Frame client={client} projectId="available" />, {
-        wrapper: ThemeProvider,
-      });
+      render(
+        <Frame client={client} projectId={projectId} directory={!projectId} />,
+        {
+          wrapper: ThemeProvider,
+        },
+      );
       const iframe = await screen.findByTitle<HTMLIFrameElement>('Spaces');
       const post = vi.spyOn(iframe.contentWindow!, 'postMessage');
       fireEvent.load(iframe);
@@ -140,11 +156,15 @@ describe('Project View recovery', () => {
       });
       Object.defineProperty(event, 'source', { value: iframe.contentWindow });
       window.dispatchEvent(event);
-      await screen.findByText(
-        status === 401
-          ? 'workbench.entryUnavailable'
-          : 'Recover denied project',
-      );
+      await screen.findByText(label);
+      if (!projectId) {
+        expect(screen.getByRole('alert')).toHaveTextContent(
+          'workbench.viewAccessHelp',
+        );
+        expect(screen.getByRole('alert')).not.toHaveTextContent(
+          /Revoked|403|entryUnavailable/,
+        );
+      }
       expect(screen.queryByTitle('Spaces')).not.toBeInTheDocument();
     },
   );
@@ -231,7 +251,7 @@ describe('Project View recovery', () => {
     {
       status: 403,
       query: { selectionId: 'report' },
-      label: 'workbench.projectRecovery.resourceUnavailable',
+      label: 'workbench.viewAccessDenied',
     },
     {
       status: 404,

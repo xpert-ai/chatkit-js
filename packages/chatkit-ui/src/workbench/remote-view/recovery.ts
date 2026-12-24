@@ -1,5 +1,10 @@
 import type { XpertViewQuery } from '@xpert-ai/xpert-sdk';
 
+export function getErrorMessage(error: unknown, fallback: string) {
+  if (error instanceof Error && error.message.trim()) return error.message;
+  return typeof error === 'string' && error.trim() ? error.trim() : fallback;
+}
+
 export function viewAccessStatus(error: unknown) {
   if (!error || typeof error !== 'object' || !('status' in error)) return;
   const { status } = error;

@@ -1,6 +1,6 @@
 import { useFrameSelection } from '../selection';
 import type { TakeInitialManifest } from './useInitialViewManifest';
-import { hasViewTarget, viewAccessStatus } from './recovery';
+import { getErrorMessage, hasViewTarget, viewAccessStatus } from './recovery';
 import { createLocalDraftBridge } from '@xpert-ai/xpert-sdk/workbench/browser';
 import { viewProjectType, ViewRecoveryNotice } from './ProjectViewRecovery';
 import { EditorLifecycleContext } from '../editors/context';
@@ -112,8 +112,10 @@ export function RemoteViewFrame({
   const frameRef = React.useRef<HTMLIFrameElement>(null);
   const [manifest, setManifest] = React.useState(listedManifest);
   const [html, setHtml] = React.useState<string | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
-  const [denied, setDenied] = React.useState(false);
+  const [error, setError] = React.useState<{
+    message: string;
+    status: ReturnType<typeof viewAccessStatus>;
+  } | null>(null);
   const [loading, setLoading] = React.useState(true);
   const instanceId = React.useMemo(
     () => `${manifest.key}:${safeRandomUUID()}`,
@@ -290,7 +292,6 @@ export function RemoteViewFrame({
     const controller = new AbortController();
     if (!contextReady) return;
     setError(null);
-    setDenied(false);
     setLoading(true);
     revokeSession();
     workbenchDebug.debug('entry.load.started', {
@@ -358,9 +359,7 @@ export function RemoteViewFrame({
           t('workbench.entryUnavailable'),
         );
         setHtml(null);
-        const status = viewAccessStatus(entryError);
-        setDenied(status === 403 || status === 404);
-        setError(message);
+        setError({ message, status: viewAccessStatus(entryError) });
         workbenchDebug.error('entry.load.failed', {
           viewKey: listedManifest.key,
           message,
@@ -547,8 +546,7 @@ export function RemoteViewFrame({
         ) {
           revokeSession();
           setHtml(null);
-          setDenied(status !== 401);
-          setError(requestMessage);
+          setError({ status, message: requestMessage });
         }
         // The requesting view owns recovery and presentation; notify is explicit in the bridge protocol.
         workbenchDebug.warn('bridge.request.failed', {
@@ -936,18 +934,17 @@ export function RemoteViewFrame({
   }
 
   if (error || !html) {
-    const projectDenied = denied && runtimeScope?.projectId;
+    const projectDenied =
+      (error?.status === 403 || error?.status === 404) &&
+      runtimeScope?.projectId;
     const targeted = hasViewTarget(initialQuery);
     if (projectDenied && renderProjectRecovery && !targeted)
       return <>{renderProjectRecovery(true)}</>;
-    const message = renderProjectRecovery ? null : error;
     return (
       <ViewRecoveryNotice
-        message={
-          projectDenied && targeted
-            ? t('workbench.projectRecovery.resourceUnavailable')
-            : (message ?? t('workbench.entryUnavailable'))
-        }
+        status={error?.status}
+        targeted={Boolean(projectDenied && targeted)}
+        message={renderProjectRecovery ? undefined : error?.message}
         onRetry={onRetry}
       />
     );
@@ -998,9 +995,4 @@ function createInitialQuery(manifest: XpertExtensionViewManifest) {
 function isProductionHost() {
   if (typeof window === 'undefined') return true;
   return !['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
-}
-
-function getErrorMessage(error: unknown, fallback: string) {
-  if (error instanceof Error && error.message.trim()) return error.message;
-  return typeof error === 'string' && error.trim() ? error.trim() : fallback;
 }

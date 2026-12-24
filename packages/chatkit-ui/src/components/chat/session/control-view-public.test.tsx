@@ -77,6 +77,19 @@ describe('authoritative controls and delayed acknowledgements', () => {
     expect(value.stream.stop).toHaveBeenCalledWith('run');
   });
 
+  it('allows the active stream to terminate while the first control-view read is pending', async () => {
+    const { value } = options('running');
+    value.branchState.current!.controlView = undefined;
+    value.branchState.controlUnavailable = true;
+    value.stream.isLoading = true;
+    value.stream.isThreadInterrupted = false;
+    const { result } = renderHook(() => useChatRunControl(value));
+
+    expect(result.current.canStopRun).toBe(true);
+    await act(() => result.current.handleComposerRunControl('stop'));
+    expect(value.stream.stop).toHaveBeenCalledWith('run');
+  });
+
   it('does not resume from an old pause id without a current control view', async () => {
     const { value } = options('paused');
     value.branchState.current!.controlView = undefined;
