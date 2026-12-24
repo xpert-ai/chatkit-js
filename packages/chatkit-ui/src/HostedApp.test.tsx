@@ -93,3 +93,34 @@ it('isolates drafts and credentials across Assistant/group navigation without re
   expect(screen.getByLabelText('Draft')).toHaveValue('');
   await waitFor(() => expect(sendCommand).toHaveBeenCalledTimes(4));
 });
+
+it('refreshes the Project credential in place when the host selects the new sibling', async () => {
+  const sendCommand = vi
+    .fn()
+    .mockResolvedValueOnce('cs-A')
+    .mockResolvedValueOnce('cs-B');
+  const parent = { isParentAvailable: true, sendCommand };
+  const view = (projectId: string) => (
+    <HostedApp
+      options={{
+        api: {
+          apiUrl: '/api',
+          xpertId: 'a',
+          projectId,
+          getClientSecret: vi.fn(),
+        },
+        composer: { projects: { enabled: true } },
+      }}
+      parent={parent}
+      initialClientSecret=""
+    />
+  );
+  const { rerender } = render(view('A'));
+  await screen.findByText('cs-A');
+  const mounted = screen.getByLabelText('Draft');
+  rerender(view('B'));
+  expect(screen.queryByText('cs-A')).toBeNull();
+  await screen.findByText('cs-B');
+  expect(sendCommand).toHaveBeenLastCalledWith('onGetClientSecret', null);
+  expect(screen.getByLabelText('Draft')).toBe(mounted);
+});

@@ -1,3 +1,6 @@
+import type { PreviewTeam } from './useProjectTeam';
+import { ProjectTeamFields } from './ProjectTeamFields';
+import { useProjectTeam } from './useProjectTeam';
 import { useProjectSetup } from './useProjectSetup';
 import { ProjectSetupFields } from './ProjectSetupFields';
 import type {
@@ -30,6 +33,7 @@ const controlClassName =
 
 export function ProjectCreateForm({
   types,
+  previewTeam,
   projectType,
   onTypeChange,
   name,
@@ -44,6 +48,7 @@ export function ProjectCreateForm({
   onSubmit,
 }: {
   types: XpertProjectTypeSummary[];
+  previewTeam?: PreviewTeam;
   projectType: XpertProjectTypeRef;
   onTypeChange: (type: XpertProjectTypeRef) => void;
   name: string;
@@ -56,10 +61,10 @@ export function ProjectCreateForm({
     preview?: ProjectSetupPreview,
     choice?: ProjectSetupChoice,
   ) => void;
-  error: boolean;
+  error: boolean | 'unknown';
   canCreate: boolean;
   onCancel: () => void;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>, xpertIds?: string[]) => void;
 }) {
   const { t, i18n } = useChatkitTranslation();
   const setup = useProjectSetup(
@@ -70,7 +75,10 @@ export function ProjectCreateForm({
     canCreate && !!onConfigured,
     (id, preview, choice) => onConfigured?.(id, preview, choice),
   );
+  const team = useProjectTeam(previewTeam, entryXpertId, projectType);
+  const teamReady = !previewTeam || team?.state === 'ready';
   const creating = ordinaryCreating || setup.sending;
+  const frozen = creating || error === 'unknown';
   const typeId = useId();
   const selectedType = types.find(
     (type) => typeKey(type) === typeKey(projectType),
@@ -80,17 +88,18 @@ export function ProjectCreateForm({
       data-slot="composer-project-create-form"
       className="grid min-h-0 overflow-y-auto gap-[calc(0.75rem*var(--chat-density-scale,1))] p-[calc(0.25rem*var(--chat-density-scale,1))]"
       onSubmit={(event) => {
-        if (setup.skip) return onSubmit(event);
         event.preventDefault();
+        if (!teamReady || error === 'unknown') return;
+        if (setup.skip) return onSubmit(event, team?.ids);
         if (!creating && canCreate && name.trim()) void setup.submit();
       }}
     >
-      {types.length > 0 && (
+      {types.some((type) => type.available && type !== selectedType) && (
         <div className="grid min-w-0 gap-[calc(0.25rem*var(--chat-density-scale,1))] text-sm">
           <label htmlFor={typeId}>{t('composer.projects.type')}</label>
           <Select
             value={selectedType ? typeKey(selectedType) : ''}
-            disabled={creating || !!setup.recovery}
+            disabled={frozen || !!setup.recovery}
             onValueChange={(value) => {
               const type = types.find((item) => typeKey(item) === value);
               if (type)
@@ -130,7 +139,7 @@ export function ProjectCreateForm({
       )}
       <Input
         autoFocus
-        disabled={creating || !!setup.recovery}
+        disabled={frozen || !!setup.recovery}
         value={name}
         maxLength={120}
         onChange={(event) => onNameChange(event.target.value)}
@@ -138,10 +147,15 @@ export function ProjectCreateForm({
         aria-label={t('composer.projects.namePlaceholder')}
         className={controlClassName}
       />
+      <ProjectTeamFields team={team} disabled={frozen} />
       <ProjectSetupFields setup={setup} disabled={creating} />
       {error && (
         <p role="alert" className="text-sm text-destructive">
-          {t('composer.projects.createError')}
+          {t(
+            error === 'unknown'
+              ? 'composer.projects.createUnknown'
+              : 'composer.projects.createError',
+          )}
         </p>
       )}
       <div className="flex justify-end gap-[calc(0.5rem*var(--chat-density-scale,1))]">
@@ -158,9 +172,10 @@ export function ProjectCreateForm({
           <Button
             type="submit"
             disabled={
+              frozen ||
               !name.trim() ||
-              creating ||
               !canCreate ||
+              !teamReady ||
               (!setup.skip && !setup.ready)
             }
             className={`${controlClassName} font-normal disabled:cursor-not-allowed`}

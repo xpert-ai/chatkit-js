@@ -9,6 +9,10 @@ import {
   parseComposerInsert,
   composerInsertPayload,
 } from '../../composer-insert';
+import {
+  CREATE_APP_PROJECT,
+  useApplicationProject,
+} from './useApplicationProject';
 import { contentTabKey, contentViewKey } from '../../content/tab-identity';
 import {
   executeContentCommand,
@@ -25,7 +29,10 @@ import {
   type XpertViewQuery,
 } from '@xpert-ai/xpert-sdk';
 import * as React from 'react';
-import type { ResourceCardOpenTarget } from '@xpert-ai/chatkit-types';
+import type {
+  ChatKitWorkbenchClientCommandRequest,
+  ResourceCardOpenTarget,
+} from '@xpert-ai/chatkit-types';
 import type { useParentMessenger } from '../../../hooks/useParentMessenger';
 import type { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
 import { buildHumanMessageInputPayload } from '../../../lib/references';
@@ -127,6 +134,31 @@ export function useWorkbenchClientCommands({
     stream.threadId,
     stream.group?.id,
   ]);
+  const forward = React.useCallback(
+    async (request: ChatKitWorkbenchClientCommandRequest) => {
+      // Tab identities belong to local editor state; hosts authorize the registered View.
+      const hostRequest = {
+        ...request,
+        viewKey: contentViewKey(request.viewKey),
+      };
+      const onClientCommand = options?.workbench?.onClientCommand;
+      if (typeof onClientCommand === 'function')
+        return onClientCommand(hostRequest);
+      if (parentMessenger.isParentAvailable)
+        return parentMessenger.sendCommand(
+          'onWorkbenchClientCommand',
+          hostRequest,
+        );
+      return unsupportedCommand(request.commandKey);
+    },
+    [options?.workbench?.onClientCommand, parentMessenger],
+  );
+  const { start: startProject, dialog: projectDialog } = useApplicationProject(
+    stream,
+    contextKey,
+    forward,
+    options?.composer?.projects?.createEnabled !== false,
+  );
   const assistantScope = JSON.stringify([
     stream.apiUrl,
     stream.organizationId,
@@ -202,6 +234,22 @@ export function useWorkbenchClientCommands({
         origin && 'openTool' in origin ? origin.openTool : undefined;
       const context = currentContext.current;
       const userActivated = navigator.userActivation?.isActive === true;
+      if (commandKey === CREATE_APP_PROJECT) {
+        if (
+          resourceCard ||
+          stream.group ||
+          !viewsReady ||
+          !views.some(
+            (view) =>
+              view.key === manifest.key &&
+              view.clientCommands?.some(
+                (command) => command.key === commandKey,
+              ),
+          )
+        )
+          return { success: false, code: 'forbidden' };
+        return startProject(contentViewKey(manifest.key), signal);
+      }
       if (commandKey === OPEN_FILE_EDITOR) {
         const source = filesView.current;
         if (resourceCard || !source || manifest.key !== source.key)
@@ -578,22 +626,7 @@ export function useWorkbenchClientCommands({
         navigate: onNavigate,
         openExecution,
         openMessage,
-        forward: async (request) => {
-          // Tab identities belong to local editor state; hosts authorize the registered View.
-          const hostRequest = {
-            ...request,
-            viewKey: contentViewKey(request.viewKey),
-          };
-          const onClientCommand = options?.workbench?.onClientCommand;
-          if (typeof onClientCommand === 'function')
-            return onClientCommand(hostRequest);
-          if (parentMessenger.isParentAvailable)
-            return parentMessenger.sendCommand(
-              'onWorkbenchClientCommand',
-              hostRequest,
-            );
-          return unsupportedCommand(request.commandKey);
-        },
+        forward,
       });
     },
     [
@@ -611,7 +644,9 @@ export function useWorkbenchClientCommands({
       onNavigate,
       openExecution,
       openMessage,
-      options?.workbench?.onClientCommand,
+      forward,
+      viewsReady,
+      startProject,
       options?.workbench?.navigation,
       parentMessenger,
       publishContexts,
@@ -669,5 +704,10 @@ export function useWorkbenchClientCommands({
           },
         })
       : null;
-  return { executeClientCommand, reviewPanel, bindComposerDraft };
+  return {
+    executeClientCommand,
+    reviewPanel,
+    projectDialog,
+    bindComposerDraft,
+  };
 }
