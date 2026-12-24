@@ -315,3 +315,138 @@ it('bridges manual general creation and ignores late responses after revocation'
   expect(change).not.toHaveBeenCalled();
   expect(create).not.toHaveBeenCalled();
 });
+
+const preview = {
+  projectType: app,
+  assistants: [
+    { id: 'main', name: 'A1' },
+    { id: 'review', name: 'A2', requires: ['stats'] },
+    { id: 'stats', name: 'A3' },
+  ],
+  roles: [
+    { key: 'reviewer', title: 'Review', xpertIds: ['review'] },
+    { key: 'group', title: 'Team', xpertIds: ['main', 'review'] },
+    { key: 'empty', title: 'Vacant', xpertIds: [] },
+  ],
+};
+async function openHiring() {
+  await open();
+  fireEvent.click(
+    await screen.findByRole('button', {
+      name: 'composer.projects.new · Hiring',
+    }),
+  );
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'composer.projects.namePlaceholder' }),
+    { target: { value: ' B ' } },
+  );
+  return screen.getByRole('button', { name: 'composer.projects.create' });
+}
+
+it('selects by role and expert in one form, locks dependencies and submits only selected IDs', async () => {
+  const { selector, hostCreation, change } = fixture();
+  const previewTeam = vi.fn().mockResolvedValue(preview);
+  hostCreation.listTypes.mockResolvedValue({
+    items: [items[0], { ...items[1], available: false }],
+  });
+  render(selector(allowed, { ...hostCreation, previewTeam }));
+  const submit = await openHiring();
+  const role = await screen.findByRole('checkbox', { name: 'Review' });
+  expect(previewTeam).toHaveBeenCalledExactlyOnceWith({
+    assistantId: 'main',
+    projectType: app,
+  });
+  expect(screen.queryByRole('combobox')).toBeNull();
+  expect(screen.queryByText('composer.projects.initialSop')).toBeNull();
+  expect(screen.getByRole('checkbox', { name: /A1/ })).toBeDisabled();
+  expect(screen.getByRole('checkbox', { name: /Vacant/ })).toBeDisabled();
+  expect(screen.getByRole('checkbox', { name: /A3/ })).toBeDisabled();
+  expect(role).toBeChecked();
+  fireEvent.click(role);
+  expect(screen.getByRole('checkbox', { name: 'A2' })).not.toBeChecked();
+  expect(screen.getByRole('checkbox', { name: 'Team' })).toBePartiallyChecked();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'A3' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'A2' }));
+  expect(role).toBeChecked();
+  expect(screen.getByRole('checkbox', { name: /A3/ })).toBeChecked();
+  fireEvent.click(role);
+  expect(screen.getByRole('checkbox', { name: 'A3' })).not.toBeChecked();
+  fireEvent.click(submit);
+  await waitFor(() => expect(change).toHaveBeenCalledOnce());
+  expect(hostCreation.create).toHaveBeenCalledExactlyOnceWith({
+    assistantId: 'main',
+    projectType: app,
+    kind: 'application',
+    name: 'B',
+    xpertIds: ['main'],
+  });
+});
+
+it('blocks mismatched previews, retries and cancels without creating a project', async () => {
+  const { selector, hostCreation, change } = fixture();
+  const previewTeam = vi
+    .fn()
+    .mockResolvedValueOnce({ ...preview, projectType: general })
+    .mockResolvedValue(preview);
+  render(selector(direct, { ...hostCreation, previewTeam }));
+  const submit = await openHiring();
+  await screen.findByText('composer.projects.teamError');
+  expect(submit).toBeDisabled();
+  const form = submit.closest('form');
+  if (!form) throw new Error('Missing creation form');
+  fireEvent.submit(form);
+  fireEvent.click(screen.getByText('composer.projects.retry'));
+  await screen.findByText('A2');
+  expect(submit).toBeEnabled();
+  fireEvent.click(screen.getByText('composer.projects.cancel'));
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(change).not.toHaveBeenCalled();
+  expect(hostCreation.create).not.toHaveBeenCalled();
+});
+
+it('discards late app previews when the user chooses a general project', async () => {
+  const { selector, hostCreation } = fixture();
+  let resolve!: (data: typeof preview) => void;
+  const previewTeam = vi.fn().mockReturnValue(
+    new Promise((done) => {
+      resolve = done;
+    }),
+  );
+  render(selector(allowed, { ...hostCreation, previewTeam }));
+  const submit = await openHiring();
+  expect(submit).toBeDisabled();
+  fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });
+  fireEvent.keyDown(
+    await screen.findByRole('option', { name: 'Application / General' }),
+    { key: 'Enter' },
+  );
+  await act(async () => resolve(preview));
+  expect(screen.queryByText('A2')).toBeNull();
+  fireEvent.click(submit);
+  await waitFor(() =>
+    expect(hostCreation.create).toHaveBeenCalledExactlyOnceWith({
+      assistantId: 'main',
+      projectType: general,
+      kind: 'general',
+      name: 'B',
+    }),
+  );
+});
+
+it('preserves the draft after host cancellation and reports real errors', async () => {
+  const { selector, hostCreation, change } = fixture();
+  hostCreation.create
+    .mockRejectedValueOnce({ name: 'AbortError' })
+    .mockRejectedValueOnce(new Error('denied'));
+  render(selector());
+  await submit();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(
+    screen.getByRole('textbox', { name: 'composer.projects.namePlaceholder' }),
+  ).toHaveValue(' B ');
+  fireEvent.click(
+    screen.getByRole('button', { name: 'composer.projects.create' }),
+  );
+  await screen.findByText('composer.projects.createError');
+  expect(change).not.toHaveBeenCalled();
+});

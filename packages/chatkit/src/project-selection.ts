@@ -14,6 +14,19 @@ export type ProjectCreationRequest = {
   name: string;
   projectType: ProjectCreationType;
   kind: 'application' | 'general';
+  /** Explicit selection from the current application preview. Omit for ordinary creation. */
+  xpertIds?: string[];
+};
+
+export type ProjectTeamRequest = {
+  assistantId: string;
+  projectType: ProjectCreationType;
+};
+
+export type ProjectTeamPreview = {
+  projectType: ProjectCreationType;
+  assistants: { id: string; name: string; requires?: string[] }[];
+  roles?: { key: string; title: string; xpertIds: string[] }[];
 };
 
 type ProjectTypeLabel = string | Record<string, string | undefined>;
@@ -31,6 +44,8 @@ export type HostProjectCreation = {
     })[];
     defaultProjectType?: ProjectCreationType;
   }>;
+  /** Offer selectable experts for the chosen application without creating a project. */
+  previewTeam?: (request: ProjectTeamRequest) => Promise<ProjectTeamPreview>;
   /** Reauthorize against the signed-in account. Never trust a caller-supplied expert list. */
   create: (request: ProjectCreationRequest) => Promise<{ id: string }>;
 };

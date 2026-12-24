@@ -7,6 +7,7 @@ import type {
 const bridge = vi.hoisted(() => ({
   handlers: {} as {
     onProjectCreationTypes: HostProjectCreation['listTypes'];
+    onProjectTeamPreview: NonNullable<HostProjectCreation['previewTeam']>;
     onCreateProject: HostProjectCreation['create'];
     onWorkbenchNavigationChange: (
       navigation: ChatKitWorkbenchNavigation,
@@ -48,18 +49,28 @@ describe('Workbench host bridge', () => {
       name: 'Case B',
       projectType: { applicationKey: 'app', projectTypeKey: 'case' },
       kind: 'application' as const,
+      xpertIds: ['main'],
     };
     const listTypes = vi.fn().mockResolvedValue({ items: [] });
+    const previewTeam = vi.fn().mockResolvedValue({
+      projectType: payload.projectType,
+      assistants: [{ id: 'main', name: 'Entry' }],
+    });
     const create = vi.fn().mockResolvedValue({ id: 'B' });
     element.setOptions({
       api,
-      composer: { projects: { enabled: true, hostCreation: { listTypes, create } } },
+      composer: { projects: { enabled: true, hostCreation: { listTypes, create, previewTeam } } },
     });
     await bridge.handlers.onProjectCreationTypes({ assistantId: 'main' });
     expect(listTypes).toHaveBeenCalledWith({ assistantId: 'main' });
+    const preview = { assistantId: 'main', projectType: payload.projectType };
+    await bridge.handlers.onProjectTeamPreview(preview);
+    expect(previewTeam).toHaveBeenCalledWith(preview);
     await expect(bridge.handlers.onCreateProject(payload)).resolves.toEqual({ id: 'B' });
     expect(create).toHaveBeenCalledWith(payload);
     element.setOptions({ api });
+    await expect(bridge.handlers.onProjectTeamPreview(preview)).rejects.toThrow();
+    expect(previewTeam).toHaveBeenCalledOnce();
     await expect(bridge.handlers.onCreateProject(payload)).rejects.toThrow();
     expect(create).toHaveBeenCalledOnce();
   });

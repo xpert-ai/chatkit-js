@@ -1,3 +1,6 @@
+import type { HostProjectCreation } from '@xpert-ai/chatkit-types';
+import { ProjectTeamFields } from './ProjectTeamFields';
+import { useProjectTeam } from './useProjectTeam';
 import { useProjectSetup } from './useProjectSetup';
 import { ProjectSetupFields } from './ProjectSetupFields';
 import type {
@@ -30,6 +33,7 @@ const controlClassName =
 
 export function ProjectCreateForm({
   types,
+  previewTeam,
   projectType,
   onTypeChange,
   name,
@@ -44,6 +48,7 @@ export function ProjectCreateForm({
   onSubmit,
 }: {
   types: XpertProjectTypeSummary[];
+  previewTeam?: HostProjectCreation['previewTeam'];
   projectType: XpertProjectTypeRef;
   onTypeChange: (type: XpertProjectTypeRef) => void;
   name: string;
@@ -59,7 +64,7 @@ export function ProjectCreateForm({
   error: boolean;
   canCreate: boolean;
   onCancel: () => void;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>, xpertIds?: string[]) => void;
 }) {
   const { t, i18n } = useChatkitTranslation();
   const setup = useProjectSetup(
@@ -70,6 +75,8 @@ export function ProjectCreateForm({
     canCreate && !!onConfigured,
     (id, preview, choice) => onConfigured?.(id, preview, choice),
   );
+  const team = useProjectTeam(previewTeam, entryXpertId, projectType);
+  const teamReady = !previewTeam || team?.state === 'ready';
   const creating = ordinaryCreating || setup.sending;
   const typeId = useId();
   const selectedType = types.find(
@@ -80,12 +87,13 @@ export function ProjectCreateForm({
       data-slot="composer-project-create-form"
       className="grid min-h-0 overflow-y-auto gap-[calc(0.75rem*var(--chat-density-scale,1))] p-[calc(0.25rem*var(--chat-density-scale,1))]"
       onSubmit={(event) => {
-        if (setup.skip) return onSubmit(event);
         event.preventDefault();
+        if (!teamReady) return;
+        if (setup.skip) return onSubmit(event, team?.ids);
         if (!creating && canCreate && name.trim()) void setup.submit();
       }}
     >
-      {types.length > 0 && (
+      {types.some((type) => type.available && type !== selectedType) && (
         <div className="grid min-w-0 gap-[calc(0.25rem*var(--chat-density-scale,1))] text-sm">
           <label htmlFor={typeId}>{t('composer.projects.type')}</label>
           <Select
@@ -138,6 +146,7 @@ export function ProjectCreateForm({
         aria-label={t('composer.projects.namePlaceholder')}
         className={controlClassName}
       />
+      <ProjectTeamFields team={team} disabled={creating} />
       <ProjectSetupFields setup={setup} disabled={creating} />
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -161,6 +170,7 @@ export function ProjectCreateForm({
               !name.trim() ||
               creating ||
               !canCreate ||
+              !teamReady ||
               (!setup.skip && !setup.ready)
             }
             className={`${controlClassName} font-normal disabled:cursor-not-allowed`}

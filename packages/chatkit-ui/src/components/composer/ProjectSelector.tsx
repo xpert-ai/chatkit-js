@@ -603,6 +603,11 @@ export function ProjectSelector({
                   setNewProjectName('');
                   setOpen(false);
                 }}
+                previewTeam={
+                  routeToHost && kind === 'application'
+                    ? host.previewTeam
+                    : undefined
+                }
                 types={choices}
                 projectType={creationRef}
                 onTypeChange={setCreationChoice}
@@ -616,7 +621,7 @@ export function ProjectSelector({
                   setCreateMode(false);
                   setNewProjectName('');
                 }}
-                onSubmit={async (event) => {
+                onSubmit={async (event, xpertIds) => {
                   event.preventDefault();
                   const name = newProjectName.trim();
                   if (!name || disabled || !canCreate || createRequest.current)
@@ -639,6 +644,7 @@ export function ProjectSelector({
                           name,
                           projectType: creationRef,
                           kind,
+                          ...(xpertIds && { xpertIds }),
                         })
                       : await client.projects.create(
                           {
@@ -648,7 +654,7 @@ export function ProjectSelector({
                           },
                           { signal: controller.signal },
                         );
-                    if (controller.signal.aborted) return;
+                    if (controller.signal.aborted || !project) return;
                     onProjectChange?.(project.id, {
                       mode: 'existing',
                       projectId: project.id,

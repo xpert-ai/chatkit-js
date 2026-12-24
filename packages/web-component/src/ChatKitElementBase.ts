@@ -17,6 +17,7 @@ import type {
   ListView,
   ToolOutputAttachmentPreviewRequest,
   ProjectCreationRequest,
+  ProjectTeamRequest,
   WorkspaceConnectorConnectRequest,
 } from '@xpert-ai/chatkit-types';
 import {
@@ -227,6 +228,12 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
         if (!host)
           throw new IntegrationError('Missing composer.projects.hostCreation');
         return host.listTypes(request);
+      },
+      onProjectTeamPreview: async (request: ProjectTeamRequest) => {
+        const host = this.#opts?.composer?.projects?.hostCreation;
+        if (!host?.previewTeam)
+          throw new IntegrationError('Missing composer.projects.hostCreation.previewTeam');
+        return host.previewTeam(request);
       },
       onCreateProject: async (request: ProjectCreationRequest) => {
         const host = this.#opts?.composer?.projects?.hostCreation;

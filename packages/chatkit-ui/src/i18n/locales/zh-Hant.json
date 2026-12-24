@@ -1,6 +1,14 @@
 {
   "composer": {
     "projects": {
+      "selectByRole": "按職位快速選擇",
+      "teamCount": "數位專家（已選 {{count}} 位）",
+      "selectAllExperts": "全選",
+      "clearOptional": "取消可選項",
+      "noExperts": "暫無可用專家",
+      "requiredExpert": "必選",
+      "loadingTeam": "正在載入專案團隊…",
+      "teamError": "無法載入專案團隊。",
       "configuredSop": "已設定 {{sop}}",
       "openLaunchAssistant": "開啟{{assistant}}",
       "openLaunchManually": "請在「{{assistant}}」中選擇這個專案。",
