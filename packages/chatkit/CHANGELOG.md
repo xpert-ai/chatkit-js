@@ -1,5 +1,11 @@
 # @xpert-ai/chatkit-types
 
+## 0.35.0
+
+### Minor Changes
+
+- 596a0f8: Support starters that open a permitted Workbench view by `viewKey`, with manifest-based availability checks and dedicated view affordances. Keep branch reads from racing the initial thread loading state.
+
 ## 0.34.0
 
 ### Minor Changes
