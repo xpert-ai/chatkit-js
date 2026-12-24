@@ -2,7 +2,10 @@ import { useContext, useEffect, useMemo, useState } from 'react';
 import { z } from 'zod';
 import type {
   HostProjectCreation,
+  ProjectCreationCatalog,
   ProjectCreationRequest,
+  ProjectCreationView,
+  HostProjectRequest,
   ProjectTeamRequest,
 } from '@xpert-ai/chatkit-types';
 import { isAbortError } from '../../providers/stream/transport/errors';
@@ -53,73 +56,92 @@ const team = z.object({
 });
 const created = z.object({ id: z.string().trim().min(1) });
 
-export type CreationType = Awaited<
-  ReturnType<HostProjectCreation['listTypes']>
->['items'][number];
+export type CreationType = ProjectCreationCatalog['items'][number];
+const failure = z.object({
+  success: z.literal(false),
+  code: z.enum([
+    'forbidden',
+    'busy',
+    'context_changed',
+    'unavailable',
+    'unknown',
+  ]),
+  message: z.string().optional(),
+});
 
 /** Only the catalog knows whether a type belongs to an installed App. */
 export function hostCreationKind(
   type: CreationType | undefined,
-  direct: boolean,
 ): ProjectCreationRequest['kind'] | undefined {
   if (type?.binding.kind !== 'project') return;
   if (type.creation === 'application') return 'application';
-  if (!direct && type.applicationKey === 'platform') return 'general';
+  if (type.applicationKey === 'platform') return 'general';
 }
 
 export function useHostProjectCreation(host?: HostProjectCreation) {
   const send = useContext(ParentMessengerContext)?.sendCommand;
-  const listTypes = host?.listTypes;
-  const create = host?.create;
-  const previewTeam = host?.previewTeam;
   return useMemo(() => {
-    if (!listTypes || !create) return;
-    // The iframe receives method placeholders. Embedded React may call the host directly.
+    if (!host) return;
+    const call = (request: HostProjectRequest) =>
+      typeof host === 'function'
+        ? host(request)
+        : send?.('onProjectCreation', request);
     return {
       async listTypes(assistantId: string) {
-        const request = { assistantId };
-        const result =
-          typeof listTypes === 'function'
-            ? await listTypes(request)
-            : await send?.('onProjectCreationTypes', request);
-        return catalog.parse(result);
+        return catalog.parse(await call({ action: 'types', assistantId }));
       },
-      previewTeam: previewTeam
-        ? async (request: ProjectTeamRequest) => {
-            const result =
-              typeof previewTeam === 'function'
-                ? await previewTeam(request)
-                : await send?.('onProjectTeamPreview', request);
-            const data = team.parse(result);
-            if (
-              data.projectType.applicationKey !==
-                request.projectType.applicationKey ||
-              data.projectType.projectTypeKey !==
-                request.projectType.projectTypeKey ||
-              !data.assistants.some(({ id }) => id === request.assistantId)
-            ) {
-              throw new Error(
-                'Project team does not match the current selection',
-              );
-            }
-            return data;
-          }
-        : undefined,
-      async create(request: ProjectCreationRequest) {
+      async previewTeam(request: ProjectTeamRequest) {
+        const data = team.parse(await call({ action: 'preview', ...request }));
+        if (
+          data.projectType.applicationKey !==
+            request.projectType.applicationKey ||
+          data.projectType.projectTypeKey !==
+            request.projectType.projectTypeKey ||
+          !data.assistants.some(({ id }) => id === request.assistantId)
+        )
+          throw new Error('Project team does not match the current selection');
+        return data;
+      },
+      async prepareView(assistantId: string, view: ProjectCreationView) {
+        const result = await call({ action: 'prepareView', assistantId, view });
+        const denied = failure.safeParse(result);
+        if (denied.success) return denied.data;
+        const data = team.parse(result);
+        if (!data.assistants.some(({ id }) => id === assistantId))
+          throw new Error('Missing entry assistant');
+        return data;
+      },
+      async create(
+        request: ProjectCreationRequest,
+        view?: ProjectCreationView,
+      ) {
         try {
-          const result =
-            typeof create === 'function'
-              ? await create(request)
-              : await send?.('onCreateProject', request);
+          const result = await call({
+            action: 'create',
+            ...request,
+            ...(view && { view }),
+          });
+          const rejected = failure.safeParse(result);
+          if (rejected.success) return rejected.data;
           return created.parse(result);
         } catch (error) {
           if (isAbortError(error)) return;
-          throw error;
+          // A lost reply does not establish that the write failed.
+          return { success: false, code: 'unknown' } as const;
         }
       },
+      async open(assistantId: string, view: ProjectCreationView, id: string) {
+        return z
+          .object({ opened: z.boolean() })
+          .parse(await call({ action: 'open', assistantId, view, id })).opened;
+      },
     };
-  }, [listTypes, previewTeam, create, send]);
+  }, [host, send]);
 }
+
+export type ProjectCreationHost = NonNullable<
+  ReturnType<typeof useHostProjectCreation>
+>;
 
 /** Read the signed-in catalog only while the manual selector is open. */
 export function useHostCreationCatalog(
@@ -140,7 +162,7 @@ export function useHostCreationCatalog(
             ...value,
             // A successful empty catalog without a declared default is the ordinary unclassified flow.
             generalOnly: !value.items.length && !value.defaultProjectType,
-            items: value.items.filter((item) => hostCreationKind(item, false)),
+            items: value.items.filter((item) => hostCreationKind(item)),
           });
       },
       () => {

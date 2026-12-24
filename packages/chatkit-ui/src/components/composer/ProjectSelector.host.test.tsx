@@ -7,7 +7,13 @@ import {
 } from '@testing-library/react';
 import { it, expect, vi } from 'vitest';
 import { Client } from '@xpert-ai/xpert-sdk';
-import type { HostProjectCreation } from '@xpert-ai/chatkit-types';
+import type {
+  HostProjectCreation,
+  ProjectCreationRequest,
+  ProjectCreationCatalog,
+  ProjectTeamRequest,
+  ProjectTeamPreview,
+} from '@xpert-ai/chatkit-types';
 import { ProjectActionsContext } from '../../providers/ProjectActions';
 import { ParentMessengerContext } from '../../providers/ParentMessenger';
 import { ProjectSelector } from './ProjectSelector';
@@ -54,16 +60,58 @@ function fixture(defaultProjectType = app) {
   });
   const hostCreation = {
     listTypes: vi
-      .fn<HostProjectCreation['listTypes']>()
+      .fn<
+        (request: { assistantId: string }) => Promise<ProjectCreationCatalog>
+      >()
       .mockResolvedValue({ items, defaultProjectType }),
     create: vi
-      .fn<HostProjectCreation['create']>()
+      .fn<(request: ProjectCreationRequest) => Promise<{ id: string }>>()
       .mockResolvedValue({ id: 'B' }),
   };
   const change = vi.fn();
+  function callback(
+    host: typeof hostCreation & {
+      previewTeam?: (
+        request: ProjectTeamRequest,
+      ) => Promise<ProjectTeamPreview>;
+    },
+  ): HostProjectCreation {
+    return (request) => {
+      switch (request.action) {
+        case 'types':
+          return host.listTypes({ assistantId: request.assistantId });
+        case 'preview':
+          return (
+            host.previewTeam?.({
+              assistantId: request.assistantId,
+              projectType: request.projectType,
+            }) ??
+            Promise.resolve({
+              projectType: app,
+              assistants: [{ id: 'main', name: 'entry' }],
+            })
+          );
+        case 'create': {
+          const { assistantId, kind, name, projectType, xpertIds } = request;
+          return host.create({
+            assistantId,
+            kind,
+            name,
+            projectType,
+            ...(xpertIds && { xpertIds }),
+          });
+        }
+        default:
+          throw new Error('Unexpected View operation');
+      }
+    };
+  }
   const selector = (
     actions = allowed,
-    host: HostProjectCreation | null = hostCreation,
+    host:
+      | Parameters<typeof callback>[0]
+      | HostProjectCreation
+      | null = hostCreation,
     createProjectTypes?: (typeof app)[],
   ) => (
     <ProjectActionsContext.Provider
@@ -73,7 +121,11 @@ function fixture(defaultProjectType = app) {
         client={client}
         xpertId="main"
         activeProjectId="A"
-        hostCreation={host ?? undefined}
+        hostCreation={
+          host && typeof host === 'object'
+            ? callback(host)
+            : (host ?? undefined)
+        }
         createProjectTypes={createProjectTypes}
         createEnabled
         autoNewEnabled
@@ -112,6 +164,11 @@ async function submit(title = 'Hiring', changeTo?: string) {
     screen.getByRole('textbox', { name: 'composer.projects.namePlaceholder' }),
     { target: { value: ' B ' } },
   );
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'composer.projects.create' }),
+    ).toBeEnabled(),
+  );
   await act(async () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'composer.projects.create' }),
@@ -128,6 +185,7 @@ it('uses signed-in host creation from a Project without expanding SDK permission
     name: 'B',
     projectType: app,
     kind: 'application',
+    xpertIds: ['main'],
   });
   await waitFor(() =>
     expect(change).toHaveBeenCalledWith('B', {
@@ -148,6 +206,7 @@ it('opens creation for an App-only host catalog without a default', async () => 
     name: 'B',
     projectType: app,
     kind: 'application',
+    xpertIds: ['main'],
   });
   expect(create).not.toHaveBeenCalled();
 });
@@ -218,28 +277,37 @@ it('uses the registered target on a direct grant and never falls back to a singl
   hostCreation.create.mockRejectedValue(new Error('installation changed'));
   render(selector(direct));
   await submit();
-  await screen.findByText('composer.projects.createError');
+  await screen.findByText('composer.projects.createUnknown');
   expect(hostCreation.listTypes).not.toHaveBeenCalled();
   expect(hostCreation.create).toHaveBeenCalledOnce();
   expect(change).not.toHaveBeenCalled();
   expect(create).not.toHaveBeenCalled();
 });
-it('keeps direct general project creation on the SDK even with host support', async () => {
+it('delegates general creation even on direct grants when hosted', async () => {
   const { selector, create, change, hostCreation } = fixture(general);
   render(selector(direct));
   await submit('General');
-  await waitFor(() =>
-    expect(change).toHaveBeenCalledWith('direct', {
-      mode: 'existing',
-      projectId: 'direct',
-    }),
-  );
-  expect(create.mock.calls[0][0]).toEqual({
+  expect(change).toHaveBeenCalledWith('B', {
+    mode: 'existing',
+    projectId: 'B',
+  });
+  expect(hostCreation.create).toHaveBeenCalledWith({
+    assistantId: 'main',
+    kind: 'general',
     name: 'B',
     projectType: general,
-    xpertIds: ['main'],
   });
-  expect(hostCreation.create).not.toHaveBeenCalled();
+  expect(create).not.toHaveBeenCalled();
+});
+it('retains standalone SDK creation without a host', async () => {
+  const { selector, create, change } = fixture(general);
+  render(selector(direct, null));
+  await submit('General');
+  expect(change).toHaveBeenCalledWith('direct', {
+    mode: 'existing',
+    projectId: 'direct',
+  });
+  expect(create).toHaveBeenCalledOnce();
 });
 it('requires both the host and a live handoff action and preserves discovery on catalog failure', async () => {
   const { selector, hostCreation } = fixture();
@@ -268,9 +336,7 @@ it('requires both the host and a live handoff action and preserves discovery on 
 });
 it('bridges manual general creation and ignores late responses after revocation', async () => {
   const { selector, create, change } = fixture(general);
-  const host: HostProjectCreation = JSON.parse(
-    '{"listTypes":"[ChatKitMethod]","create":"[ChatKitMethod]"}',
-  );
+  const host: HostProjectCreation = JSON.parse('"[ChatKitMethod]"');
   let resolve!: (value: { id: string }) => void;
   const sendCommand = vi
     .fn()
@@ -301,10 +367,12 @@ it('bridges manual general creation and ignores late responses after revocation'
   );
   const { rerender } = render(content(allowed));
   await submit('General');
-  expect(sendCommand).toHaveBeenCalledWith('onProjectCreationTypes', {
+  expect(sendCommand).toHaveBeenCalledWith('onProjectCreation', {
+    action: 'types',
     assistantId: 'main',
   });
-  expect(sendCommand).toHaveBeenCalledWith('onCreateProject', {
+  expect(sendCommand).toHaveBeenCalledWith('onProjectCreation', {
+    action: 'create',
     assistantId: 'main',
     name: 'B',
     projectType: general,
@@ -351,6 +419,7 @@ it('selects by role and expert in one form, locks dependencies and submits only 
   });
   render(selector(allowed, { ...hostCreation, previewTeam }));
   const submit = await openHiring();
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
   const role = await screen.findByRole('checkbox', { name: 'Review' });
   expect(previewTeam).toHaveBeenCalledExactlyOnceWith({
     assistantId: 'main',
@@ -447,6 +516,6 @@ it('preserves the draft after host cancellation and reports real errors', async 
   fireEvent.click(
     screen.getByRole('button', { name: 'composer.projects.create' }),
   );
-  await screen.findByText('composer.projects.createError');
+  await screen.findByText('composer.projects.createUnknown');
   expect(change).not.toHaveBeenCalled();
 });

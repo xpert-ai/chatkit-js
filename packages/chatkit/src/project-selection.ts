@@ -18,6 +18,8 @@ export type ProjectCreationRequest = {
   xpertIds?: string[];
 };
 
+export type ProjectCreationView = { viewKey: string; projectId: string | null };
+
 export type ProjectTeamRequest = {
   assistantId: string;
   projectType: ProjectCreationType;
@@ -31,21 +33,44 @@ export type ProjectTeamPreview = {
 
 type ProjectTypeLabel = string | Record<string, string | undefined>;
 
-/** Interactive host operations. A Project credential cannot create siblings. */
-export type HostProjectCreation = {
-  /** The host supplies choices only when the session cannot read the type catalog. */
-  listTypes: (request: { assistantId: string }) => Promise<{
-    items: (ProjectCreationType & {
-      title: ProjectTypeLabel;
-      applicationTitle: ProjectTypeLabel;
-      available: boolean;
-      binding: { kind: 'project' } | { kind: 'entity'; providerKey: string };
-      creation?: 'application';
-    })[];
-    defaultProjectType?: ProjectCreationType;
-  }>;
-  /** Offer selectable experts for the chosen application without creating a project. */
-  previewTeam?: (request: ProjectTeamRequest) => Promise<ProjectTeamPreview>;
-  /** Reauthorize against the signed-in account. Never trust a caller-supplied expert list. */
-  create: (request: ProjectCreationRequest) => Promise<{ id: string }>;
+export type ProjectCreationCatalog = {
+  items: (ProjectCreationType & {
+    title: ProjectTypeLabel;
+    applicationTitle: ProjectTypeLabel;
+    available: boolean;
+    binding: { kind: 'project' } | { kind: 'entity'; providerKey: string };
+    creation?: 'application';
+  })[];
+  defaultProjectType?: ProjectCreationType;
 };
+
+/** The shell supplies the source View. A remote component never supplies form data. */
+export type HostProjectRequest =
+  | { action: 'types'; assistantId: string }
+  | ({ action: 'preview' } & ProjectTeamRequest)
+  | { action: 'prepareView'; assistantId: string; view: ProjectCreationView }
+  | ({ action: 'create'; view?: ProjectCreationView } & ProjectCreationRequest)
+  | {
+      action: 'open';
+      assistantId: string;
+      view: ProjectCreationView;
+      id: string;
+    };
+
+/** Only create may write. Opening a created project can be retried independently. */
+export type HostProjectCreation = (request: HostProjectRequest) => Promise<
+  | ProjectCreationCatalog
+  | ProjectTeamPreview
+  | { id: string }
+  | { opened: boolean }
+  | {
+      success: false;
+      code:
+        | 'forbidden'
+        | 'busy'
+        | 'context_changed'
+        | 'unavailable'
+        | 'unknown';
+      message?: string;
+    }
+>;

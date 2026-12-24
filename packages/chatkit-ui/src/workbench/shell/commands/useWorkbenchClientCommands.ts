@@ -9,6 +9,10 @@ import {
   parseComposerInsert,
   composerInsertPayload,
 } from '../../composer-insert';
+import {
+  CREATE_APP_PROJECT,
+  useApplicationProject,
+} from './useApplicationProject';
 import { contentTabKey, contentViewKey } from '../../content/tab-identity';
 import {
   executeContentCommand,
@@ -127,6 +131,13 @@ export function useWorkbenchClientCommands({
     stream.threadId,
     stream.group?.id,
   ]);
+  const { start: startProject, dialog: projectDialog } = useApplicationProject(
+    stream.group || stream.runtimeScopeReady === false
+      ? undefined
+      : options?.composer?.projects?.hostCreation,
+    stream,
+    contextKey,
+  );
   const assistantScope = JSON.stringify([
     stream.apiUrl,
     stream.organizationId,
@@ -202,6 +213,25 @@ export function useWorkbenchClientCommands({
         origin && 'openTool' in origin ? origin.openTool : undefined;
       const context = currentContext.current;
       const userActivated = navigator.userActivation?.isActive === true;
+      if (
+        commandKey === CREATE_APP_PROJECT &&
+        options?.composer?.projects?.hostCreation
+      ) {
+        if (
+          resourceCard ||
+          stream.group ||
+          !viewsReady ||
+          !views.some(
+            (view) =>
+              view.key === manifest.key &&
+              view.clientCommands?.some(
+                (command) => command.key === commandKey,
+              ),
+          )
+        )
+          return { success: false, code: 'forbidden' };
+        return startProject(contentViewKey(manifest.key), signal);
+      }
       if (commandKey === OPEN_FILE_EDITOR) {
         const source = filesView.current;
         if (resourceCard || !source || manifest.key !== source.key)
@@ -612,6 +642,9 @@ export function useWorkbenchClientCommands({
       openExecution,
       openMessage,
       options?.workbench?.onClientCommand,
+      options?.composer?.projects?.hostCreation,
+      viewsReady,
+      startProject,
       options?.workbench?.navigation,
       parentMessenger,
       publishContexts,
@@ -669,5 +702,10 @@ export function useWorkbenchClientCommands({
           },
         })
       : null;
-  return { executeClientCommand, reviewPanel, bindComposerDraft };
+  return {
+    executeClientCommand,
+    reviewPanel,
+    projectDialog,
+    bindComposerDraft,
+  };
 }

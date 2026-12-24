@@ -6,9 +6,7 @@ import type {
 } from '@xpert-ai/chatkit-types';
 const bridge = vi.hoisted(() => ({
   handlers: {} as {
-    onProjectCreationTypes: HostProjectCreation['listTypes'];
-    onProjectTeamPreview: NonNullable<HostProjectCreation['previewTeam']>;
-    onCreateProject: HostProjectCreation['create'];
+    onProjectCreation: HostProjectCreation;
     onWorkbenchNavigationChange: (
       navigation: ChatKitWorkbenchNavigation,
     ) => Promise<void>;
@@ -51,28 +49,14 @@ describe('Workbench host bridge', () => {
       kind: 'application' as const,
       xpertIds: ['main'],
     };
-    const listTypes = vi.fn().mockResolvedValue({ items: [] });
-    const previewTeam = vi.fn().mockResolvedValue({
-      projectType: payload.projectType,
-      assistants: [{ id: 'main', name: 'Entry' }],
-    });
-    const create = vi.fn().mockResolvedValue({ id: 'B' });
-    element.setOptions({
-      api,
-      composer: { projects: { enabled: true, hostCreation: { listTypes, create, previewTeam } } },
-    });
-    await bridge.handlers.onProjectCreationTypes({ assistantId: 'main' });
-    expect(listTypes).toHaveBeenCalledWith({ assistantId: 'main' });
-    const preview = { assistantId: 'main', projectType: payload.projectType };
-    await bridge.handlers.onProjectTeamPreview(preview);
-    expect(previewTeam).toHaveBeenCalledWith(preview);
-    await expect(bridge.handlers.onCreateProject(payload)).resolves.toEqual({ id: 'B' });
-    expect(create).toHaveBeenCalledWith(payload);
+    const hostCreation = vi.fn().mockResolvedValue({ id: 'B' });
+    element.setOptions({ api, composer: { projects: { enabled: true, hostCreation } } });
+    const request = { ...payload, action: 'create' as const };
+    await expect(bridge.handlers.onProjectCreation(request)).resolves.toEqual({ id: 'B' });
+    expect(hostCreation).toHaveBeenCalledWith(request);
     element.setOptions({ api });
-    await expect(bridge.handlers.onProjectTeamPreview(preview)).rejects.toThrow();
-    expect(previewTeam).toHaveBeenCalledOnce();
-    await expect(bridge.handlers.onCreateProject(payload)).rejects.toThrow();
-    expect(create).toHaveBeenCalledOnce();
+    await expect(bridge.handlers.onProjectCreation(request)).rejects.toThrow();
+    expect(hostCreation).toHaveBeenCalledOnce();
   });
 
   it('forwards the complete routed View state to the embedder', async () => {

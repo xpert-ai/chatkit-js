@@ -73,7 +73,7 @@ describe('ProjectCreationChat', () => {
               projects: {
                 enabled: true,
                 autoNewEnabled: true,
-                hostCreation: {listTypes: vi.fn(), create: vi.fn()},
+                hostCreation: vi.fn(),
               },
             },
           }}

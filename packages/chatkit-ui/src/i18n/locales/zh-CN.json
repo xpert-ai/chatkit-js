@@ -746,6 +746,9 @@
             "creationFailed": "无法打开新建项目，请重试。",
             "creationViewUnavailable": "当前助理中暂时无法打开项目创建视图。",
             "creating": "正在创建…",
+            "createUnknown": "创建结果尚未确认，请先检查项目列表，避免重复创建。",
+            "reopen": "打开项目",
+            "createdNotOpened": "项目已创建，但未能打开。",
             "createError": "项目创建失败，请重试。"
         },
         "connectors": {

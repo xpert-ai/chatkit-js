@@ -746,6 +746,9 @@
             "creationFailed": "Could not open project creation. Please try again.",
             "creationViewUnavailable": "The project creation view is unavailable in this Assistant.",
             "creating": "Creating…",
+            "createUnknown": "Creation result is uncertain. Check the project list before creating again.",
+            "reopen": "Open project",
+            "createdNotOpened": "The project was created but could not be opened.",
             "createError": "Could not create the project. Please retry."
         },
         "connectors": {

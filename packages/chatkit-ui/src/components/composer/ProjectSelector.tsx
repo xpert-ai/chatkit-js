@@ -4,7 +4,7 @@ import {
   useHostCreationCatalog,
   type CreationType,
 } from './useHostProjectCreation';
-import { ProjectCreateForm } from './ProjectCreateForm';
+import { ProjectCreation } from './ProjectCreation';
 import { SELECTOR_SEARCH_CLASS } from './selector-styles';
 import { resolveLocalizedText } from '../../i18n/localized-text';
 import * as React from 'react';
@@ -98,19 +98,9 @@ export function ProjectSelector({
   const [createMode, setCreateMode] = React.useState(false);
   const [creationChoice, setCreationChoice] =
     React.useState<XpertProjectTypeRef>();
-  const [newProjectName, setNewProjectName] = React.useState('');
-  const [creating, setCreating] = React.useState(false);
-  const [createError, setCreateError] = React.useState(false);
-  const createRequest = React.useRef<AbortController | null>(null);
   React.useEffect(() => {
-    setCreating(false);
-    setCreateError(false);
     setCreationChoice(undefined);
     setCreateMode(false);
-    return () => {
-      createRequest.current?.abort();
-      createRequest.current = null;
-    };
   }, [client, xpertId, activeProjectId, actions.create, createEnabled, host]);
 
   const [projects, setProjects] = React.useState<XpertProject[]>([]);
@@ -159,7 +149,10 @@ export function ProjectSelector({
     label?.trim() || activeLabel || activeProjectId || undefined;
 
   React.useEffect(() => {
-    if (disabled || locked) setOpen(false);
+    if (disabled || locked) {
+      setOpen(false);
+      setCreateMode(false);
+    }
   }, [disabled, locked]);
 
   React.useEffect(() => {
@@ -356,13 +349,13 @@ export function ProjectSelector({
       requireMatch: !!delegated && !hostCatalog?.generalOnly,
       createProjectTypes,
     });
+  const emptyCatalog = delegated ? hostCatalog?.generalOnly : !types.length;
   const kind =
-    delegated &&
-    hostCatalog?.generalOnly &&
+    emptyCatalog &&
     creationRef.applicationKey === 'platform' &&
     creationRef.projectTypeKey === 'general'
       ? 'general'
-      : hostCreationKind(creationType, actions.create);
+      : hostCreationKind(creationType);
   const routeToHost = host && kind && !onProjectCreate;
   const canCreate =
     catalogReady &&
@@ -463,6 +456,53 @@ export function ProjectSelector({
 
   if (!actions.directory || !projectRailAvailable) return null;
 
+  const hosted = !!host && !onProjectCreate;
+  const form =
+    createMode && xpertId && client ? (
+      <ProjectCreation
+        assistantId={xpertId}
+        client={client}
+        host={hosted ? host : undefined}
+        kind={kind}
+        types={choices}
+        projectType={creationRef}
+        onTypeChange={setCreationChoice}
+        canCreate={canCreate && !disabled}
+        setup={!!(createEnabled && creationType?.binding.kind === 'project')}
+        onManualCreate={
+          onProjectCreate
+            ? (name) => {
+                if (creationType) onProjectCreate(name, creationType);
+                else onProjectCreate(name);
+                setOpen(false);
+              }
+            : undefined
+        }
+        onCancel={() => {
+          setCreateMode(false);
+          if (hosted) setOpen(false);
+        }}
+        onCreated={(id, preview, choice) => {
+          const scenario = preview?.scenarios.find(
+            (item) => item.sopKey === choice?.sopKey,
+          );
+          setNotice(
+            preview?.launchAssistant && scenario
+              ? {
+                  client,
+                  entry: xpertId,
+                  projectId: id,
+                  title: scenario.title,
+                  assistant: preview.launchAssistant,
+                }
+              : undefined,
+          );
+          onProjectChange?.(id, { mode: 'existing', projectId: id });
+          setCreateMode(false);
+          setOpen(false);
+        }}
+      />
+    ) : null;
   return (
     <div
       data-slot="composer-project-rail"
@@ -470,14 +510,13 @@ export function ProjectSelector({
     >
       <Popover
         modal={modal}
-        open={open}
+        open={open && !(createMode && hosted)}
         onOpenChange={(nextOpen) => {
           setOpen(nextOpen);
           if (!nextOpen) {
             setQuery('');
             setSkip(0);
             setCreateMode(false);
-            setNewProjectName('');
           }
         }}
       >
@@ -572,106 +611,7 @@ export function ProjectSelector({
               </div>
             ) : null}
             {createMode ? (
-              <ProjectCreateForm
-                setupClient={
-                  !routeToHost &&
-                  !onProjectCreate &&
-                  createEnabled &&
-                  creationType?.binding.kind === 'project'
-                    ? client
-                    : null
-                }
-                entryXpertId={xpertId}
-                onConfigured={(id, preview, choice) => {
-                  const scenario = preview?.scenarios.find(
-                    (item) => item.sopKey === choice?.sopKey,
-                  );
-                  setNotice(
-                    preview?.launchAssistant && scenario && xpertId && client
-                      ? {
-                          client,
-                          entry: xpertId,
-                          projectId: id,
-                          title: scenario.title,
-                          assistant: preview.launchAssistant,
-                        }
-                      : undefined,
-                  );
-
-                  onProjectChange?.(id, { mode: 'existing', projectId: id });
-                  setCreateMode(false);
-                  setNewProjectName('');
-                  setOpen(false);
-                }}
-                previewTeam={
-                  routeToHost && kind === 'application'
-                    ? host.previewTeam
-                    : undefined
-                }
-                types={choices}
-                projectType={creationRef}
-                onTypeChange={setCreationChoice}
-                name={newProjectName}
-                onNameChange={setNewProjectName}
-                creating={creating}
-                error={createError}
-                canCreate={canCreate}
-                onCancel={() => {
-                  setCreateError(false);
-                  setCreateMode(false);
-                  setNewProjectName('');
-                }}
-                onSubmit={async (event, xpertIds) => {
-                  event.preventDefault();
-                  const name = newProjectName.trim();
-                  if (!name || disabled || !canCreate || createRequest.current)
-                    return;
-                  if (onProjectCreate) {
-                    if (creationType) onProjectCreate(name, creationType);
-                    else onProjectCreate(name);
-                    setOpen(false);
-                    return;
-                  }
-                  if (!client || !xpertId || !createEnabled) return;
-                  const controller = new AbortController();
-                  createRequest.current = controller;
-                  setCreating(true);
-                  setCreateError(false);
-                  try {
-                    const project = routeToHost
-                      ? await host.create({
-                          assistantId: xpertId,
-                          name,
-                          projectType: creationRef,
-                          kind,
-                          ...(xpertIds && { xpertIds }),
-                        })
-                      : await client.projects.create(
-                          {
-                            name,
-                            xpertIds: [xpertId],
-                            projectType: creationRef,
-                          },
-                          { signal: controller.signal },
-                        );
-                    if (controller.signal.aborted || !project) return;
-                    onProjectChange?.(project.id, {
-                      mode: 'existing',
-                      projectId: project.id,
-                    });
-                    setCreateMode(false);
-                    setNewProjectName('');
-                    setOpen(false);
-                  } catch {
-                    if (!controller.signal.aborted) setCreateError(true);
-                  } finally {
-                    if (createRequest.current === controller) {
-                      createRequest.current = null;
-                      setCreating(false);
-                    }
-                  }
-                }}
-              />
+              !hosted && form
             ) : (
               <>
                 <div
@@ -975,6 +915,7 @@ export function ProjectSelector({
           </div>
         </PopoverContent>
       </Popover>
+      {hosted && form}
       {notice &&
         notice.client === client &&
         notice.entry === xpertId &&

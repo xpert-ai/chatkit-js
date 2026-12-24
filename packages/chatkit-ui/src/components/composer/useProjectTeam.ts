@@ -1,12 +1,12 @@
+import type { ProjectCreationHost } from './useHostProjectCreation';
 import { useEffect, useMemo, useState } from 'react';
 import type {
-  HostProjectCreation,
   ProjectCreationType,
   ProjectTeamPreview,
 } from '@xpert-ai/chatkit-types';
 
 export function useProjectTeam(
-  preview: HostProjectCreation['previewTeam'],
+  preview: ProjectCreationHost['previewTeam'] | undefined,
   assistantId: string | undefined,
   { applicationKey, projectTypeKey }: ProjectCreationType,
 ) {

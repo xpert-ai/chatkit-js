@@ -530,7 +530,7 @@ function WorkbenchContent({
       setNotification({ level: 'error', message: t('contentReview.Unsaved') }),
   });
 
-  const { executeClientCommand, reviewPanel, bindComposerDraft } =
+  const { executeClientCommand, reviewPanel, projectDialog, bindComposerDraft } =
     useWorkbenchClientCommands({
       editors,
       viewQueries,
@@ -947,6 +947,7 @@ function WorkbenchContent({
     <EditorLifecycleContext.Provider value={editors}>
       <ResourceCardContext.Provider value={resourceCardActions}>
         {reviewPanel}
+        {projectDialog}
         <WorkbenchChatProvider
           scope={viewScopeKey}
           floating={mainChatInWorkbench && panelViewKey !== MAIN_CHAT_VIEW_KEY}
