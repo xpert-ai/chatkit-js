@@ -8,6 +8,7 @@ import {
   WorkbenchContext,
 } from '../../workbench/context';
 import { resolveWorkbenchAddress } from '../../workbench/browser-preview/workbench-address';
+import type { XpertExtensionViewManifest } from '@xpert-ai/xpert-sdk';
 
 vi.mock('../../i18n/useChatkitTranslation', () => ({
   useChatkitTranslation: () => ({
@@ -72,6 +73,69 @@ describe('StartScreen', () => {
       />,
     );
     expect(screen.getByRole('button', { name: 'Report' })).toBeDisabled();
+  });
+
+  it('opens a permitted Workbench view without composing a prompt', () => {
+    const viewKey = 'live-dashboard-library__explore';
+    const onView = vi.fn();
+    const onSelect = vi.fn();
+    render(
+      <WorkbenchContext.Provider
+        value={{
+          ...disabledWorkbenchContext,
+          enabled: true,
+          available: true,
+          viewMenu: {
+            locale: 'zh-CN',
+            views: [
+              {
+                key: viewKey,
+                title: {en_US: 'Explore examples', zh_Hans: '探索示例'},
+              } as XpertExtensionViewManifest,
+            ],
+            onSelect: onView,
+          },
+        }}
+      >
+        <StartScreen
+          startScreen={{prompts: [{label: '打开探索示例', viewKey}]}}
+          onSelect={onSelect}
+        />
+      </WorkbenchContext.Provider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', {name: '打开探索示例'}));
+    expect(onView).toHaveBeenCalledWith(viewKey);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('disables a Workbench view starter when the view is not permitted', () => {
+    const onView = vi.fn();
+    render(
+      <WorkbenchContext.Provider
+        value={{
+          ...disabledWorkbenchContext,
+          enabled: true,
+          available: true,
+          viewMenu: {
+            locale: 'zh-CN',
+            views: [],
+            onSelect: onView,
+          },
+        }}
+      >
+        <StartScreen
+          startScreen={{
+            prompts: [{label: '打开探索示例', viewKey: 'live-dashboard-library__explore'}],
+          }}
+        />
+      </WorkbenchContext.Provider>,
+    );
+
+    const button = screen.getByRole('button', {name: '打开探索示例'});
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(onView).not.toHaveBeenCalled();
   });
 
   it('shows up to two floating examples only while the draft is empty', () => {

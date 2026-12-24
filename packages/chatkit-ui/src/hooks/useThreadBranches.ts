@@ -177,6 +177,7 @@ export function useThreadBranches(
       !enabled ||
       !threadId ||
       (!retryPending &&
+        !isLoading &&
         !['busy', 'pausing'].includes(current?.status ?? '') &&
         ![
           'running',
@@ -202,6 +203,7 @@ export function useThreadBranches(
   }, [
     enabled,
     threadId,
+    isLoading,
     current?.status,
     current?.controlView?.state,
     read,

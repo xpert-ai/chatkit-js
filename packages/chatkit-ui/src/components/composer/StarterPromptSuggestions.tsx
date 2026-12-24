@@ -3,6 +3,7 @@ import { useStarterActions } from '../../workbench/browser-preview/useStarterAct
 import {
   MessagesSquare,
   Globe,
+  PanelsTopLeft,
 } from '@xpert-ai/chatkit-primitives/components/ui/icons';
 import { Button } from '../ui/button';
 
@@ -34,7 +35,9 @@ export function StarterPromptSuggestions({
           title={item.label}
           onClick={item.select}
         >
-          {item.link ? (
+          {item.view ? (
+            <PanelsTopLeft className="size-4 shrink-0" aria-hidden="true" />
+          ) : item.link ? (
             <Globe className="size-4 shrink-0" aria-hidden="true" />
           ) : (
             <MessagesSquare className="size-4 shrink-0" aria-hidden="true" />
