@@ -1,5 +1,12 @@
 # @xpert-ai/chatkit-web-shared
 
+## 0.35.0
+
+### Patch Changes
+
+- Updated dependencies [596a0f8]
+  - @xpert-ai/chatkit-types@0.35.0
+
 ## 0.34.0
 
 ### Patch Changes

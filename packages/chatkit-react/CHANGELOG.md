@@ -1,5 +1,13 @@
 # @xpert-ai/chatkit-react
 
+## 0.35.0
+
+### Patch Changes
+
+- Updated dependencies [596a0f8]
+  - @xpert-ai/chatkit-types@0.35.0
+  - @xpert-ai/chatkit-web-component@0.35.0
+
 ## 0.34.0
 
 ### Patch Changes

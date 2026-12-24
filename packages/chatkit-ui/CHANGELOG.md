@@ -1,5 +1,21 @@
 # @xpert-ai/chatkit-ui
 
+## 0.35.0
+
+### Minor Changes
+
+- 596a0f8: Support starters that open a permitted Workbench view by `viewKey`, with manifest-based availability checks and dedicated view affordances. Keep branch reads from racing the initial thread loading state.
+
+### Patch Changes
+
+- 0c11f44: Keep the stop control available while an active run is waiting for its control view, and add regression coverage for that fallback.
+- aea5c40: Show the backend error message in ChatKit after removing the transport wrapper.
+- 58ad646: Share the manual project dialog between the composer and installed application views. Use the Xpert SDK for project types, team selection and creation. Only ask the host to navigate after creation.
+- b7c4b06: Allow project views to explain access-denied and expired-session states with localized recovery guidance.
+- Updated dependencies [596a0f8]
+  - @xpert-ai/chatkit-types@0.35.0
+  - @xpert-ai/chatkit-web-shared@0.35.0
+
 ## 0.34.0
 
 ### Minor Changes
