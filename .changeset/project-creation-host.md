@@ -1,9 +1,9 @@
 ---
-'@xpert-ai/chatkit-types': minor
-'@xpert-ai/chatkit-ui': minor
-'@xpert-ai/chatkit-web-component': minor
+'@xpert-ai/chatkit-types': patch
+'@xpert-ai/chatkit-ui': patch
+'@xpert-ai/chatkit-web-component': patch
 ---
 
-Support manual sibling project creation through the signed-in host. Route registered
-App types to the host for full assistant membership and keep ordinary direct
-project creation on the SDK.
+Restore manual project creation inside an existing project, including when the
+host offers App project types without a default. Use the installed App assistants
+for registered types and keep ordinary direct project creation on the SDK.

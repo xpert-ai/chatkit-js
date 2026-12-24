@@ -64,6 +64,7 @@ function fixture(defaultProjectType = app) {
   const selector = (
     actions = allowed,
     host: HostProjectCreation | null = hostCreation,
+    createProjectTypes?: (typeof app)[],
   ) => (
     <ProjectActionsContext.Provider
       value={(action) => actions.includes(action)}
@@ -73,6 +74,7 @@ function fixture(defaultProjectType = app) {
         xpertId="main"
         activeProjectId="A"
         hostCreation={host ?? undefined}
+        createProjectTypes={createProjectTypes}
         createEnabled
         autoNewEnabled
         onProjectChange={change}
@@ -135,6 +137,56 @@ it('uses signed-in host creation from a Project without expanding SDK permission
   );
   expect(create).not.toHaveBeenCalled();
   expect(types).not.toHaveBeenCalled();
+});
+it('opens creation for an App-only host catalog without a default', async () => {
+  const { selector, hostCreation, create } = fixture();
+  hostCreation.listTypes.mockResolvedValue({ items: [items[0]] });
+  render(selector());
+  await submit();
+  expect(hostCreation.create).toHaveBeenCalledWith({
+    assistantId: 'main',
+    name: 'B',
+    projectType: app,
+    kind: 'application',
+  });
+  expect(create).not.toHaveBeenCalled();
+});
+it('skips unavailable and disallowed host types when selecting a fallback', async () => {
+  const { selector, hostCreation } = fixture();
+  const archived = { ...app, projectTypeKey: 'archived' };
+  hostCreation.listTypes.mockResolvedValue({
+    items: [
+      { ...items[0], ...archived, available: false, title: 'Archived' },
+      { ...items[0], projectTypeKey: 'other', title: 'Other' },
+      ...items,
+    ],
+  });
+  render(selector(allowed, hostCreation, [archived, app]));
+  await submit();
+  expect(hostCreation.create).toHaveBeenCalledWith(
+    expect.objectContaining({ projectType: app, kind: 'application' }),
+  );
+});
+it('keeps General as the implicit default when the host offers it', async () => {
+  const { selector, hostCreation } = fixture();
+  hostCreation.listTypes.mockResolvedValue({ items });
+  render(selector());
+  await submit('General');
+  expect(hostCreation.create).toHaveBeenCalledWith(
+    expect.objectContaining({ projectType: general, kind: 'general' }),
+  );
+});
+it('keeps creation disabled when no host type is available', async () => {
+  const { selector, hostCreation } = fixture();
+  hostCreation.listTypes.mockResolvedValue({
+    items: [{ ...items[0], available: false }],
+  });
+  render(selector());
+  await open();
+  expect(
+    screen.getByRole('button', { name: 'composer.projects.new' }),
+  ).toBeDisabled();
+  expect(hostCreation.create).not.toHaveBeenCalled();
 });
 it('routes the user-selected type instead of assuming the current App', async () => {
   const { selector, hostCreation, create } = fixture();
