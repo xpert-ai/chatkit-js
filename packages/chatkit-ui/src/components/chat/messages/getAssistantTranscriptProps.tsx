@@ -131,7 +131,10 @@ export function getAssistantTranscriptProps({
     before: (
       <>
         {errorMessage && (
-          <div className="mb-4 rounded-chat-panel border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <div
+            role="alert"
+            className="mb-4 rounded-chat-panel border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          >
             {errorMessage}
           </div>
         )}

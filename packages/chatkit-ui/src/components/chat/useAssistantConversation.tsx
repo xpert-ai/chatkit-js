@@ -3,6 +3,7 @@ import { FloatingFiles } from '../../workbench/floating-chat/FloatingFiles';
 import { ConnectionStatus } from '../thread/ConnectionStatus';
 import { getAssistantModelSelectionError } from '../../lib/assistant-model-error';
 import { UnconfirmedRunError } from '../../providers/stream/transport/errors';
+import { friendlyChatError } from './chat-error';
 import { useResourceCommands } from './useResourceCommands';
 import {
   insertResourceCommand,
@@ -531,9 +532,7 @@ export function useAssistantConversation({
       ? session.t('chat.modelPicker.selectionRejected')
       : session.stream.error instanceof UnconfirmedRunError
         ? session.t('chat.submissionUnconfirmed')
-        : session.stream.error instanceof Error
-          ? session.stream.error.message
-          : undefined;
+        : friendlyChatError(session.stream.error);
 
   const recoveredTurn =
     !streamErrorMessage &&
