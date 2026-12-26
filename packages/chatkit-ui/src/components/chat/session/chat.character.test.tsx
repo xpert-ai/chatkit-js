@@ -45,6 +45,10 @@ describe('Assistant character integration', () => {
       header: { character: { enabled: true, customizable: true } },
       taskSummary: { enabled: true },
     };
+    // Character presentation is intentionally hidden on the empty start screen.
+    // Start this integration test with an existing thread so it exercises the
+    // character and summary controls it is intended to cover.
+    mocks.stream.threadId = 'thread-1';
     const view = render(<Chat clientSecret="secret" options={options} />);
     await waitFor(() =>
       expect(
