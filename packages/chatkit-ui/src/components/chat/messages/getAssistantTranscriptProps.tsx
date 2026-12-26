@@ -77,6 +77,8 @@ type AssistantTranscriptProps = Pick<
     messagePresentation?: ChatKitOptions['messagePresentation'];
     currentThreadIsRunning: boolean;
     surface?: 'main' | 'side';
+    characterPresentation?: boolean;
+    avatarMotionId?: string;
   };
 
 import type { ChatTranscriptProps } from './ChatTranscript';
@@ -105,6 +107,8 @@ export function getAssistantTranscriptProps({
   assistantDisplayTitle,
   assistantDescription,
   assistantAvatar,
+  characterPresentation = false,
+  avatarMotionId,
   isRunActive,
   currentThreadIsRunning,
   isPauseActive,
@@ -182,24 +186,25 @@ export function getAssistantTranscriptProps({
         />
       </>
     ),
-    empty:
-      !stream.threadId && messages.length === 0 && !canLoadMoreMessages ? (
-        <StartScreen
-          floating={floatingStart}
-          startScreen={startScreen}
-          assistantTitle={assistantDisplayTitle}
-          assistantDescription={assistantDescription}
-          assistantAvatar={assistantAvatar}
-          showAvatar={
-            surface === 'main' &&
-            options?.header?.enabled !== false &&
-            options?.header?.character?.enabled !== false
-          }
-          onSelect={selectStarterPrompt}
-          disabled={isPromptEditDisabled}
-          className="px-4 py-5"
-        />
-      ) : undefined,
+    empty: isInitialComposer ? (
+      <StartScreen
+        floating={floatingStart}
+        startScreen={startScreen}
+        assistantTitle={assistantDisplayTitle}
+        assistantDescription={assistantDescription}
+        assistantAvatar={assistantAvatar}
+        avatarMotionId={avatarMotionId}
+        showAvatar={
+          surface === 'main' &&
+          !characterPresentation &&
+          options?.header?.enabled !== false &&
+          options?.header?.character?.enabled !== false
+        }
+        onSelect={selectStarterPrompt}
+        disabled={isPromptEditDisabled}
+        className="px-4 py-5"
+      />
+    ) : undefined,
     messageList: {
       approval: inlineApproval.card,
       approvalToolCallId: stream.pendingHITLRequest?.request.toolCallId,

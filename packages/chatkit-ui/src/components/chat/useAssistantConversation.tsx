@@ -443,6 +443,8 @@ export function useAssistantConversation({
     messages.length === 0 &&
     !viewport.canLoadMoreMessages &&
     !session.stream.isLoading;
+  const characterPresentationVisible =
+    characterPresentation && !isInitialComposer;
 
   const hasPendingFollowUps = pendingFollowUps.length > 0;
   const hasConversationId = Boolean(
@@ -470,7 +472,7 @@ export function useAssistantConversation({
   const layoutMaxWidth = options?.layout?.maxWidth;
   const summary = useChatTaskSummary({
     surface,
-    characterPresentation,
+    characterPresentation: characterPresentationVisible,
     ...session,
     ...runtime,
     ...goal,
@@ -670,7 +672,7 @@ export function useAssistantConversation({
       className: className,
       overlay: (
         <>
-          {characterPresentation && (
+          {characterPresentationVisible && (
             <AssistantSummaryDialog
               presence={presence}
               voice={voice}
@@ -695,7 +697,7 @@ export function useAssistantConversation({
               }
             />
           )}
-          {!characterPresentation &&
+          {!characterPresentationVisible &&
             summary.taskSummaryAvailable &&
             summary.dockedHeaderHeight !== null &&
             summary.taskSummaryOpen && (
@@ -718,7 +720,7 @@ export function useAssistantConversation({
         surface === 'main' && workbench.sideChatEnabled
           ? () => workbench.askInSideChat()
           : undefined,
-      characterPresentation: characterPresentation,
+      characterPresentation: characterPresentationVisible,
       ...assistant,
       ...session,
       ...historyState,
@@ -735,7 +737,7 @@ export function useAssistantConversation({
       headerMoreButtonRef: headerMoreButtonRef,
       restoreHeaderFocus: restoreHeaderFocus,
     }),
-    headerPresence: characterPresentation ? (
+    headerPresence: characterPresentationVisible ? (
       <AssistantPresence {...presence} />
     ) : undefined,
     navigation: (
@@ -780,6 +782,10 @@ export function useAssistantConversation({
       options: options,
       currentThreadIsRunning: currentThreadIsRunning,
       messagePresentation: messagePresentation,
+      characterPresentation: characterPresentationVisible,
+      avatarMotionId: options?.header?.character?.reducedMotion
+        ? undefined
+        : presenceMotionId,
     }),
     afterTranscript: <ChatQuoteActions {...quotes} {...session} />,
     composer: {

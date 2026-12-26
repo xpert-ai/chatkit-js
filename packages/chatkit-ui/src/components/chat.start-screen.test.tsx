@@ -217,8 +217,11 @@ vi.mock('./thread/MessageActions', () => ({
 }));
 
 vi.mock('./ui/chatkit-avatar', () => ({
-  ChatkitAvatar: () => null,
-  extractAssistantAvatar: () => null,
+  ChatkitAvatar: ({ label }: { label: string }) => (
+    <span data-testid="assistant-avatar">{label}</span>
+  ),
+  extractAssistantAvatar: (assistant: { avatar?: unknown }) =>
+    (assistant.avatar as { emoji?: { unified?: string } } | undefined) ?? null,
 }));
 
 vi.mock('./thread/context-usage-indicator', () => ({
@@ -329,7 +332,8 @@ describe('Chat start screen prompts', () => {
     });
     mocks.getFileStatus.mockReset();
     mocks.stream.client.contexts.fetch.mockClear();
-    mocks.stream.client.assistants.get.mockClear();
+    mocks.stream.client.assistants.get.mockReset();
+    mocks.stream.client.assistants.get.mockResolvedValue(null);
     mocks.stream.client.assistants.getRuntimeCapabilities.mockClear();
     mocks.refreshThreads.mockClear();
     mocks.stream.messages = [];
@@ -358,6 +362,49 @@ describe('Chat start screen prompts', () => {
         view.container.querySelector('[data-slot="chat-footer"]'),
       ).toBeNull();
       expect(screen.queryByText('Powered by Xpert AI')).not.toBeInTheDocument();
+    });
+  });
+
+  it('uses the character presentation avatar instead of duplicating it in the start screen', async () => {
+    mocks.stream.client.assistants.get.mockResolvedValue({
+      name: 'Claw Xpert',
+      avatar: { emoji: { unified: '🦞' } },
+    });
+    const view = renderChat({
+      ...baseOptions,
+      messagePresentation: { mode: 'bubbles' },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Claw Xpert' })).toBeVisible();
+      expect(
+        view.container.querySelector('[data-slot="chatkit-start-avatar"]'),
+      ).toBeInTheDocument();
+      expect(
+        view.container.querySelector('[data-slot="assistant-presence"]'),
+      ).not.toBeInTheDocument();
+      expect(screen.getAllByTestId('assistant-avatar')).toHaveLength(1);
+    });
+
+    mocks.stream.threadId = 'thread-1';
+    mocks.stream.messages = [
+      { id: 'message-1', type: 'human', content: '开始对话' },
+    ];
+    view.rerender(
+      <Chat
+        clientSecret="secret"
+        options={{ ...baseOptions, messagePresentation: { mode: 'bubbles' } }}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(
+        view.container.querySelector('[data-slot="chatkit-start-avatar"]'),
+      ).not.toBeInTheDocument();
+      expect(
+        view.container.querySelector('[data-slot="assistant-presence"]'),
+      ).toBeInTheDocument();
+      expect(screen.getAllByTestId('assistant-avatar')).toHaveLength(1);
     });
   });
 

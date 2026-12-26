@@ -1,5 +1,6 @@
 import { useStarterActions } from '../../workbench/browser-preview/useStarterActions';
 import * as React from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowUpRight,
   BookOpen,
@@ -27,6 +28,7 @@ export type StartScreenProps = {
   assistantDescription?: string;
   assistantAvatar?: ChatkitAvatarData | null;
   showAvatar?: boolean;
+  avatarMotionId?: string;
   onSelect?: (prompt: string) => void;
   disabled?: boolean;
   className?: string;
@@ -57,11 +59,13 @@ export function StartScreen({
   assistantDescription,
   assistantAvatar,
   showAvatar = false,
+  avatarMotionId,
   onSelect,
   disabled = false,
   className,
 }: StartScreenProps) {
   const { t } = useChatkitTranslation();
+  const reducedMotion = useReducedMotion();
   const configuredTitle = assistantTitle?.trim();
   const greeting = startScreen?.greeting?.trim();
   const configuredDescription = assistantDescription?.trim();
@@ -112,12 +116,19 @@ export function StartScreen({
       data-slot="chatkit-start-screen"
     >
       {showAvatar && assistantAvatar && (
-        <ChatkitAvatar
-          avatar={assistantAvatar}
-          label={title ?? description ?? t('startScreen.greeting')}
-          className="mb-[18px] size-[76px] shrink-0 rounded-[23px] border border-border/30 shadow-sm"
-          imageClassName="object-cover"
-        />
+        <motion.div
+          data-slot="chatkit-start-avatar"
+          layoutId={!reducedMotion ? avatarMotionId : undefined}
+          transition={{ layout: { duration: 0.34, ease: [0.22, 1, 0.36, 1] } }}
+          className="mb-[18px] size-[76px] shrink-0"
+        >
+          <ChatkitAvatar
+            avatar={assistantAvatar}
+            label={title ?? description ?? t('startScreen.greeting')}
+            className="size-full rounded-[23px] border border-border/30 shadow-sm"
+            imageClassName="object-cover"
+          />
+        </motion.div>
       )}
 
       {/* Assistant identity */}
