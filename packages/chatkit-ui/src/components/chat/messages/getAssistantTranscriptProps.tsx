@@ -42,7 +42,10 @@ type AssistantTranscriptProps = Pick<
   Pick<ReturnType<typeof useChatHost>, 'inlineApproval'> &
   Pick<
     ReturnType<typeof useChatAssistant>,
-    'assistantTitle' | 'assistantAvatar'
+    | 'assistantTitle'
+    | 'assistantDisplayTitle'
+    | 'assistantDescription'
+    | 'assistantAvatar'
   > &
   Pick<ReturnType<typeof useChatRunControl>, 'isRunActive' | 'isPauseActive'> &
   Pick<
@@ -99,6 +102,8 @@ export function getAssistantTranscriptProps({
   options,
   messagePresentation,
   assistantTitle,
+  assistantDisplayTitle,
+  assistantDescription,
   assistantAvatar,
   isRunActive,
   currentThreadIsRunning,
@@ -182,9 +187,17 @@ export function getAssistantTranscriptProps({
         <StartScreen
           floating={floatingStart}
           startScreen={startScreen}
+          assistantTitle={assistantDisplayTitle}
+          assistantDescription={assistantDescription}
+          assistantAvatar={assistantAvatar}
+          showAvatar={
+            surface === 'main' &&
+            options?.header?.enabled !== false &&
+            options?.header?.character?.enabled !== false
+          }
           onSelect={selectStarterPrompt}
           disabled={isPromptEditDisabled}
-          className="px-4 pb-4 pt-2"
+          className="px-4 py-5"
         />
       ) : undefined,
     messageList: {

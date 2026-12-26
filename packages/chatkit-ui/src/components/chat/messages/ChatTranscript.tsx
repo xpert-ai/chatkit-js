@@ -29,7 +29,7 @@ export function ChatTranscript({
       data-slot="chatkit-chat-content"
       className={cn(
         'mx-auto w-full p-4',
-        isInitialComposer ? 'mt-auto shrink-0 pb-0' : 'flex-1',
+        isInitialComposer ? 'shrink-0 pb-0' : 'flex-1',
       )}
       style={chatColumnStyle}
     >

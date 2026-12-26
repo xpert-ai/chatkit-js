@@ -9,6 +9,7 @@ import {
 } from '../../workbench/context';
 import { resolveWorkbenchAddress } from '../../workbench/browser-preview/workbench-address';
 import type { XpertExtensionViewManifest } from '@xpert-ai/xpert-sdk';
+import { ThemeProvider } from '../../providers/Theme';
 
 vi.mock('../../i18n/useChatkitTranslation', () => ({
   useChatkitTranslation: () => ({
@@ -90,7 +91,7 @@ describe('StartScreen', () => {
             views: [
               {
                 key: viewKey,
-                title: {en_US: 'Explore examples', zh_Hans: '探索示例'},
+                title: { en_US: 'Explore examples', zh_Hans: '探索示例' },
               } as XpertExtensionViewManifest,
             ],
             onSelect: onView,
@@ -98,13 +99,13 @@ describe('StartScreen', () => {
         }}
       >
         <StartScreen
-          startScreen={{prompts: [{label: '打开探索示例', viewKey}]}}
+          startScreen={{ prompts: [{ label: '打开探索示例', viewKey }] }}
           onSelect={onSelect}
         />
       </WorkbenchContext.Provider>,
     );
 
-    fireEvent.click(screen.getByRole('button', {name: '打开探索示例'}));
+    fireEvent.click(screen.getByRole('button', { name: '打开探索示例' }));
     expect(onView).toHaveBeenCalledWith(viewKey);
     expect(onSelect).not.toHaveBeenCalled();
   });
@@ -126,13 +127,18 @@ describe('StartScreen', () => {
       >
         <StartScreen
           startScreen={{
-            prompts: [{label: '打开探索示例', viewKey: 'live-dashboard-library__explore'}],
+            prompts: [
+              {
+                label: '打开探索示例',
+                viewKey: 'live-dashboard-library__explore',
+              },
+            ],
           }}
         />
       </WorkbenchContext.Provider>,
     );
 
-    const button = screen.getByRole('button', {name: '打开探索示例'});
+    const button = screen.getByRole('button', { name: '打开探索示例' });
     expect(button).toBeDisabled();
     fireEvent.click(button);
     expect(onView).not.toHaveBeenCalled();
@@ -167,24 +173,25 @@ describe('StartScreen', () => {
   it('does not reserve prompt spacing when prompts are absent', () => {
     render(<StartScreen startScreen={{ greeting: 'Hello' }} />);
 
-    const heading = screen.getByRole('heading', { name: 'Hello' });
+    const description = screen.getByText('Hello');
 
-    expect(heading).toHaveClass('text-4xl', 'mb-4');
-    expect(heading.parentElement).toHaveClass('mb-4');
-    expect(heading.parentElement).not.toHaveClass('mb-10');
+    expect(description.tagName).toBe('P');
+    expect(description).toHaveClass('text-sm', 'line-clamp-3');
+    expect(description).toHaveClass('leading-[1.5]');
+    expect(description.parentElement).toHaveClass('max-w-[540px]');
     expect(screen.queryByText('Analyze notice')).not.toBeInTheDocument();
   });
 
   it('keeps greeting spacing when prompt cards are present', () => {
     render(<StartScreen startScreen={startScreen} />);
 
-    const heading = screen.getByRole('heading', {
-      name: 'What can I help with today?',
-    });
-
-    expect(heading).toHaveClass('text-4xl', 'mb-4');
-    expect(heading.parentElement).toHaveClass('mb-10');
+    expect(
+      screen.queryByText('What can I help with today?'),
+    ).not.toBeInTheDocument();
     expect(screen.getByText('Analyze notice')).toBeInTheDocument();
+    expect(screen.getByText('Analyze notice').closest('div')).toHaveClass(
+      'grid',
+    );
   });
 
   it('selects the configured prompt text from a single card', () => {
@@ -202,5 +209,106 @@ describe('StartScreen', () => {
     expect(button).toBeDisabled();
     fireEvent.click(button);
     expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders the assistant identity and configured avatar in the hero layout', () => {
+    render(
+      <ThemeProvider>
+        <StartScreen
+          assistantTitle="销售顾问"
+          assistantDescription="梳理客户需求，准备下一步行动"
+          assistantAvatar={{ url: 'https://example.test/avatar.png' }}
+          showAvatar
+          startScreen={{
+            prompts: [
+              { label: '准备客户沟通会议', prompt: '准备客户沟通会议' },
+            ],
+          }}
+        />
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByRole('heading', { name: '销售顾问' })).toBeVisible();
+    expect(
+      screen.queryByText('梳理客户需求，准备下一步行动'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('销')).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: '准备客户沟通会议' }),
+    ).toBeVisible();
+  });
+
+  it('uses compact two-column starter cards and clamps the description', () => {
+    const { container } = render(
+      <StartScreen
+        assistantTitle="技能工作助手"
+        assistantDescription="第一行描述。第二行描述。第三行描述。第四行描述。"
+        startScreen={{
+          prompts: [
+            { label: '你好', prompt: '专家' },
+            { label: '对话体验', prompt: '开始对话体验' },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.queryByText(/第一行描述/)).not.toBeInTheDocument();
+    const grid = container.querySelector('[class~="sm:grid-cols-2"]');
+    expect(grid).toHaveClass('grid', 'gap-2.5', 'sm:grid-cols-2');
+    expect(screen.getByRole('button', { name: '你好' })).toHaveClass(
+      'rounded-[12px]',
+      'px-[14px]',
+      'py-[14px]',
+      'text-xs',
+    );
+    expect(screen.getByRole('button', { name: '对话体验' })).toHaveClass(
+      'rounded-[12px]',
+      'px-[14px]',
+      'py-[14px]',
+      'text-xs',
+    );
+  });
+
+  it('does not repeat the title as the description', () => {
+    render(
+      <StartScreen
+        assistantTitle="技能工作助手"
+        startScreen={{ greeting: '技能工作助手' }}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: '技能工作助手' })).toBeVisible();
+    expect(
+      screen.queryByText('技能工作助手', { selector: 'p' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps a greeting as body text while the configured title is unavailable', () => {
+    render(
+      <StartScreen
+        startScreen={{ greeting: '梳理客户需求，准备下一步行动' }}
+      />,
+    );
+
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    expect(screen.getByText('梳理客户需求，准备下一步行动')).toHaveClass(
+      'text-sm',
+      'leading-[1.5]',
+      'line-clamp-3',
+    );
+  });
+
+  it('keeps a description at body size when no title is configured', () => {
+    render(
+      <StartScreen
+        assistantDescription="梳理客户需求，准备下一步行动"
+        startScreen={{ greeting: '梳理客户需求，准备下一步行动' }}
+      />,
+    );
+
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    const description = screen.getByText('梳理客户需求，准备下一步行动');
+    expect(description.tagName).toBe('P');
+    expect(description).toHaveClass('text-sm', 'leading-[1.5]', 'line-clamp-3');
   });
 });

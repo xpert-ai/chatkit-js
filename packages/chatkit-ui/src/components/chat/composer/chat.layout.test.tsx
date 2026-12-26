@@ -190,8 +190,8 @@ describe('Chat composer layout', () => {
       'pb-4',
     );
     expect(chatComposer).not.toHaveClass('p-2', 'py-2');
-    expect(chatComposer).toHaveClass('mb-auto');
-    expect(chatComposer).not.toHaveClass('my-auto');
+    expect(chatComposer).toHaveClass('shrink-0');
+    expect(chatComposer).not.toHaveClass('mb-auto', 'my-auto');
     expect(chatComposer).not.toHaveClass('absolute', 'top-1/2');
     const editorSurface = document.querySelector(
       '[data-slot="composer-editor-surface"]',

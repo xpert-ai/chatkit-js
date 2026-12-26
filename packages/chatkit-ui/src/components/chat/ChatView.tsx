@@ -24,8 +24,31 @@ export function ChatView({
   const presentation =
     surface !== 'side' && workbench?.floating ? workbench.mode : undefined;
   const compact = presentation === 'compact' || presentation === 'minimized';
+  const centeredStart = view.transcript.isInitialComposer && !compact;
+  const transcript = <ChatTranscript {...view.transcript} hidden={compact} />;
+  const composerDock = (
+    <ChatComposerDock
+      initial={view.transcript.isInitialComposer}
+      style={view.transcript.chatColumnStyle}
+    >
+      <ChatComposerForm
+        {...view.composer}
+        before={view.composerBefore}
+        compact={
+          presentation
+            ? compact || !view.composer.floating
+            : view.composer.compact
+        }
+      />
+      {view.composerAfter}
+    </ChatComposerDock>
+  );
   return (
-    <ChatLayout {...view.layout} presentation={presentation}>
+    <ChatLayout
+      {...view.layout}
+      presentation={presentation}
+      scrollable={!centeredStart}
+    >
       <div
         data-window-drag-scope=""
         hidden={!!presentation}
@@ -39,23 +62,19 @@ export function ChatView({
         {view.headerPresence}
       </div>
       {!compact && view.navigation}
-      <ChatTranscript {...view.transcript} hidden={compact} />
-      {!compact && view.afterTranscript}
-      <ChatComposerDock
-        initial={view.transcript.isInitialComposer}
-        style={view.transcript.chatColumnStyle}
+      <div
+        data-slot="chatkit-empty-layout"
+        className={
+          centeredStart
+            ? 'flex min-h-full flex-1 flex-col justify-center overflow-hidden'
+            : 'contents'
+        }
+        style={centeredStart ? { marginTop: '-10rem' } : undefined}
       >
-        <ChatComposerForm
-          {...view.composer}
-          before={view.composerBefore}
-          compact={
-            presentation
-              ? compact || !view.composer.floating
-              : view.composer.compact
-          }
-        />
-        {view.composerAfter}
-      </ChatComposerDock>
+        {transcript}
+        {!compact && view.afterTranscript}
+        {composerDock}
+      </div>
       {view.footer}
     </ChatLayout>
   );

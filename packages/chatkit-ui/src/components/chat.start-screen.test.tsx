@@ -383,7 +383,9 @@ describe('Chat start screen prompts', () => {
     mocks.stream.threadId = 'thread-1';
     mocks.stream.historyLoad = { threadId: 'thread-1', status: 'loading' };
     renderChat();
-    expect(await screen.findByRole('status', { name: 'chat.loadingThread' })).toHaveAttribute('aria-busy', 'true');
+    expect(
+      await screen.findByRole('status', { name: 'chat.loadingThread' }),
+    ).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByText('chat.loadingThread')).toHaveClass('sr-only');
     expect(
       screen.queryByRole('heading', { name: 'What can I help with today?' }),
@@ -425,13 +427,22 @@ describe('Chat start screen prompts', () => {
       ...baseOptions,
       startScreen: { ...baseOptions.startScreen, promptsLayout: 'list' },
     });
-    const suggestion = await screen.findByRole('button', { name: 'Analyze notice' });
-    const composer = container.querySelector('[data-slot="chatkit-chat-composer"]');
-    const inputShell = container.querySelector('[data-slot="composer-input-shell"]');
-    const content = container.querySelector('[data-slot="chatkit-chat-content"]');
+    const suggestion = await screen.findByRole('button', {
+      name: 'Analyze notice',
+    });
+    const composer = container.querySelector(
+      '[data-slot="chatkit-chat-composer"]',
+    );
+    const inputShell = container.querySelector(
+      '[data-slot="composer-input-shell"]',
+    );
+    const content = container.querySelector(
+      '[data-slot="chatkit-chat-content"]',
+    );
 
     expect(inputShell?.nextElementSibling).toHaveAttribute(
-      'data-slot', 'starter-prompt-suggestions',
+      'data-slot',
+      'starter-prompt-suggestions',
     );
     expect(composer).toContainElement(suggestion);
     expect(inputShell).not.toContainElement(suggestion);
@@ -439,13 +450,20 @@ describe('Chat start screen prompts', () => {
     expect(screen.getAllByText('Analyze notice')).toHaveLength(1);
 
     fireEvent.click(suggestion);
-    expect(screen.getByRole('textbox')).toHaveTextContent('Analyze this technical notice');
+    expect(screen.getByRole('textbox')).toHaveTextContent(
+      'Analyze this technical notice',
+    );
     expect(mocks.stream.submit).not.toHaveBeenCalled();
 
-    setComposerText(screen.getByRole('textbox'), 'Review the attached financial notice');
+    setComposerText(
+      screen.getByRole('textbox'),
+      'Review the attached financial notice',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'send' }));
     await waitFor(() => expect(mocks.stream.submit).toHaveBeenCalledTimes(1));
-    expect(mocks.stream.submit.mock.calls[0][0].input.input).toBe('Review the attached financial notice');
+    expect(mocks.stream.submit.mock.calls[0][0].input.input).toBe(
+      'Review the attached financial notice',
+    );
   });
 
   it('keeps attachment cards below shortcuts and the slash menu next to the input', async () => {
@@ -453,11 +471,15 @@ describe('Chat start screen prompts', () => {
       ...baseOptions,
       composer: {
         ...baseOptions.composer,
-        slashCommands: [{
-          name: 'slides', label: 'Create slides', kind: 'prompt_workflow',
-          workflow: { type: 'prompt_workflow' },
-          action: { type: 'insert_text', template: 'Create slides {{args}}' },
-        }],
+        slashCommands: [
+          {
+            name: 'slides',
+            label: 'Create slides',
+            kind: 'prompt_workflow',
+            workflow: { type: 'prompt_workflow' },
+            action: { type: 'insert_text', template: 'Create slides {{args}}' },
+          },
+        ],
       },
       startScreen: { ...baseOptions.startScreen, promptsLayout: 'list' },
     });
@@ -466,7 +488,9 @@ describe('Chat start screen prompts', () => {
     if (!fileInput) throw new Error('Missing file picker');
     fireEvent.change(fileInput, {
       target: {
-        files: [new File(['content'], 'notice.pdf', { type: 'application/pdf' })],
+        files: [
+          new File(['content'], 'notice.pdf', { type: 'application/pdf' }),
+        ],
       },
     });
     const attachment = await screen.findByText('notice.pdf');
@@ -479,19 +503,23 @@ describe('Chat start screen prompts', () => {
     expect(palette).toBeInTheDocument();
     expect(panels?.lastElementChild).toBe(palette);
     expect(panels?.nextElementSibling).toContainElement(form);
-    const shortcut = container.querySelector('[data-slot="prompt-workflow-shortcuts"]');
+    const shortcut = container.querySelector(
+      '[data-slot="prompt-workflow-shortcuts"]',
+    );
     if (!shortcut || !palette) throw new Error('Missing composer menus');
     for (const card of [attachment, reference]) {
       expect(
-        shortcut.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
+        shortcut.compareDocumentPosition(card) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
       expect(
-        card.compareDocumentPosition(palette) & Node.DOCUMENT_POSITION_FOLLOWING,
+        card.compareDocumentPosition(palette) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
     }
-    expect(form?.closest('[data-slot="composer-input-shell"]')?.nextElementSibling).toHaveAttribute(
-      'data-slot', 'starter-prompt-suggestions',
-    );
+    expect(
+      form?.closest('[data-slot="composer-input-shell"]')?.nextElementSibling,
+    ).toHaveAttribute('data-slot', 'starter-prompt-suggestions');
   });
 
   it('hides compact suggestions while sending and after the first message arrives', async () => {
@@ -500,7 +528,9 @@ describe('Chat start screen prompts', () => {
       startScreen: { ...baseOptions.startScreen, promptsLayout: 'list' },
     };
     const { rerender } = renderChat(options);
-    fireEvent.click(await screen.findByRole('button', { name: 'Analyze notice' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Analyze notice' }),
+    );
     expect(mocks.stream.submit).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'send' }));
     await waitFor(() => expect(mocks.stream.submit).toHaveBeenCalledTimes(1));
@@ -510,7 +540,13 @@ describe('Chat start screen prompts', () => {
     expect(screen.queryByText('Analyze notice')).not.toBeInTheDocument();
 
     mocks.stream.isLoading = false;
-    mocks.stream.messages = [{ id: 'human-1', type: 'human', content: 'Analyze this technical notice' }];
+    mocks.stream.messages = [
+      {
+        id: 'human-1',
+        type: 'human',
+        content: 'Analyze this technical notice',
+      },
+    ];
     rerender(<Chat clientSecret="secret" options={options} />);
     expect(screen.queryByText('Analyze notice')).not.toBeInTheDocument();
   });
@@ -546,7 +582,12 @@ describe('Chat start screen prompts', () => {
           `[data-slot="${slot}"]`,
         );
         expect(element).toBeInTheDocument();
-        expect(element).toHaveStyle({ maxWidth: '960px' });
+        expect(element).toHaveStyle({
+          maxWidth:
+            slot === 'chatkit-chat-composer'
+              ? 'min(960px, calc(100% - var(--chatkit-composer-inline-gap, 2rem)))'
+              : '960px',
+        });
         expect(element).toHaveClass('mx-auto', 'w-full');
       }
     });
@@ -566,7 +607,23 @@ describe('Chat start screen prompts', () => {
     ).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('keeps horizontal overflow inside responsive composer panels', async () => {
+  it('does not create a scroll container for the centered empty state', async () => {
+    const { container } = renderChat();
+
+    await waitFor(() => {
+      const root = container.querySelector('[data-chatkit-root]');
+      expect(root).toHaveClass('overflow-hidden');
+      expect(root).not.toHaveClass('overflow-y-auto');
+      expect(
+        container.querySelector('[data-slot="chatkit-empty-layout"]'),
+      ).toHaveClass('overflow-hidden');
+    });
+  });
+
+  it('keeps the transcript viewport scrollable after a conversation starts', async () => {
+    mocks.stream.messages = [
+      { id: 'message-1', type: 'human', content: 'Earlier message' },
+    ];
     const { container } = renderChat();
 
     await waitFor(() => {
@@ -605,9 +662,7 @@ describe('Chat start screen prompts', () => {
     const inputShell = container.querySelector<HTMLElement>(
       '[data-slot="composer-input-shell"]',
     );
-    const content = inputShell?.querySelector(
-      '[data-slot="composer-content"]',
-    );
+    const content = inputShell?.querySelector('[data-slot="composer-content"]');
     const editor = inputShell?.querySelector(
       '[data-slot="composer-editor-surface"]',
     );
@@ -643,15 +698,22 @@ describe('Chat start screen prompts', () => {
         '[data-slot="chatkit-chat-composer"]',
       );
 
-      expect(content).toHaveClass('mt-auto', 'shrink-0', 'pb-0');
-      expect(composer).toHaveClass('mb-auto');
-      expect(composer).not.toHaveClass('my-auto');
+      expect(content).toHaveClass('shrink-0', 'pb-0');
+      expect(content).not.toHaveClass('mt-auto');
+      expect(composer).toHaveClass('shrink-0');
+      expect(composer).not.toHaveClass('mb-auto', 'my-auto');
+      const emptyLayout = container.querySelector(
+        '[data-slot="chatkit-empty-layout"]',
+      );
+      expect(emptyLayout).toHaveClass('min-h-full', 'justify-center');
+      expect(emptyLayout).toHaveStyle({ marginTop: '-10rem' });
+      expect(emptyLayout).toContainElement(content);
+      expect(emptyLayout).toContainElement(composer);
       expect(content?.nextElementSibling).toBe(composer);
-      expect(
-        screen.getByRole('heading', {
-          name: 'What can I help with today?',
-        }).parentElement,
-      ).not.toHaveClass('mb-10');
+      const greeting = screen.getByText('What can I help with today?');
+      expect(greeting.tagName).toBe('P');
+      expect(greeting).toHaveClass('text-sm', 'leading-[1.5]', 'line-clamp-3');
+      expect(greeting.parentElement).toHaveClass('max-w-[540px]');
     });
   });
 
@@ -785,7 +847,9 @@ describe('Chat start screen prompts', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Analyze notice' }));
-    expect(screen.getByRole('textbox')).toHaveTextContent('Analyze this technical notice');
+    expect(screen.getByRole('textbox')).toHaveTextContent(
+      'Analyze this technical notice',
+    );
     expect(mocks.stream.submit).not.toHaveBeenCalled();
 
     fireEvent.change(fileInput as HTMLInputElement, {
