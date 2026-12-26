@@ -1,5 +1,19 @@
 # @xpert-ai/chatkit-ui
 
+## 0.35.1
+
+### Patch Changes
+
+- 3c7d4f8: Refine the assistant start screen with responsive centered layout, compact
+  two-column starters and mobile spacing while preserving avatar, title and
+  description rendering.
+- 5ddca22: Show the assistant avatar in the centered start screen before the first
+  conversation, then hand it off to the character presentation with a shared
+  layout transition instead of rendering two avatars at once.
+- f217c99: Add safe, widget-scoped `widget.css` support for MessageWidget components, including hover and focus-within rendering.
+- Updated dependencies [f217c99]
+  - @xpert-ai/chatkit-types@0.35.1
+
 ## 0.35.0
 
 ### Minor Changes

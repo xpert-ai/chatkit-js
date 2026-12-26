@@ -1,5 +1,11 @@
 # @xpert-ai/chatkit-types
 
+## 0.35.1
+
+### Patch Changes
+
+- f217c99: Add safe, widget-scoped `widget.css` support for MessageWidget components, including hover and focus-within rendering.
+
 ## 0.35.0
 
 ### Minor Changes
