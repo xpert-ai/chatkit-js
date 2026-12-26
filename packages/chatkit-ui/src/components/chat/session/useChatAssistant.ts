@@ -32,6 +32,7 @@ export function useChatAssistant({
     () => (assistant ? extractAssistantAvatar(assistant) : null),
     [assistant],
   );
+  const assistantDescription = assistant?.description?.trim() || undefined;
   const assistantMessagePresentation = useMemo(
     () => readAssistantMessagePresentation(assistant?.config),
     [assistant],
@@ -43,6 +44,8 @@ export function useChatAssistant({
   return {
     resolvedPlaceholder,
     assistantTitle,
+    assistantDisplayTitle: assistantName,
+    assistantDescription,
     assistantAvatar,
     assistantMessagePresentation,
   };

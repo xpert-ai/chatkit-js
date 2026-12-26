@@ -3,10 +3,12 @@ import { useChatkitTranslation } from '../../../i18n/useChatkitTranslation';
 import { Fieldset } from '@xpert-ai/chatkit-primitives';
 import {
   findWidgetAgentAction,
+  readWidgetCss,
+  renderWidgetCss,
   type WidgetAgentAction,
   type TMessageComponentWidgetData,
 } from '@xpert-ai/chatkit-types';
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   A2UIRenderer,
   SurfaceRenderer,
@@ -80,11 +82,16 @@ export function WidgetMessage({
               <SurfaceRenderer
                 surfaceId={surfaceId}
                 surface={config as Types.Surface}
+                className="widget-css-surface"
               />
             ) : null;
           if (!surface) return null;
           return (
-            <div key={surfaceId} className="min-w-0">
+            <WidgetCssShell
+              key={surfaceId}
+              css={widget.css}
+              scopeId={cssScopeId(messageId, widgetId, surfaceId)}
+            >
               {readOnly ? (
                 <Fieldset
                   disabled
@@ -116,7 +123,7 @@ export function WidgetMessage({
                 surface
               )}
               <WidgetPresentation value={widget.presentation} />
-            </div>
+            </WidgetCssShell>
           );
         })}
         {!readOnly && terminal && retry?.messageId === messageId && retry.widgetId === widgetId && (
@@ -184,7 +191,46 @@ function FlatWidgetSurface({
     return <WidgetRenderErrorFallback />;
   }
 
-  return <A2UIRenderer surfaceId={surfaceId} />;
+  return <A2UIRenderer surfaceId={surfaceId} className="widget-css-surface" />;
+}
+
+function WidgetCssShell({
+  css,
+  scopeId,
+  children,
+}: {
+  css?: string;
+  scopeId: string;
+  children: ReactNode;
+}) {
+  const styles = useMemo(() => readWidgetCss(css), [css]);
+  const text = useMemo(
+    () => renderWidgetCss(styles, scopeId),
+    [scopeId, styles],
+  );
+  return (
+    <div
+      className="min-w-0"
+      data-testid="widget-css-shell"
+      data-widget-css-id={scopeId}
+    >
+      {text ? <style data-widget-css>{text}</style> : null}
+      {children}
+    </div>
+  );
+}
+
+function cssScopeId(
+  messageId: string,
+  widgetId: string | undefined,
+  surfaceId: string,
+) {
+  let hash = 2166136261;
+  for (const char of `${messageId}:${widgetId ?? ''}:${surfaceId}`) {
+    hash ^= char.charCodeAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `w${(hash >>> 0).toString(36)}`;
 }
 
 function WidgetRenderErrorFallback() {

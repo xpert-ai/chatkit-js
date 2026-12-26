@@ -92,6 +92,8 @@ export type TWidgetPresentation = {
 
 export type TMessageComponentWidgetItem = {
   name: string;
+  /** Optional host-owned CSS scoped to this Widget shell. */
+  css?: string;
   /** Action names handled by the server for this Widget. Other actions belong to the host. */
   serverActions?: string[];
   /** Action names submitted as user input to the owning conversation. */

@@ -9,6 +9,7 @@ type ChatLayoutProps = ComponentProps<typeof UploadDroppedFiles> & {
   overlay?: ReactNode;
   conversationKind?: 'group';
   presentation?: FloatingChatMode;
+  scrollable?: boolean;
 };
 
 /** One chat viewport for both conversation transports; credentials stay in their adapters. */
@@ -18,6 +19,7 @@ export function ChatLayout({
   overlay,
   conversationKind,
   presentation,
+  scrollable = true,
   className,
   children,
   ...dropProps
@@ -25,6 +27,7 @@ export function ChatLayout({
   return (
     <div
       className="relative flex h-full w-full min-w-0 bg-background"
+      data-chatkit-layout=""
       data-task-summary-layout={taskSummaryDocked ? 'docked' : 'popover'}
       data-conversation-kind={conversationKind}
       data-chat-presentation={presentation}
@@ -34,8 +37,9 @@ export function ChatLayout({
         ref={viewportRef}
         data-chatkit-root=""
         className={cn(
-          'relative flex h-full w-full min-w-0 flex-col flex-1 overflow-x-hidden overflow-y-auto bg-background shadow-sm transition-[box-shadow] duration-150',
+          'relative flex h-full w-full min-w-0 flex-1 flex-col overflow-x-hidden bg-background shadow-sm transition-[box-shadow] duration-150',
           className,
+          scrollable ? 'overflow-y-auto' : 'overflow-hidden',
         )}
       >
         {children}
@@ -54,15 +58,24 @@ export function ChatComposerDock({
   style?: CSSProperties;
   children: ReactNode;
 }) {
+  const maxWidth = style?.maxWidth;
+  const responsiveStyle =
+    maxWidth === undefined
+      ? style
+      : {
+          ...style,
+          maxWidth: `min(${typeof maxWidth === 'number' ? `${maxWidth}px` : maxWidth}, calc(100% - var(--chatkit-composer-inline-gap, 2rem)))`,
+        };
+
   return (
     <div
       data-slot="chatkit-chat-composer"
       data-position={initial ? 'centered' : 'bottom'}
       className={cn(
-        'pointer-events-none mx-auto w-full max-w-2xl px-4 pb-4 pt-2 z-10 [&>:not([data-slot=composer-input-shell])]:pointer-events-auto',
-        initial ? 'mb-auto' : 'sticky bottom-0',
+        'pointer-events-none z-10 mx-auto w-full max-w-2xl shrink-0 px-4 pb-4 pt-2 [&>:not([data-slot=composer-input-shell])]:pointer-events-auto',
+        !initial && 'sticky bottom-0',
       )}
-      style={style}
+      style={responsiveStyle}
     >
       {children}
     </div>
