@@ -4,11 +4,6 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-patchedDependencies:
-  '@xpert-ai/xpert-sdk@0.39.0':
-    hash: d14b20057512249fd22d01b10f8b645b3d186a4a9e2bac797ad7749335fd2c37
-    path: patches/@xpert-ai__xpert-sdk@0.39.0.patch
-
 importers:
 
   .:
@@ -527,8 +522,8 @@ importers:
         specifier: workspace:~
         version: link:../chatkit-web-shared
       '@xpert-ai/xpert-sdk':
-        specifier: ^0.39.0
-        version: 0.39.0(patch_hash=d14b20057512249fd22d01b10f8b645b3d186a4a9e2bac797ad7749335fd2c37)
+        specifier: ^0.39.1
+        version: 0.39.1
       '@xterm/addon-fit':
         specifier: 0.11.0
         version: 0.11.0
@@ -3961,8 +3956,8 @@ packages:
   '@vue/shared@3.5.26':
     resolution: {integrity: sha512-7Z6/y3uFI5PRoKeorTOSXKcDj0MSasfNNltcslbFrPpcw6aXRUALq4IfJlaTRspiWIUOEZbrpM+iQGmCOiWe4A==}
 
-  '@xpert-ai/xpert-sdk@0.39.0':
-    resolution: {integrity: sha512-lCzgCtwFcw8IraAtgKoO3H0r8Kj750O+UL9gkyl3pPwxaKItwbRjtumse2j7TTOuJrd8XdJyD77za7N2v3driQ==}
+  '@xpert-ai/xpert-sdk@0.39.1':
+    resolution: {integrity: sha512-m+oHPkICB+Jj/+FWcIyINeJbYiLSjkWbg7V+/5UMoPo0zJfyJE3BtoWzdlysKpPLRRethzovT3MK0wG/lHbJPw==}
 
   '@xterm/addon-fit@0.11.0':
     resolution: {integrity: sha512-jYcgT6xtVYhnhgxh3QgYDnnNMYTcf8ElbxxFzX0IZo+vabQqSPAjC3c1wJrKB5E19VwQei89QCiZZP86DCPF7g==}
@@ -11345,7 +11340,7 @@ snapshots:
 
   '@vue/shared@3.5.26': {}
 
-  '@xpert-ai/xpert-sdk@0.39.0(patch_hash=d14b20057512249fd22d01b10f8b645b3d186a4a9e2bac797ad7749335fd2c37)':
+  '@xpert-ai/xpert-sdk@0.39.1':
     dependencies:
       '@types/json-schema': 7.0.15
       p-queue: 6.6.2
