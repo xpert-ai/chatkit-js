@@ -1,5 +1,11 @@
 # @xpert-ai/chatkit-ui
 
+## 0.35.2
+
+### Patch Changes
+
+- 49e4f25: Use Xpert SDK 0.39.1 for manual project creation and remove the temporary SDK patch.
+
 ## 0.35.1
 
 ### Patch Changes
