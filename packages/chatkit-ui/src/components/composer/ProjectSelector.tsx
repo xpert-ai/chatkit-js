@@ -1,4 +1,5 @@
-import { ProjectCreateForm } from './ProjectCreateForm';
+import { creationKind, useCreationCatalog } from './useCreationCatalog';
+import { ProjectCreation } from './ProjectCreation';
 import { SELECTOR_SEARCH_CLASS } from './selector-styles';
 import { resolveLocalizedText } from '../../i18n/localized-text';
 import * as React from 'react';
@@ -37,6 +38,7 @@ import { groupProjects } from './project-groups';
 import { ProjectFilterButton } from './ProjectFilterButton';
 import { ProjectListViewport } from './ProjectListViewport';
 import { ProjectManagementMenu } from './ProjectManagementMenu';
+import { projectCreationChoices } from './project-creation-type';
 
 const PROJECT_PAGE_SIZE = 20;
 
@@ -68,7 +70,9 @@ export function ProjectSelector({
 }: ProjectSelectorProps) {
   const actions = useProjectActions(Boolean(groupProjectUsage));
   const ready = hostReady && actions.directory;
-  const createEnabled = allowCreate && actions.create;
+  const manual = allowCreate && actions.manualCreate;
+  const manualOnly = manual && !actions.create;
+  const createEnabled = allowCreate && (actions.create || manual);
   const autoNewEnabled = allowAutoNew && actions.create;
   const selection =
     !actions.create && requestedSelection?.mode === 'auto-new'
@@ -84,20 +88,10 @@ export function ProjectSelector({
   const [createMode, setCreateMode] = React.useState(false);
   const [creationChoice, setCreationChoice] =
     React.useState<XpertProjectTypeRef>();
-  const [newProjectName, setNewProjectName] = React.useState('');
-  const [creating, setCreating] = React.useState(false);
-  const [createError, setCreateError] = React.useState(false);
-  const createRequest = React.useRef<AbortController | null>(null);
   React.useEffect(() => {
-    setCreating(false);
-    setCreateError(false);
     setCreationChoice(undefined);
     setCreateMode(false);
-    return () => {
-      createRequest.current?.abort();
-      createRequest.current = null;
-    };
-  }, [client, xpertId, actions.create]);
+  }, [client, xpertId, activeProjectId, actions.create, createEnabled, manual]);
 
   const [projects, setProjects] = React.useState<XpertProject[]>([]);
   const [types, setTypes] = React.useState<XpertProjectTypeSummary[]>([]);
@@ -116,6 +110,10 @@ export function ProjectSelector({
   const [retry, setRetry] = React.useState(0);
   const [view, setView] = React.useState<'grouped' | 'recent'>('grouped');
   const [showFilters, setShowFilters] = React.useState(false);
+  const manualCatalog = useCreationCatalog(
+    manualOnly && open && ready && !locked && client ? client : undefined,
+    xpertId,
+  );
   const [catalogReady, setCatalogReady] = React.useState(false);
   const [catalogFailed, setCatalogFailed] = React.useState(false);
   const [loadFailed, setLoadFailed] = React.useState(false);
@@ -141,7 +139,10 @@ export function ProjectSelector({
     label?.trim() || activeLabel || activeProjectId || undefined;
 
   React.useEffect(() => {
-    if (disabled || locked) setOpen(false);
+    if (disabled || locked) {
+      setOpen(false);
+      setCreateMode(false);
+    }
   }, [disabled, locked]);
 
   React.useEffect(() => {
@@ -326,34 +327,30 @@ export function ProjectSelector({
   const scopedTypes = types.filter(
     (type) => type.applicationKey === applicationKey,
   );
-  const filteredCreationRef =
-    applicationKey && applicationKey !== '__unclassified'
-      ? {
-          applicationKey,
-          projectTypeKey:
-            projectTypeKey ||
-            (scopedTypes.length === 1 ? scopedTypes[0].projectTypeKey : ''),
-        }
-      : (defaultType ?? {
-          applicationKey: 'platform',
-          projectTypeKey: 'general',
-        });
-  const creationRef = projectType ?? creationChoice ?? filteredCreationRef;
-  const creationType = types.find(
-    (type) =>
-      type.applicationKey === creationRef.applicationKey &&
-      type.projectTypeKey === creationRef.projectTypeKey,
-  );
+  const { creationRef, creationType, choices, available } =
+    projectCreationChoices({
+      applicationKey,
+      projectTypeKey,
+      scopedTypes,
+      defaultType: manualOnly ? manualCatalog?.defaultProjectType : defaultType,
+      projectType,
+      creationChoice,
+      types: manualOnly ? manualCatalog?.items : types,
+      requireMatch: !!manualOnly && !manualCatalog?.generalOnly,
+      createProjectTypes,
+    });
+  const emptyCatalog = manualOnly ? manualCatalog?.generalOnly : !types.length;
+  const kind =
+    emptyCatalog &&
+    creationRef.applicationKey === 'platform' &&
+    creationRef.projectTypeKey === 'general'
+      ? 'general'
+      : creationKind(creationType);
   const canCreate =
     catalogReady &&
     !catalogFailed &&
-    (!createProjectTypes ||
-      createProjectTypes.some(
-        (type) =>
-          type.applicationKey === creationRef.applicationKey &&
-          type.projectTypeKey === creationRef.projectTypeKey,
-      )) &&
-    (types.length === 0 || Boolean(creationType?.available)) &&
+    available &&
+    (!manualOnly || !!kind) &&
     (creationType?.binding.kind === 'entity'
       ? Boolean(onProjectTypeCreate)
       : Boolean(onProjectCreate || (createEnabled && client && xpertId)));
@@ -448,6 +445,53 @@ export function ProjectSelector({
 
   if (!actions.directory || !projectRailAvailable) return null;
 
+  const showDialog = manual && !!kind && !onProjectCreate;
+  const form =
+    createMode && xpertId && client ? (
+      <ProjectCreation
+        assistantId={xpertId}
+        client={client}
+        manual={showDialog}
+        selectTeam={showDialog && kind === 'application'}
+        types={choices}
+        projectType={creationRef}
+        onTypeChange={setCreationChoice}
+        canCreate={canCreate && !disabled}
+        setup={!!(createEnabled && creationType?.binding.kind === 'project')}
+        onManualCreate={
+          onProjectCreate
+            ? (name) => {
+                if (creationType) onProjectCreate(name, creationType);
+                else onProjectCreate(name);
+                setOpen(false);
+              }
+            : undefined
+        }
+        onCancel={() => {
+          setCreateMode(false);
+          if (showDialog) setOpen(false);
+        }}
+        onCreated={(id, preview, choice) => {
+          const scenario = preview?.scenarios.find(
+            (item) => item.sopKey === choice?.sopKey,
+          );
+          setNotice(
+            preview?.launchAssistant && scenario
+              ? {
+                  client,
+                  entry: xpertId,
+                  projectId: id,
+                  title: scenario.title,
+                  assistant: preview.launchAssistant,
+                }
+              : undefined,
+          );
+          onProjectChange?.(id, { mode: 'existing', projectId: id });
+          setCreateMode(false);
+          setOpen(false);
+        }}
+      />
+    ) : null;
   return (
     <div
       data-slot="composer-project-rail"
@@ -455,14 +499,13 @@ export function ProjectSelector({
     >
       <Popover
         modal={modal}
-        open={open}
+        open={open && !(createMode && showDialog)}
         onOpenChange={(nextOpen) => {
           setOpen(nextOpen);
           if (!nextOpen) {
             setQuery('');
             setSkip(0);
             setCreateMode(false);
-            setNewProjectName('');
           }
         }}
       >
@@ -557,104 +600,7 @@ export function ProjectSelector({
               </div>
             ) : null}
             {createMode ? (
-              <ProjectCreateForm
-                setupClient={
-                  !onProjectCreate &&
-                  createEnabled &&
-                  creationType?.binding.kind === 'project'
-                    ? client
-                    : null
-                }
-                entryXpertId={xpertId}
-                onConfigured={(id, preview, choice) => {
-                  const scenario = preview?.scenarios.find(
-                    (item) => item.sopKey === choice?.sopKey,
-                  );
-                  setNotice(
-                    preview?.launchAssistant && scenario && xpertId && client
-                      ? {
-                          client,
-                          entry: xpertId,
-                          projectId: id,
-                          title: scenario.title,
-                          assistant: preview.launchAssistant,
-                        }
-                      : undefined,
-                  );
-
-                  onProjectChange?.(id, { mode: 'existing', projectId: id });
-                  setCreateMode(false);
-                  setNewProjectName('');
-                  setOpen(false);
-                }}
-                types={types.filter(
-                  (type) =>
-                    type.binding.kind === 'project' &&
-                    (!projectType ||
-                      (type.applicationKey === projectType.applicationKey &&
-                        type.projectTypeKey === projectType.projectTypeKey)) &&
-                    (!createProjectTypes ||
-                      createProjectTypes.some(
-                        (ref) =>
-                          ref.applicationKey === type.applicationKey &&
-                          ref.projectTypeKey === type.projectTypeKey,
-                      )),
-                )}
-                projectType={creationRef}
-                onTypeChange={setCreationChoice}
-                name={newProjectName}
-                onNameChange={setNewProjectName}
-                creating={creating}
-                error={createError}
-                canCreate={canCreate}
-                onCancel={() => {
-                  setCreateError(false);
-                  setCreateMode(false);
-                  setNewProjectName('');
-                }}
-                onSubmit={async (event) => {
-                  event.preventDefault();
-                  const name = newProjectName.trim();
-                  if (!name || disabled || !canCreate || createRequest.current)
-                    return;
-                  if (onProjectCreate) {
-                    if (creationType) onProjectCreate(name, creationType);
-                    else onProjectCreate(name);
-                    setOpen(false);
-                    return;
-                  }
-                  if (!client || !xpertId || !createEnabled) return;
-                  const controller = new AbortController();
-                  createRequest.current = controller;
-                  setCreating(true);
-                  setCreateError(false);
-                  try {
-                    const project = await client.projects.create(
-                      {
-                        name,
-                        xpertIds: [xpertId],
-                        projectType: creationRef,
-                      },
-                      { signal: controller.signal },
-                    );
-                    if (controller.signal.aborted) return;
-                    onProjectChange?.(project.id, {
-                      mode: 'existing',
-                      projectId: project.id,
-                    });
-                    setCreateMode(false);
-                    setNewProjectName('');
-                    setOpen(false);
-                  } catch {
-                    if (!controller.signal.aborted) setCreateError(true);
-                  } finally {
-                    if (createRequest.current === controller) {
-                      createRequest.current = null;
-                      setCreating(false);
-                    }
-                  }
-                }}
-              />
+              !showDialog && form
             ) : (
               <>
                 <div
@@ -901,6 +847,11 @@ export function ProjectSelector({
                 {createEnabled || onProjectCreate || onProjectTypeCreate ? (
                   <>
                     <Separator className="mt-1" />
+                    {manualCatalog === null && (
+                      <ProjectMessage>
+                        {t('composer.projects.loadError')}
+                      </ProjectMessage>
+                    )}
                     <button
                       type="button"
                       data-slot="composer-project-create"
@@ -953,6 +904,7 @@ export function ProjectSelector({
           </div>
         </PopoverContent>
       </Popover>
+      {showDialog && form}
       {notice &&
         notice.client === client &&
         notice.entry === xpertId &&

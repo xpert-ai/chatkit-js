@@ -427,7 +427,13 @@ it('allows type and detail reads without offering creation for a read-only membe
   const client = clientFixture();
   render(
     <ProjectActionsContext.Provider
-      value={(action) => action !== 'project.create'}
+      value={(action) =>
+        [
+          'assistant.project.directory.read',
+          'project.detail.read',
+          'project.types.read',
+        ].includes(action)
+      }
     >
       <ProjectSelector
         client={client}

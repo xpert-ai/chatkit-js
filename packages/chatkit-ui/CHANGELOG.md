@@ -1,5 +1,49 @@
 # @xpert-ai/chatkit-ui
 
+## 0.35.1
+
+### Patch Changes
+
+- 3c7d4f8: Refine the assistant start screen with responsive centered layout, compact
+  two-column starters and mobile spacing while preserving avatar, title and
+  description rendering.
+- 5ddca22: Show the assistant avatar in the centered start screen before the first
+  conversation, then hand it off to the character presentation with a shared
+  layout transition instead of rendering two avatars at once.
+- f217c99: Add safe, widget-scoped `widget.css` support for MessageWidget components, including hover and focus-within rendering.
+- Updated dependencies [f217c99]
+  - @xpert-ai/chatkit-types@0.35.1
+
+## 0.35.0
+
+### Minor Changes
+
+- 596a0f8: Support starters that open a permitted Workbench view by `viewKey`, with manifest-based availability checks and dedicated view affordances. Keep branch reads from racing the initial thread loading state.
+
+### Patch Changes
+
+- 0c11f44: Keep the stop control available while an active run is waiting for its control view, and add regression coverage for that fallback.
+- aea5c40: Show the backend error message in ChatKit after removing the transport wrapper.
+- 58ad646: Share the manual project dialog between the composer and installed application views. Use the Xpert SDK for project types, team selection and creation. Only ask the host to navigate after creation.
+- b7c4b06: Allow project views to explain access-denied and expired-session states with localized recovery guidance.
+- Updated dependencies [596a0f8]
+  - @xpert-ai/chatkit-types@0.35.0
+  - @xpert-ai/chatkit-web-shared@0.35.0
+
+## 0.34.0
+
+### Minor Changes
+
+- ebdeb00: Support URL starters that open the Workbench browser. Keep subagent transcripts,
+  avatars and tab selection current while a conversation is running.
+- c231c38: Allow an active Workbench view to open the current conversation’s terminal through `workbench.navigation.open` when it declares the `workbench.tool.terminal` permission. Keep existing terminal restrictions in effect and reject requests from resource cards.
+
+### Patch Changes
+
+- Updated dependencies [ebdeb00]
+  - @xpert-ai/chatkit-types@0.34.0
+  - @xpert-ai/chatkit-web-shared@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

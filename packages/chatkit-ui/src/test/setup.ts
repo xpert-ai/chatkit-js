@@ -20,6 +20,18 @@ if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
   });
 }
 
+// Radix form controls measure their hidden inputs. jsdom has no layout engine.
+if (
+  typeof window !== 'undefined' &&
+  typeof window.ResizeObserver !== 'function'
+) {
+  window.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
 // jsdom has no layout or scrolling. Radix Select calls this while moving focus;
 // actual scrolling and menu positioning are verified in the browser.
 if (

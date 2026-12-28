@@ -143,16 +143,11 @@ describe('Space Project creation and discovery', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'composer.projects.new · space' }),
     );
-    const typeSelect = screen.getByRole('combobox', {
-      name: 'composer.projects.type',
-    });
-    expect(typeSelect).toHaveTextContent('Platform / space');
-    fireEvent.keyDown(typeSelect, { key: 'ArrowDown' });
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(
-      await screen.findByRole('option', { name: 'Platform / space' }),
-    ).toHaveAttribute('aria-selected', 'true');
-    expect(
-      screen.queryByRole('option', { name: 'Platform / general' }),
-    ).not.toBeInTheDocument();
+      screen.getByRole('textbox', {
+        name: 'composer.projects.namePlaceholder',
+      }),
+    ).toBeInTheDocument();
   });
 });

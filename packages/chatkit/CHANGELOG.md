@@ -1,5 +1,24 @@
 # @xpert-ai/chatkit-types
 
+## 0.35.1
+
+### Patch Changes
+
+- f217c99: Add safe, widget-scoped `widget.css` support for MessageWidget components, including hover and focus-within rendering.
+
+## 0.35.0
+
+### Minor Changes
+
+- 596a0f8: Support starters that open a permitted Workbench view by `viewKey`, with manifest-based availability checks and dedicated view affordances. Keep branch reads from racing the initial thread loading state.
+
+## 0.34.0
+
+### Minor Changes
+
+- ebdeb00: Support URL starters that open the Workbench browser. Keep subagent transcripts,
+  avatars and tab selection current while a conversation is running.
+
 ## 0.33.1
 
 ### Patch Changes
