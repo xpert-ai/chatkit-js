@@ -3,7 +3,8 @@ import dts from 'vite-plugin-dts';
 import { resolve } from 'path';
 
 export default defineConfig({
-  plugins: [dts({ rollupTypes: true })],
+  // Keep package imports intact. Bundling the declarations emits Capability twice.
+  plugins: [dts({ entryRoot: 'src', pathsToAliases: false })],
   build: {
     lib: {
       entry: resolve(__dirname, 'src/index.ts'),

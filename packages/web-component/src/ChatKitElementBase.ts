@@ -4,7 +4,7 @@ import type { ChatKitMessageFocusRequest } from '@xpert-ai/chatkit-types';
 import {
   createSecureChannelId,
   encodeBase64,
-  readOnlyFrameOptions,
+  FrameSession,
 } from '@xpert-ai/chatkit-web-shared';
 
 import { WindowDragOverlay } from './WindowDragOverlay';
@@ -21,7 +21,6 @@ import type {
 } from '@xpert-ai/chatkit-types';
 import {
   getPetAssetsBaseUrl,
-  snapshotChatKitOptions,
   normalizePetOptions,
 } from '@xpert-ai/chatkit-types';
 import type { ChatKitReference } from '@xpert-ai/chatkit-types';
@@ -37,8 +36,7 @@ import type {
   ChatKitReq,
   UserMessageContent,
 } from '@xpert-ai/chatkit-web-shared';
-import { getCapabilities } from '@xpert-ai/chatkit-web-shared';
-import type { Capabilities, Capability } from '@xpert-ai/chatkit-web-shared';
+import type { Capability } from '@xpert-ai/chatkit-web-shared';
 import {
   IntegrationError,
   fromPossibleFrameSafeError,
@@ -66,8 +64,10 @@ export function requireCommandCapability<
   const command = String(context.name);
   return function (this: This, ...args: Args) {
     if (!this.capabilities.commands.has(command as Capability.Command)) {
-      if (this.readOnly)
-        return Promise.reject(new IntegrationError('Read-only session.'));
+      if (this.capabilities.commandDenial)
+        return Promise.reject(
+          new IntegrationError(this.capabilities.commandDenial),
+        );
       throw new IntegrationError(
         `ChatKit command "${String(command)}" is not available for the "${this.profile}" profile.`,
       );
@@ -98,17 +98,11 @@ interface ChatKitBaseElementEventMap {
 
 export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
   protected profile: ChatKitProfile;
-  protected capabilities: Capabilities;
+  protected capabilities: ReturnType<FrameSession['capabilities']>;
   protected abstract sanitizeOptions(options: TRawOptions): ChatKitOptions;
 
   #opts?: ChatKitOptions;
-  // Requested and installed scopes differ until the frame accepts setOptions.
-  #readOnlyKey: string | null = null;
-  #frameReadOnlyKey: string | null = null;
-
-  protected get readOnly() {
-    return this.#readOnlyKey !== null;
-  }
+  #session = new FrameSession();
   #frameUrl?: string;
   #frame?: HTMLIFrameElement;
   #wrapper?: HTMLDivElement;
@@ -138,6 +132,7 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
   #channelId = createSecureChannelId();
 
   #messenger = new ChatFrameMessenger({
+    canReceiveCommand: this.#session.canReceiveCommand,
     channelId: this.#channelId ?? undefined,
     fetch: ((...args) => {
       const customFetch =
@@ -318,16 +313,10 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
           );
         }
 
-        // Never pass a member's current secret to a visitor callback while a leave is pending or refused.
-        const binding = this.#readOnlyKey;
-        if (binding !== this.#frameReadOnlyKey)
-          throw new IntegrationError('Runtime transition pending.');
-        const credential = await this.#opts.api.getClientSecret(
+        return this.#session.resolveCredential(
+          this.#opts.api.getClientSecret,
           currentClientSecret ?? null,
         );
-        if (binding !== this.#frameReadOnlyKey || binding !== this.#readOnlyKey)
-          throw new IntegrationError('Runtime transition superseded.');
-        return credential;
       },
       onAddMetadataToRequest: ({
         op,
@@ -362,12 +351,12 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
   constructor({ profile }: { profile: ChatKitProfile }) {
     super();
     this.profile = profile;
-    this.capabilities = getCapabilities(profile);
+    this.capabilities = this.#session.capabilities(profile);
   }
 
   protected setProfile(profile: ChatKitProfile) {
     this.profile = profile;
-    this.capabilities = getCapabilities(profile, this.readOnly);
+    this.capabilities = this.#session.capabilities(profile);
   }
 
   #emitAndThrow(error: Error): never {
@@ -446,11 +435,9 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
   }
 
   #innerOptions(options: ChatKitOptions): ChatKitInnerOptions {
-    if (this.readOnly) return removeMethods(readOnlyFrameOptions(options));
-    return removeMethods({
-      ...options,
-      pet: this.#effectivePet(options),
-    }) as ChatKitInnerOptions;
+    return removeMethods(
+      this.#session.frameOptions(options, this.#effectivePet(options)),
+    ) as ChatKitInnerOptions;
   }
 
   #updateFrameOptions() {
@@ -458,15 +445,13 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
     this.#loaded.then(async () => {
       if (!options || options !== this.#opts) return;
       try {
-        const binding = this.#readOnlyKey;
         await this.#messenger.commands.setOptions(this.#innerOptions(options));
-        this.#frameReadOnlyKey = binding;
         if (this.#opts === options) {
-          this.#messenger.readOnly = this.readOnly;
+          this.#session.acknowledge();
           this.#frame?.style.removeProperty('visibility');
         }
       } catch (error) {
-        // A refused leave keeps the previous editor intact, but never shows it as a public page.
+        // A refused transition must not reveal the previous document.
         if (this.#opts === options) {
           this.dispatchEvent(
             new CustomEvent('chatkit.error', { detail: { error } }),
@@ -903,14 +888,14 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
       this.dispatchEvent(new CustomEvent(`chatkit.${event}`, { detail: data }));
     });
     this.#messenger.on('pet_state_change', (data) => {
-      if (this.readOnly) return;
+      if (!this.capabilities.allowPet) return;
       const payload = parsePetStateChangePayload(data);
       if (payload) {
         this.#petOverlay.setState(payload.state);
       }
     });
     this.#messenger.on('pet_options_change', (data) => {
-      if (this.readOnly) return;
+      if (!this.capabilities.allowPet) return;
       const payload = parsePetOptionsChangePayload(data);
       if (payload) {
         if (!this.#petClosedByContextMenu || payload.pet === null) {
@@ -972,8 +957,7 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
       return;
     }
     this.#initialized = true;
-    this.#frameReadOnlyKey = this.#readOnlyKey;
-    this.#messenger.readOnly = this.readOnly;
+    this.#session.acknowledge();
     this.#setOptionsDataAttributes(this.#opts);
     const frameURL = new URL(this.#getFrameUrl(), window.location.origin);
     this.#messenger.setTargetOrigin(frameURL.origin);
@@ -1003,27 +987,17 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
   }
 
   protected applySanitizedOptions(input: ChatKitOptions) {
-    const { options, readOnlyKey } = snapshotChatKitOptions(input);
-    const displayChanged = this.#readOnlyKey !== readOnlyKey;
-    this.#readOnlyKey = readOnlyKey;
-    if (displayChanged) this.setProfile(this.profile);
-    const newOptions = this.readOnly
-      ? { ...options, displayMode: 'chat' as const, pet: false }
-      : options;
-    if (this.readOnly) {
-      // The overlay and the old document live outside the new session.
-      this.#messenger.readOnly = true;
-      this.#petOverlay.setThreadSummary(null);
-      if (
-        (displayChanged || this.#frameReadOnlyKey !== readOnlyKey) &&
-        this.#initialized &&
-        this.#frame
-      ) {
-        this.#frame.style.visibility = 'hidden';
-      }
-    }
+    const {
+      options: newOptions,
+      changed,
+      conceal,
+    } = this.#session.configure(input);
+    if (changed) this.setProfile(this.profile);
+    if (!this.capabilities.allowPet) this.#petOverlay.setThreadSummary(null);
+    if (conceal && this.#initialized && this.#frame)
+      this.#frame.style.visibility = 'hidden';
     const sessionChanged =
-      displayChanged ||
+      changed ||
       this.#opts?.sessionKey !== newOptions.sessionKey ||
       this.#opts?.api.xpertId !== newOptions.api.xpertId ||
       this.#getDisplayMode() !== this.#getDisplayMode(newOptions);

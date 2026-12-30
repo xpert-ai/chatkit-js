@@ -4,7 +4,7 @@
     "outDir": "dist",
     "rootDir": ".",
     "target": "ES2022",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": ["ES2022", "DOM", "DOM.Iterable", "ESNext.Disposable"],
     "types": ["vite/client"],
     "verbatimModuleSyntax": true,
     "baseUrl": ".",

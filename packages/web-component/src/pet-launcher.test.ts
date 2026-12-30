@@ -198,6 +198,31 @@ describe('pet launcher dismissal', () => {
     expect(options.workbench.publicProjectId).toBe('two');
   });
 
+  it('rejects a late credential even after switching back to the same project', async () => {
+    let finish!: (secret: string) => void;
+    const pending = new Promise<string>((resolve) => {
+      finish = resolve;
+    });
+    const first = { ...defaults, workbench: { publicProjectId: 'one' } };
+    const element = mount({
+      ...first,
+      api: { ...defaults.api, getClientSecret: () => pending },
+    });
+    const original = frame.getSecret(null);
+    element.setOptions({ ...defaults, workbench: { publicProjectId: 'two' } });
+    element.setOptions(first);
+    finish('old');
+    await expect(original).rejects.toThrow('superseded');
+  });
+
+  it('keeps a credential refresh valid when only presentation changes', async () => {
+    const options = { ...defaults, workbench: { publicProjectId: 'one' } };
+    const element = mount(options);
+    const pending = frame.getSecret(null);
+    element.setOptions({ ...options, locale: 'en' });
+    await expect(pending).resolves.toBe('fixture');
+  });
+
   it('preserves a class-based host credential callback and a project getter', async () => {
     class Api {
       apiUrl = '/api/ai';
