@@ -174,6 +174,30 @@ describe('pet launcher dismissal', () => {
     await vi.waitFor(() => expect(iframe.style.visibility).toBe(''));
   });
 
+  it('does not deliver a late credential to a replacement session', async () => {
+    let finish!: (value: string) => void;
+    const response = new Promise<string>((resolve) => {
+      finish = resolve;
+    });
+    const element = mount({
+      ...defaults,
+      api: { ...defaults.api, getClientSecret: () => response },
+      workbench: { publicProjectId: 'one' },
+      initialThread: 'member-thread',
+    });
+    const iframe = element.shadowRoot!.querySelector('iframe')!;
+    iframe.dispatchEvent(new Event('load'));
+    const pending = frame.getSecret(null);
+    element.setOptions({ ...defaults, workbench: { publicProjectId: 'two' } });
+    finish('previous');
+    await expect(pending).rejects.toThrow('superseded');
+    await vi.waitFor(() => expect(frame.update).toHaveBeenCalledOnce());
+    const options = frame.update.mock.calls[0][0];
+    expect(options).not.toHaveProperty('initialThread');
+    expect(options.api).not.toHaveProperty('getClientSecret');
+    expect(options.workbench.publicProjectId).toBe('two');
+  });
+
   it('preserves a class-based host credential callback and a project getter', async () => {
     class Api {
       apiUrl = '/api/ai';

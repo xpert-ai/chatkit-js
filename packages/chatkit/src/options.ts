@@ -577,7 +577,7 @@ export type ChatKitWorkbenchNavigation = {
 
 export type ChatKitWorkbenchOptions = {
   /**
-   * Display only this project's authorized views, without chat, files, or commands.
+   * Show authorized views, previews and shared history without starting a live chat.
    * getClientSecret must return a project-scoped visitor credential with organizationId.
    */
   publicProjectId?: string;

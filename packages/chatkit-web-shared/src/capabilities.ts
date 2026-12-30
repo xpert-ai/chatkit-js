@@ -5,11 +5,31 @@ import {
 import type { ChatKitProfile } from "./types"
 import type { Capabilities, Capability } from "./types/capabilities.types"
 
-export const getCapabilities = (profile: ChatKitProfile): Capabilities => {
+// Read-only frames may change sessions, but cannot invoke host tools.
+export function allowsReadOnlyCommand(target: "host" | "frame", command?: string) {
+  return target === "host"
+    ? command === "onGetClientSecret"
+    : command === "onSetOptions" || command === "onPrepareLeave"
+}
+
+export const getCapabilities = (
+  profile: ChatKitProfile,
+  readOnly = false,
+): Capabilities => {
   const rules = PROFILE_TO_RULES[profile]
   const effective = new Set(rules.allow as readonly Capability.Key[])
   for (const capability of rules.deny ?? []) {
     effective.delete(capability)
+  }
+
+  if (readOnly) {
+    for (const key of effective) {
+      if (
+        key !== "command.setOptions" &&
+        key !== "command.prepareLeave" &&
+        key !== "event.error"
+      ) effective.delete(key)
+    }
   }
 
   const commands = new Set<Capability.Command>()

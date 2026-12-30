@@ -28,6 +28,7 @@ import {
   type WindowDragRegions,
 } from '@xpert-ai/chatkit-web-shared';
 import type { Message } from '@xpert-ai/xpert-sdk';
+import { allowsReadOnlyCommand } from '@xpert-ai/chatkit-web-shared';
 import { flushSync } from 'react-dom';
 import { useStreamManager } from '../hooks/useStream';
 import { buildInjectedRequestOptions } from '../lib/request-options';
@@ -356,12 +357,13 @@ export function ParentMessengerProvider({
       }
 
       const payload = event.data as ParentEnvelope;
+      const runtimeCommand =
+        payload.type === 'command' &&
+        !allowsReadOnlyCommand('frame', payload.command);
       if (
         (enteringDisplay.current ||
           latestOptionsRef.current?.workbench?.publicProjectId !== undefined) &&
-        payload.type === 'command' &&
-        payload.command !== 'onSetOptions' &&
-        payload.command !== 'onPrepareLeave'
+        runtimeCommand
       ) {
         // Reject before queuing so a later ordinary session cannot replay a visitor command.
         if (payload.nonce)
@@ -372,12 +374,7 @@ export function ParentMessengerProvider({
           );
         return;
       }
-      if (
-        startupCommands.current &&
-        payload.type === 'command' &&
-        payload.command !== 'onSetOptions' &&
-        payload.command !== 'onPrepareLeave'
-      ) {
+      if (startupCommands.current && runtimeCommand) {
         startupCommands.current.push((ready) => {
           if (ready) handleMessage(event);
           else if (payload.nonce)

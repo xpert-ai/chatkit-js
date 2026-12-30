@@ -6,7 +6,14 @@ import type { ChatComposerFormProps } from './composer/ChatComposerForm';
 import type { WorkbenchChatMetadata } from '../../workbench/floating-chat/context';
 
 /** Conversation runtimes provide data and capabilities; Chat owns all rendering. */
+export type ReadonlyChatViewModel = {
+  readOnly: true;
+  header: ChatHeaderProps;
+  transcript: ReactNode;
+};
+
 export type ChatViewModel = {
+  readOnly?: false;
   workbench?: WorkbenchChatMetadata;
   layout: Omit<ComponentProps<typeof ChatLayout>, 'children'>;
   header: ChatHeaderProps;

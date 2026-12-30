@@ -88,7 +88,6 @@
             "start": "Started",
             "end": "Ended",
             "browse": "Browse conversations and task summaries for this project.",
-            "open": "Show workbench",
             "noMessages": "This task has no public response."
         },
         "composer": {

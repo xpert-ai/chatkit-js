@@ -1,8 +1,9 @@
 ---
-'@xpert-ai/chatkit-types': minor
-'@xpert-ai/chatkit-ui': minor
-'@xpert-ai/chatkit-web-component': minor
-'@xpert-ai/chatkit-react': minor
+'@xpert-ai/chatkit-types': patch
+'@xpert-ai/chatkit-ui': patch
+'@xpert-ai/chatkit-web-component': patch
+'@xpert-ai/chatkit-web-shared': patch
+'@xpert-ai/chatkit-react': patch
 ---
 
 Add `workbench.publicProjectId` for hosts that provide a project-scoped display

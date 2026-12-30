@@ -3,6 +3,11 @@ import { PetAssetsContext } from './pet/PetAssets';
 import { ChatView } from './chat/ChatView';
 import { SendTransitionProvider } from './chat/messages/SendTransition';
 import type { ReactNode } from 'react';
+import { usePublicProjectConversation } from './chat/usePublicProjectConversation';
+import {
+  useWorkbenchRuntime,
+  type ReadOnlyWorkbenchRuntime,
+} from '../workbench/WorkbenchRuntime';
 import { useAssistantConversation } from './chat/useAssistantConversation';
 import { useGroupConversation } from './group/useGroupConversation';
 import {
@@ -33,11 +38,18 @@ function GroupChatRuntime({ children, ...props }: RuntimeProps) {
   return children(useGroupConversation(props));
 }
 
-/** Both conversation kinds run through the original Chat rendering path.
- * Only the runtime adapter changes: a group session must never query a private
- * assistant stream with group credentials.
- */
+function ReadOnlyRuntime({ runtime }: { runtime: ReadOnlyWorkbenchRuntime }) {
+  const view = usePublicProjectConversation(
+    runtime.client.projects,
+    runtime.projectId,
+  );
+  return <ChatView view={view} />;
+}
+
+/** Each runtime supplies the same chat view without opening a private stream for groups or visitors. */
 export function Chat(props: ChatProps) {
+  const runtime = useWorkbenchRuntime();
+  if (runtime?.readOnly) return <ReadOnlyRuntime runtime={runtime} />;
   const Runtime = props.options?.group ? GroupRuntime : AssistantRuntime;
   return (
     <PetAssetsContext.Provider value={getPetAssetsBaseUrl(props.options?.pet)}>

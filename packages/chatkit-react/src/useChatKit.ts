@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { snapshotChatKitOptions } from '@xpert-ai/chatkit-types';
 import type {
   ChatKitEvents,
   ChatKitOptions,
@@ -57,28 +58,8 @@ export type UseChatKitReturn = ChatKitMethods & {
 
 export function useChatKit(options: UseChatKitOptions): UseChatKitReturn {
   const ref = React.useRef<XpertAIChatKit | null>(null);
-  const { api, workbench, sessionKey } = options;
-  const project = workbench?.publicProjectId;
-  const binding =
-    project === undefined
-      ? null
-      : JSON.stringify([api.apiUrl, api.xpertId, sessionKey, project]);
-  const stableOptions = useStableOptions(
-    {
-      ...options,
-      api:
-        'getClientSecret' in api
-          ? {
-              ...api,
-              apiUrl: api.apiUrl,
-              xpertId: api.xpertId,
-              getClientSecret: api.getClientSecret.bind(api),
-            }
-          : api,
-      workbench: workbench && { ...workbench, publicProjectId: project },
-    },
-    binding,
-  );
+  const session = snapshotChatKitOptions(options);
+  const stableOptions = useStableOptions(session.options, session.readOnlyKey);
 
   const methods: ChatKitMethods = React.useMemo(() => {
     return CHATKIT_METHOD_NAMES.reduce((acc, key) => {

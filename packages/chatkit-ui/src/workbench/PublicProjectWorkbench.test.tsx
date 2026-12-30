@@ -297,6 +297,45 @@ describe('Read-only public project entry', () => {
     expect(hosts.getManifest).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps the selected view through shared chat layout changes without enabling member tools', async () => {
+    render(view('one'));
+    await screen.findByTitle(frameTitle('Documents'));
+    const detail = {
+      ...manifest,
+      key: 'on-demand',
+      title: { en_US: 'Details' },
+      workbench: { openMode: 'on-demand' },
+    };
+    hosts.getManifest.mockResolvedValue(detail);
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    const documentView = await screen.findByTitle(frameTitle('Details'));
+    fireEvent.click(screen.getByRole('button', { name: 'Expand panel' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
+    expect(await screen.findByText('Checked')).toBeVisible();
+    expect(screen.getByRole('textbox')).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'New tab' })).toBeNull();
+    expect(
+      document.querySelector(
+        'form, input[type="file"], [contenteditable="true"]',
+      ),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    expect(screen.getByTitle(frameTitle('Details'))).toBe(documentView);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Show or hide sidebar' }),
+    );
+    expect(documentView).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open views' }));
+    expect(await screen.findByTitle(frameTitle('Details'))).toHaveAttribute(
+      'sandbox',
+      'allow-scripts',
+    );
+    expect(hosts.listSlotViews).toHaveBeenCalledTimes(1);
+    expect(chat.mount).not.toHaveBeenCalled();
+    expect(chat.sendCommand).not.toHaveBeenCalled();
+    expect(localStorage.getItem(key)).toBe('{"open":false}');
+  });
+
   it('drops a previous project immediately and never falls back to chat while authorization fails', async () => {
     const { rerender } = render(view('one'));
     const previous = await screen.findByTitle(frameTitle('Documents'));

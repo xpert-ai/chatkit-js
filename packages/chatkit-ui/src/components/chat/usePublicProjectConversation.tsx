@@ -1,20 +1,17 @@
 import * as React from 'react';
 import type { Client, PublicProjectTranscript } from '@xpert-ai/xpert-sdk';
 import {
-  ArrowUp,
   Bot,
-  PanelRight,
   RefreshCw,
 } from '@xpert-ai/chatkit-primitives/components/ui/icons';
-import { ChatComposerDock, ChatLayout } from '../components/chat/ChatLayout';
-import { ChatHeader } from '../components/chat/header/ChatHeader';
-import { ComposerSurface } from '../components/chat/composer/ComposerSurface';
-import { HistorySidebar } from '../components/history/HistorySidebar';
-import { ReadonlyMessageList } from '../components/sharing/ReadonlyMessageList';
-import { ToolbarButton } from '../components/ui/toolbar-button';
-import type { ThreadItem } from '../hooks/useThreads';
-import { useChatkitTranslation } from '../i18n/useChatkitTranslation';
-import { usePublicProjectHistory } from './usePublicProjectHistory';
+import type { ReadonlyChatViewModel } from './ChatViewModel';
+import { useWorkbench, WorkbenchToggleButton } from '../../workbench/context';
+import { HistorySidebar } from '../history/HistorySidebar';
+import { ReadonlyMessageList } from '../sharing/ReadonlyMessageList';
+import { ToolbarButton } from '../ui/toolbar-button';
+import type { ThreadItem } from '../../hooks/useThreads';
+import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
+import { usePublicProjectHistory } from '../../workbench/usePublicProjectHistory';
 
 type History = ReturnType<typeof usePublicProjectHistory>;
 
@@ -108,16 +105,11 @@ function HistoryContent({ history }: { history: History }) {
   );
 }
 
-/** The original chat controls with no form, upload adapter, editor or command transport. */
-export function PublicProjectChat({
-  projects,
-  projectId,
-  onOpenWorkbench,
-}: {
-  projects: Client['projects'];
-  projectId: string;
-  onOpenWorkbench?: () => void;
-}) {
+export function usePublicProjectConversation(
+  projects: Client['projects'],
+  projectId: string,
+): ReadonlyChatViewModel {
+  const { open } = useWorkbench();
   const { t, i18n } = useChatkitTranslation();
   const history = usePublicProjectHistory(projects, projectId);
   const [query, setQuery] = React.useState('');
@@ -165,67 +157,52 @@ export function PublicProjectChat({
   const filtered = threads.filter((thread) =>
     thread.title.toLocaleLowerCase().includes(needle),
   );
-  const locked = t('workbench.publicHistory.locked');
-  return (
-    <ChatLayout
-      scrollable={false}
-      enabled={false}
-      dropHint=""
-      dropTitle=""
-      onFiles={() => false}
-    >
-      <ChatHeader
-        showIdentity
-        avatar={
-          <Bot
-            className="size-[calc(1.5rem*var(--chat-density-scale,1))] shrink-0 text-muted-foreground"
-            aria-hidden="true"
-          />
-        }
-        title={title || history.assistantName || t('workbench.mainChat')}
-        subtitle={
-          <p className="truncate text-xs text-muted-foreground">
-            {[history.assistantName, history.projectName]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
-        }
-        actions={
-          <>
-            {history.available ? (
-              <HistorySidebar
-                description={t('workbench.publicHistory.browse')}
-                currentThreadId={history.current?.id}
-                threads={filtered}
-                query={query}
-                onQueryChange={setQuery}
-                onRefresh={history.refresh}
-                onSelectThread={(thread) => history.select(thread.id)}
-                showDelete={false}
-              />
-            ) : (
-              <ToolbarButton
-                type="button"
-                aria-label={t('history.refresh')}
-                onClick={history.refresh}
-                disabled={history.directory === 'loading'}
-              >
-                <RefreshCw />
-              </ToolbarButton>
-            )}
-            {onOpenWorkbench && (
-              <ToolbarButton
-                type="button"
-                aria-label={t('workbench.publicHistory.open')}
-                title={t('workbench.publicHistory.open')}
-                onClick={onOpenWorkbench}
-              >
-                <PanelRight />
-              </ToolbarButton>
-            )}
-          </>
-        }
-      />
+  return {
+    readOnly: true,
+    header: {
+      showIdentity: true,
+      avatar: (
+        <Bot
+          className="size-[calc(1.5rem*var(--chat-density-scale,1))] shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+      ),
+      title: title || history.assistantName || t('workbench.mainChat'),
+      subtitle: (
+        <p className="truncate text-xs text-muted-foreground">
+          {[history.assistantName, history.projectName]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+      ),
+      actions: (
+        <>
+          {history.available ? (
+            <HistorySidebar
+              description={t('workbench.publicHistory.browse')}
+              currentThreadId={history.current?.id}
+              threads={filtered}
+              query={query}
+              onQueryChange={setQuery}
+              onRefresh={history.refresh}
+              onSelectThread={(thread) => history.select(thread.id)}
+              showDelete={false}
+            />
+          ) : (
+            <ToolbarButton
+              type="button"
+              aria-label={t('history.refresh')}
+              onClick={history.refresh}
+              disabled={history.directory === 'loading'}
+            >
+              <RefreshCw />
+            </ToolbarButton>
+          )}
+          {!open && <WorkbenchToggleButton />}
+        </>
+      ),
+    },
+    transcript: (
       <div
         key={history.current?.id}
         data-slot="public-history-transcript"
@@ -233,32 +210,6 @@ export function PublicProjectChat({
       >
         <HistoryContent history={history} />
       </div>
-      <ChatComposerDock>
-        <ComposerSurface
-          paddedBottom={false}
-          actions={
-            <div className="flex justify-end px-[var(--density-padding)] pb-[var(--density-gap)]">
-              <ToolbarButton
-                type="button"
-                disabled
-                aria-label={t('chat.send')}
-                className="bg-primary text-primary-foreground"
-              >
-                <ArrowUp />
-              </ToolbarButton>
-            </div>
-          }
-        >
-          <textarea
-            aria-label={locked}
-            placeholder={locked}
-            readOnly
-            disabled
-            rows={1}
-            className="block w-full resize-none bg-transparent px-[var(--density-padding)] py-[var(--density-gap)] text-sm placeholder:text-muted-foreground disabled:cursor-not-allowed"
-          />
-        </ComposerSurface>
-      </ChatComposerDock>
-    </ChatLayout>
-  );
+    ),
+  };
 }

@@ -1,4 +1,4 @@
-import { BaseMessenger } from "@xpert-ai/chatkit-web-shared"
+import { BaseMessenger, allowsReadOnlyCommand } from "@xpert-ai/chatkit-web-shared"
 import type {
   InnerCommands,
   InnerEvents,
@@ -15,6 +15,6 @@ export class ChatFrameMessenger extends BaseMessenger<
   readOnly = false
 
   canReceiveCommand(command: string) {
-    return !this.readOnly || command === "onGetClientSecret"
+    return !this.readOnly || allowsReadOnlyCommand("host", command)
   }
 }

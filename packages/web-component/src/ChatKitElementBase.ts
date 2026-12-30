@@ -4,6 +4,7 @@ import type { ChatKitMessageFocusRequest } from '@xpert-ai/chatkit-types';
 import {
   createSecureChannelId,
   encodeBase64,
+  readOnlyFrameOptions,
 } from '@xpert-ai/chatkit-web-shared';
 
 import { WindowDragOverlay } from './WindowDragOverlay';
@@ -20,6 +21,7 @@ import type {
 } from '@xpert-ai/chatkit-types';
 import {
   getPetAssetsBaseUrl,
+  snapshotChatKitOptions,
   normalizePetOptions,
 } from '@xpert-ai/chatkit-types';
 import type { ChatKitReference } from '@xpert-ai/chatkit-types';
@@ -49,18 +51,6 @@ import {
   type ThreadSummary,
 } from './PetOverlay';
 
-function displayBinding(options?: ChatKitOptions) {
-  const project = options?.workbench?.publicProjectId;
-  return project === undefined
-    ? null
-    : JSON.stringify([
-        options?.api.apiUrl,
-        options?.api.xpertId,
-        options?.sessionKey,
-        project,
-      ]);
-}
-
 // Decorator to assert that a command is available for the current capabilities profile
 export function requireCommandCapability<
   This extends ChatKitElementBase<unknown>,
@@ -75,10 +65,9 @@ export function requireCommandCapability<
 ) {
   const command = String(context.name);
   return function (this: This, ...args: Args) {
-    if (this.displayOnly && command !== 'prepareLeave') {
-      return Promise.reject(new IntegrationError('Read-only project.'));
-    }
     if (!this.capabilities.commands.has(command as Capability.Command)) {
+      if (this.readOnly)
+        return Promise.reject(new IntegrationError('Read-only session.'));
       throw new IntegrationError(
         `ChatKit command "${String(command)}" is not available for the "${this.profile}" profile.`,
       );
@@ -113,10 +102,12 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
   protected abstract sanitizeOptions(options: TRawOptions): ChatKitOptions;
 
   #opts?: ChatKitOptions;
-  #activeDisplay: string | null = null;
+  // Requested and installed scopes differ until the frame accepts setOptions.
+  #readOnlyKey: string | null = null;
+  #frameReadOnlyKey: string | null = null;
 
-  protected get displayOnly() {
-    return this.#opts?.workbench?.publicProjectId !== undefined;
+  protected get readOnly() {
+    return this.#readOnlyKey !== null;
   }
   #frameUrl?: string;
   #frame?: HTMLIFrameElement;
@@ -328,16 +319,13 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
         }
 
         // Never pass a member's current secret to a visitor callback while a leave is pending or refused.
-        const binding = displayBinding(this.#opts);
-        if (binding !== this.#activeDisplay)
+        const binding = this.#readOnlyKey;
+        if (binding !== this.#frameReadOnlyKey)
           throw new IntegrationError('Runtime transition pending.');
         const credential = await this.#opts.api.getClientSecret(
           currentClientSecret ?? null,
         );
-        if (
-          binding !== this.#activeDisplay ||
-          binding !== displayBinding(this.#opts)
-        )
+        if (binding !== this.#frameReadOnlyKey || binding !== this.#readOnlyKey)
           throw new IntegrationError('Runtime transition superseded.');
         return credential;
       },
@@ -379,7 +367,7 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
 
   protected setProfile(profile: ChatKitProfile) {
     this.profile = profile;
-    this.capabilities = getCapabilities(profile);
+    this.capabilities = getCapabilities(profile, this.readOnly);
   }
 
   #emitAndThrow(error: Error): never {
@@ -458,20 +446,7 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
   }
 
   #innerOptions(options: ChatKitOptions): ChatKitInnerOptions {
-    if (options.workbench?.publicProjectId !== undefined) {
-      const { api, workbench, locale, theme, sessionKey } = options;
-      return removeMethods({
-        api: { apiUrl: api.apiUrl, xpertId: api.xpertId },
-        workbench: {
-          enabled: workbench.enabled,
-          publicProjectId: workbench.publicProjectId,
-        },
-        locale,
-        theme,
-        sessionKey,
-        pet: false,
-      });
-    }
+    if (this.readOnly) return removeMethods(readOnlyFrameOptions(options));
     return removeMethods({
       ...options,
       pet: this.#effectivePet(options),
@@ -483,11 +458,11 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
     this.#loaded.then(async () => {
       if (!options || options !== this.#opts) return;
       try {
-        const binding = displayBinding(options);
+        const binding = this.#readOnlyKey;
         await this.#messenger.commands.setOptions(this.#innerOptions(options));
-        this.#activeDisplay = binding;
+        this.#frameReadOnlyKey = binding;
         if (this.#opts === options) {
-          this.#messenger.readOnly = this.displayOnly;
+          this.#messenger.readOnly = this.readOnly;
           this.#frame?.style.removeProperty('visibility');
         }
       } catch (error) {
@@ -898,11 +873,7 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
       this.#opts?.header?.rightAction?.onClick();
     });
     this.#messenger.on('public_event', ([event, data]) => {
-      if (
-        this.#opts?.workbench?.publicProjectId !== undefined &&
-        event !== 'error'
-      )
-        return;
+      if (!this.capabilities.events.has(event)) return;
       if (event === 'log') {
         const payload = parseThreadSummaryLogPayload(data);
         if (payload) {
@@ -916,7 +887,6 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
         this.#petOverlay.setThreadSummaryStatus('completed');
       }
 
-      if (!this.capabilities.events.has(event)) return;
       if (event === 'error' && 'error' in data) {
         // Custom error handling to convert frame-safe errors back into real Errors
         const error = fromPossibleFrameSafeError(data.error);
@@ -933,14 +903,14 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
       this.dispatchEvent(new CustomEvent(`chatkit.${event}`, { detail: data }));
     });
     this.#messenger.on('pet_state_change', (data) => {
-      if (this.#opts?.workbench?.publicProjectId !== undefined) return;
+      if (this.readOnly) return;
       const payload = parsePetStateChangePayload(data);
       if (payload) {
         this.#petOverlay.setState(payload.state);
       }
     });
     this.#messenger.on('pet_options_change', (data) => {
-      if (this.#opts?.workbench?.publicProjectId !== undefined) return;
+      if (this.readOnly) return;
       const payload = parsePetOptionsChangePayload(data);
       if (payload) {
         if (!this.#petClosedByContextMenu || payload.pet === null) {
@@ -1002,8 +972,8 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
       return;
     }
     this.#initialized = true;
-    this.#activeDisplay = displayBinding(this.#opts);
-    this.#messenger.readOnly = this.displayOnly;
+    this.#frameReadOnlyKey = this.#readOnlyKey;
+    this.#messenger.readOnly = this.readOnly;
     this.#setOptionsDataAttributes(this.#opts);
     const frameURL = new URL(this.#getFrameUrl(), window.location.origin);
     this.#messenger.setTargetOrigin(frameURL.origin);
@@ -1032,38 +1002,20 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
     this.#petOverlay.destroy();
   }
 
-  protected applySanitizedOptions(newOptions: ChatKitOptions) {
-    // A host can reuse its options object across member and visitor sessions.
-    // Keep the binding and its credential callback stable until the frame replies.
-    const { api, workbench } = newOptions;
-    newOptions = {
-      ...newOptions,
-      api:
-        'getClientSecret' in api
-          ? {
-              ...api,
-              apiUrl: api.apiUrl,
-              xpertId: api.xpertId,
-              getClientSecret: api.getClientSecret.bind(api),
-            }
-          : api,
-      workbench: workbench && {
-        ...workbench,
-        enabled: workbench.enabled,
-        publicProjectId: workbench.publicProjectId,
-        onClientCommand: workbench.onClientCommand?.bind(workbench),
-        onNavigationChange: workbench.onNavigationChange?.bind(workbench),
-      },
-    };
-    const binding = displayBinding(newOptions);
-    const displayChanged = displayBinding(this.#opts) !== binding;
-    if (binding !== null) {
-      // The launcher lives outside React, so replacing the iframe content cannot clear it.
+  protected applySanitizedOptions(input: ChatKitOptions) {
+    const { options, readOnlyKey } = snapshotChatKitOptions(input);
+    const displayChanged = this.#readOnlyKey !== readOnlyKey;
+    this.#readOnlyKey = readOnlyKey;
+    if (displayChanged) this.setProfile(this.profile);
+    const newOptions = this.readOnly
+      ? { ...options, displayMode: 'chat' as const, pet: false }
+      : options;
+    if (this.readOnly) {
+      // The overlay and the old document live outside the new session.
       this.#messenger.readOnly = true;
       this.#petOverlay.setThreadSummary(null);
-      newOptions = { ...newOptions, displayMode: 'chat', pet: false };
       if (
-        (displayChanged || this.#activeDisplay !== binding) &&
+        (displayChanged || this.#frameReadOnlyKey !== readOnlyKey) &&
         this.#initialized &&
         this.#frame
       ) {
