@@ -576,6 +576,11 @@ export type ChatKitWorkbenchNavigation = {
 };
 
 export type ChatKitWorkbenchOptions = {
+  /**
+   * Display only this project's authorized views, without chat, files, or commands.
+   * getClientSecret must return a project-scoped visitor credential with organizationId.
+   */
+  publicProjectId?: string;
   /** Public entry URL for resource links. May contain {projectId}; never include secrets or a private thread. */
   linkBaseUrl?: string;
   /**

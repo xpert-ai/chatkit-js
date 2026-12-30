@@ -110,20 +110,30 @@ export function withLatestFunctionWrappers<T extends Record<string, any>>(ref: {
   return visit(ref.current);
 }
 
-export function useStableOptions<T extends Record<string, any>>(options: T): T {
-  const latestOptions = React.useRef(options);
-  latestOptions.current = options;
-  const cache = React.useRef<{ snapshot: T; shaped: T } | null>(null);
+export function useStableOptions<T extends Record<string, unknown>>(
+  options: T,
+  binding: string | null = null,
+): T {
+  const cache = React.useRef<{
+    binding: string | null;
+    latest: { current: T };
+    shaped: T;
+  } | null>(null);
 
-  if (
-    !cache.current ||
-    !deepEqualIgnoringFns(cache.current.snapshot, options)
-  ) {
+  // An installed element can still refresh while a new display is being mounted.
+  // Its wrappers must never resolve callbacks from the new credential scope.
+  if (!cache.current || cache.current.binding !== binding) {
+    const latest = { current: options };
     cache.current = {
-      snapshot: options,
-      shaped: withLatestFunctionWrappers(latestOptions),
+      binding,
+      latest,
+      shaped: withLatestFunctionWrappers(latest),
     };
+  } else {
+    const { latest } = cache.current;
+    const changed = !deepEqualIgnoringFns(latest.current, options);
+    latest.current = options;
+    if (changed) cache.current.shaped = withLatestFunctionWrappers(latest);
   }
-
   return cache.current.shaped;
 }

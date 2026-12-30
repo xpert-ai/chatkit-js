@@ -17,6 +17,13 @@ export function isWorkbenchDebugEnabled() {
   );
 }
 
+export function remoteViewDebug() {
+  const production =
+    typeof window === 'undefined' ||
+    !['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
+  return { enabled: !production || isWorkbenchDebugEnabled(), production };
+}
+
 function redact(data?: DebugData): DebugData | undefined {
   if (!data) return undefined;
   return Object.fromEntries(

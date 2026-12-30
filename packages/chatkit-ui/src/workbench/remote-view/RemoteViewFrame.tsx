@@ -1,3 +1,4 @@
+import { acceptsFrameManifest } from './manifest-eligibility';
 import { useFrameSelection } from '../selection';
 import type { TakeInitialManifest } from './useInitialViewManifest';
 import { getErrorMessage, hasViewTarget, viewAccessStatus } from './recovery';
@@ -17,9 +18,10 @@ import type {
   XpertViewRuntimeScopeInput,
 } from '@xpert-ai/xpert-sdk';
 import { useTheme } from '../../providers/Theme';
-import { createRemoteTheme, withInitialRemoteTheme } from './remote-theme';
+import { createRemoteTheme } from './remote-theme';
+import { RemoteViewDocument } from './RemoteViewDocument';
 import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
-import { isWorkbenchDebugEnabled, workbenchDebug } from '../debug';
+import { remoteViewDebug, workbenchDebug } from '../debug';
 import { matchesHostEventSubscription } from '../host-events';
 import { FileAccessUrls } from './file-access-urls';
 import { readRemoteFile } from './file-access-queue';
@@ -54,6 +56,7 @@ export type RemoteViewHostsClient = Pick<
 >;
 
 type RemoteViewFrameProps = {
+  publicReadOnly?: boolean;
   onRetry?: () => void;
   renderProjectRecovery?: (denied: boolean) => React.ReactNode;
   instanceKey?: string;
@@ -82,7 +85,14 @@ const REMOTE_REQUEST_TIMEOUT_MS = 30_000;
 const REMOTE_ACTION_TIMEOUT_MS = 120_000;
 const REMOTE_DOWNLOAD_TIMEOUT_MS = 300_000;
 
-export function RemoteViewFrame({
+// A sandbox change requires a new document and a fresh message bridge.
+export function RemoteViewFrame(props: RemoteViewFrameProps) {
+  const mode = props.publicReadOnly ? 'display' : 'interactive';
+  return <Frame key={mode} {...props} />;
+}
+
+function Frame({
+  publicReadOnly = false,
   renderProjectRecovery,
   onRetry,
   instanceKey,
@@ -200,7 +210,7 @@ export function RemoteViewFrame({
   const publishSelection = useFrameSelection(
     instanceId,
     revision,
-    visible && !blocked && !error,
+    !publicReadOnly && visible && !blocked && !error,
   );
   const initializedRef = React.useRef<{
     instanceId: string;
@@ -323,14 +333,7 @@ export function RemoteViewFrame({
     void exactManifest
       .then(async (current) => {
         if (controller.signal.aborted) return null;
-        if (
-          !current ||
-          current.key !== listedManifest.key ||
-          current.hostType !== 'agent' ||
-          current.visible === false ||
-          current.view.type !== 'remote_component' ||
-          current.view.component.isolation !== 'iframe'
-        )
+        if (!acceptsFrameManifest(current, listedManifest.key, publicReadOnly))
           throw new Error(t('workbench.entryUnavailable'));
         const entry = await viewHosts.getRemoteComponentEntry(
           'agent',
@@ -376,6 +379,7 @@ export function RemoteViewFrame({
   }, [
     hostId,
     listedManifest,
+    publicReadOnly,
     takeInitialManifest,
     revokeSession,
     runtimeScope,
@@ -393,7 +397,7 @@ export function RemoteViewFrame({
       !contextRef.current.ready
     )
       return;
-    const production = isProductionHost();
+    const pageSize = manifest.dataSource.querySchema?.defaultPageSize;
     sendToFrame('init', {
       visible: visibleRef.current && !document.hidden,
       manifest,
@@ -403,14 +407,15 @@ export function RemoteViewFrame({
         conversationId: contextRef.current.runtimeScope?.conversationId ?? null,
       },
       scopeRevision: contextRef.current.revision,
-      initialQuery: { ...createInitialQuery(manifest), ...initialQuery },
+      initialQuery: {
+        page: 1,
+        ...(pageSize ? { pageSize } : {}),
+        ...initialQuery,
+      },
       viewState: remoteViewState(stateIdentity),
       locale,
       theme: remoteTheme,
-      debug: {
-        enabled: !production || isWorkbenchDebugEnabled(),
-        production,
-      },
+      debug: remoteViewDebug(),
     });
     initializedRef.current = {
       instanceId,
@@ -588,6 +593,21 @@ export function RemoteViewFrame({
             requestId: message.requestId,
             code: 'context_changed',
             message: 'View context is changing. Retry in the current context.',
+          });
+        return;
+      }
+
+      if (
+        publicReadOnly &&
+        message.type !== 'requestData' &&
+        message.type !== 'resize' &&
+        message.type !== 'notify'
+      ) {
+        if (message.requestId)
+          sendToFrame('error', {
+            requestId: message.requestId,
+            code: 'read_only',
+            message: t('workbench.viewAccessDenied'),
           });
         return;
       }
@@ -804,6 +824,9 @@ export function RemoteViewFrame({
     return () => window.removeEventListener('message', handleMessage);
   }, [
     stateIdentity,
+    publicReadOnly,
+    sendToFrame,
+    t,
     ensureFileAccessSession,
     localDraft,
     publishSelection,
@@ -878,7 +901,7 @@ export function RemoteViewFrame({
   ]);
 
   React.useEffect(() => {
-    if (!hostEvent || !html || blocked) return;
+    if (publicReadOnly || !hostEvent || !html || blocked) return;
     for (const subscription of manifest.hostEvents?.subscriptions ?? []) {
       if (!matchesHostEventSubscription(hostEvent, subscription)) continue;
       const actionType = subscription.action?.type ?? 'refresh';
@@ -909,6 +932,7 @@ export function RemoteViewFrame({
       });
     }
   }, [
+    publicReadOnly,
     hostEvent,
     html,
     blocked,
@@ -961,38 +985,10 @@ export function RemoteViewFrame({
         html={html}
         theme={remoteTheme}
         referrerPolicy="no-referrer"
-        // OAuth popups need their normal browser context; the embedded View keeps its opaque origin.
-        sandbox="allow-downloads allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-scripts"
+        publicReadOnly={publicReadOnly}
         onLoad={sendInit}
       />
       {blocked && <div className="absolute inset-0" />}
     </div>
   );
-}
-
-function RemoteViewDocument({
-  html,
-  theme,
-  ...props
-}: React.ComponentPropsWithRef<'iframe'> & {
-  html: string;
-  theme: ReturnType<typeof createRemoteTheme>;
-}) {
-  // Keyed by instanceId. Rewriting srcDoc on a live theme change would
-  // navigate the frame and discard drafts. The bridge handles later updates.
-  const [srcDoc] = React.useState(() => withInitialRemoteTheme(html, theme));
-  return <iframe {...props} srcDoc={srcDoc} />;
-}
-
-function createInitialQuery(manifest: XpertExtensionViewManifest) {
-  const pageSize = manifest.dataSource.querySchema?.defaultPageSize;
-  return {
-    page: 1,
-    ...(pageSize ? { pageSize } : {}),
-  };
-}
-
-function isProductionHost() {
-  if (typeof window === 'undefined') return true;
-  return !['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
 }

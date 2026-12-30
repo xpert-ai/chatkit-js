@@ -28,6 +28,7 @@ import {
   type WindowDragRegions,
 } from '@xpert-ai/chatkit-web-shared';
 import type { Message } from '@xpert-ai/xpert-sdk';
+import { flushSync } from 'react-dom';
 import { useStreamManager } from '../hooks/useStream';
 import { buildInjectedRequestOptions } from '../lib/request-options';
 import { isRuntimeCapabilitiesSelection } from '../lib/message-metadata';
@@ -213,6 +214,7 @@ export function ParentMessengerProvider({
     new Set<OnSetRuntimeCapabilitiesHandler>(),
   );
   const runtimeTransitionRef = useRef(0);
+  const enteringDisplay = useRef(false);
   const onPrepareLeaveRef = useRef<(() => Promise<boolean>) | null>(null);
   const onFocusMessageRef = useRef<OnFocusMessageHandler | null>(null);
   const onFocusComposerHandlersRef = useRef(new Set<OnFocusComposerHandler>());
@@ -354,6 +356,22 @@ export function ParentMessengerProvider({
       }
 
       const payload = event.data as ParentEnvelope;
+      if (
+        (enteringDisplay.current ||
+          latestOptionsRef.current?.workbench?.publicProjectId !== undefined) &&
+        payload.type === 'command' &&
+        payload.command !== 'onSetOptions' &&
+        payload.command !== 'onPrepareLeave'
+      ) {
+        // Reject before queuing so a later ordinary session cannot replay a visitor command.
+        if (payload.nonce)
+          sendResponse(
+            payload.nonce,
+            undefined,
+            new Error('Read-only project.'),
+          );
+        return;
+      }
       if (
         startupCommands.current &&
         payload.type === 'command' &&
@@ -562,6 +580,8 @@ export function ParentMessengerProvider({
       if (payload.type === 'command' && payload.command === 'onSetOptions') {
         const next = (payload.data as ChatKitOptions | null) ?? null;
         const transition = ++runtimeTransitionRef.current;
+        const project = next?.workbench?.publicProjectId;
+        if (project !== undefined) enteringDisplay.current = true;
         void (async () => {
           if (
             runtimeBinding(latestOptionsRef.current) !== runtimeBinding(next) &&
@@ -575,8 +595,20 @@ export function ParentMessengerProvider({
             startupCommands.current
               ?.splice(0)
               .forEach((dispatch) => dispatch(false));
+          const previous = latestOptionsRef.current?.workbench?.publicProjectId;
+          if (previous !== undefined && project === undefined) {
+            // A fresh conversation surface must install its own stream and composer first.
+            startupCommands.current = [];
+          }
+          const apply = () =>
+            onSetOptionsHandlersRef.current.forEach((handler) => handler(next));
+          if (previous !== project || project !== undefined) {
+            // Commit removal of private content before the host reveals the frame.
+            flushSync(apply);
+            if (project !== undefined) streamRef.current = null;
+          } else apply();
           latestOptionsRef.current = next;
-          onSetOptionsHandlersRef.current.forEach((handler) => handler(next));
+          enteringDisplay.current = false;
           if (payload.nonce) sendResponse(payload.nonce, { ok: true });
         })().catch((error: unknown) => {
           if (payload.nonce) sendResponse(payload.nonce, undefined, error);
@@ -834,6 +866,7 @@ function runtimeBinding(options: ChatKitOptions | null) {
     api && 'projectId' in api ? api.projectId : undefined,
     options?.group?.id,
     options?.sessionKey,
+    options?.workbench?.publicProjectId,
     options?.initialThread,
   ]);
 }

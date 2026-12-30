@@ -62,9 +62,13 @@ it('stamps forwarded tool receipts with the initialized project scope revision',
     toolName: 'save_document',
     data: { output: { id: 'document-1', revision: 2 } },
   };
-  const frame = (hostEvent: XpertRemoteViewHostEventMessage | null) => (
+  const frame = (
+    hostEvent: XpertRemoteViewHostEventMessage | null,
+    publicReadOnly = false,
+  ) => (
     <ThemeProvider>
       <RemoteViewFrame
+        publicReadOnly={publicReadOnly}
         manifest={manifest}
         hostId="assistant-1"
         runtimeScope={{
@@ -104,4 +108,16 @@ it('stamps forwarded tool receipts with the initialized project scope revision',
       '*',
     ),
   );
+  rerender(frame(null, true));
+  expect(iframe).not.toBeInTheDocument();
+  const display = await screen.findByTitle('Documents');
+  if (!(display instanceof HTMLIFrameElement) || !display.contentWindow)
+    throw new Error('Expected read-only frame');
+  const publicPost = vi.spyOn(display.contentWindow, 'postMessage');
+  fireEvent.load(display);
+  rerender(frame({ ...event, id: 'private-receipt' }, true));
+  await act(async () => {});
+  expect(
+    publicPost.mock.calls.some(([message]) => message.type === 'hostEvent'),
+  ).toBe(false);
 });

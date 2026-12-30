@@ -12,8 +12,9 @@ export class ChatFrameMessenger extends BaseMessenger<
   OuterEvents,
   InnerEvents
 > {
-  // Messenger running in outer can always handle commands coming from inner
-  canReceiveCommand(_: string) {
-    return true
+  readOnly = false
+
+  canReceiveCommand(command: string) {
+    return !this.readOnly || command === "onGetClientSecret"
   }
 }

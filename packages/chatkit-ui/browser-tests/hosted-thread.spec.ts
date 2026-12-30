@@ -167,6 +167,73 @@ test.afterAll(async () => {
   await new Promise<void>((resolve) => activityServer.close(() => resolve()));
 });
 
+test('keeps only the selected display project across iframe reloads', async ({
+  page,
+}) => {
+  const shell = page.frameLocator('xpertai-chatkit iframe');
+  const editor = shell.getByRole('textbox');
+  const chatRequests: string[] = [];
+  await page.goto(origin + '/host');
+  await expect(editor).toBeEditable();
+  for (const project of ['alpha', 'beta']) {
+    const directory = () =>
+      page.waitForRequest((request) =>
+        new URL(request.url()).pathname.endsWith(
+          '/slots/agent.workbench/views',
+        ),
+      );
+    const opened = directory();
+    await page.locator('xpertai-chatkit').evaluate((element, id) => {
+      if (
+        !('setOptions' in element) ||
+        typeof element.setOptions !== 'function'
+      )
+        throw new Error('Missing host');
+      element.setOptions({
+        initialThread: 'private',
+        api: {
+          apiUrl: location.origin + '/api/ai',
+          xpertId: 'assistant',
+          getClientSecret: async () => ({
+            secret: 'display',
+            organizationId: 'org',
+          }),
+        },
+        workbench: { publicProjectId: id },
+      });
+    }, project);
+    expect((await opened).headers()['x-xpert-view-project-id']).toBe(project);
+    await expect(editor).toHaveCount(0);
+    const frame = page
+      .frames()
+      .find((item) => item.parentFrame() === page.mainFrame());
+    if (!frame) throw new Error('Missing hosted ChatKit frame');
+    const encoded = new URL(frame.url()).hash.slice(1);
+    const decoded = JSON.parse(
+      Buffer.from(encoded, 'base64url').toString('utf8'),
+    );
+    expect(decoded.options.workbench.publicProjectId).toBe(project);
+    expect(decoded.options.initialThread).toBeUndefined();
+    expect(JSON.stringify(decoded)).not.toContain('fixture-secret');
+    const watch = (request: import('@playwright/test').Request) => {
+      if (
+        /\/(threads|assistants|conversations|runs)\b/.test(
+          new URL(request.url()).pathname,
+        )
+      )
+        chatRequests.push(request.method());
+    };
+    page.on('request', watch);
+    const reloaded = directory();
+    await frame.evaluate(() => window.location.reload());
+    expect((await reloaded).headers()['x-xpert-view-project-id']).toBe(project);
+    await expect(shell.getByRole('alert')).toBeVisible();
+    await expect(editor).toHaveCount(0);
+    page.off('request', watch);
+    expect(chatRequests).toEqual([]);
+  }
+});
+
 for (const dark of [false, true]) {
   test(`restores drafts without extra host configuration and isolates organizations and branches (${dark ? 'dark' : 'light'})`, async ({
     page,

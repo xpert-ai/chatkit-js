@@ -13,8 +13,13 @@ export function HostedApp({
   parent: Pick<ParentMessenger, 'isParentAvailable' | 'sendCommand'>;
   initialClientSecret: string;
 }) {
+  const publicProjectId = options?.workbench?.publicProjectId;
   const credentials = useHostCredentials({
-    initialClientSecret,
+    initialClientSecret:
+      publicProjectId !== undefined && parent.isParentAvailable
+        ? ''
+        : initialClientSecret,
+    publicProjectId,
     apiUrl: options?.api.apiUrl,
     assistantId: options?.api.xpertId,
     // A sibling creation changes the host's Project credential, not the mounted workbench.
@@ -32,6 +37,7 @@ export function HostedApp({
     options?.api.xpertId,
     options?.group?.id,
     options?.sessionKey,
+    publicProjectId,
   ]);
   return <App key={binding} options={options} {...credentials} />;
 }
