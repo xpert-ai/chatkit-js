@@ -63,7 +63,7 @@ const hosts = mocks.client.viewHosts;
 const frameTitle = (name: string) => (title: string, element: Element | null) =>
   title === name && element instanceof HTMLIFrameElement;
 const view = (
-  projectId: string,
+  projectId: string | undefined,
   thread = 'private',
   secret = 'visitor',
   enabled = true,
@@ -72,9 +72,14 @@ const view = (
     clientSecret={secret}
     organizationId="org"
     options={{
-      api: { apiUrl, xpertId: 'assistant', getClientSecret: vi.fn() },
+      api: {
+        apiUrl,
+        xpertId: 'assistant',
+        projectId,
+        getClientSecret: vi.fn(),
+      },
       initialThread: thread,
-      workbench: { enabled, publicProjectId: projectId },
+      workbench: { enabled, readOnly: true },
     }}
   />
 );
@@ -353,6 +358,8 @@ describe('Read-only public project entry', () => {
 
   it('does not start an unauthorized read or private chat for missing credentials or a blank project', async () => {
     const { rerender } = render(view('one', 'private', ''));
+    await screen.findByRole('alert');
+    rerender(view(undefined));
     await screen.findByRole('alert');
     rerender(view(''));
     await screen.findByRole('alert');

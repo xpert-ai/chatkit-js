@@ -64,11 +64,11 @@ it('stamps forwarded tool receipts with the initialized project scope revision',
   };
   const frame = (
     hostEvent: XpertRemoteViewHostEventMessage | null,
-    publicReadOnly = false,
+    readOnly = false,
   ) => (
     <ThemeProvider>
       <RemoteViewFrame
-        publicReadOnly={publicReadOnly}
+        readOnly={readOnly}
         manifest={manifest}
         hostId="assistant-1"
         runtimeScope={{

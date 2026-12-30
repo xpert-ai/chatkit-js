@@ -18,16 +18,21 @@ afterEach(() => {
 });
 
 // Exercise the real command filter and host handlers, including the initial frame URL.
-function mount(publicProjectId?: string) {
+function mount(readOnly = false) {
   const element = document.createElement('xpertai-chatkit') as ChatKitElement;
   const onClientTool = vi.fn(async () => ({ content: 'ok' }));
   const getClientSecret = vi.fn(async () => 'fixture');
-  const api = { apiUrl: '/api/ai', xpertId: 'assistant', getClientSecret };
+  const api = {
+    apiUrl: '/api/ai',
+    xpertId: 'assistant',
+    projectId: 'one',
+    getClientSecret,
+  };
   element.setOptions({
     frameUrl: '/chatkit/',
     initialThread: 'member-only',
     api,
-    workbench: { publicProjectId },
+    workbench: { readOnly },
     onClientTool,
   });
   document.body.append(element);
@@ -63,12 +68,17 @@ it('only forwards host tools for an interactive frame', () => {
   expect(member.onClientTool).toHaveBeenCalledOnce();
   member.element.remove();
 
-  const visitor = mount('one');
+  const visitor = mount(true);
   visitor.callTool();
   expect(visitor.onClientTool).not.toHaveBeenCalled();
   visitor.request('onGetClientSecret', null);
   expect(visitor.api.getClientSecret).toHaveBeenCalledWith(null);
   expect(visitor.options).not.toHaveProperty('initialThread');
+  expect(visitor.options).toEqual({
+    api: { apiUrl: '/api/ai', xpertId: 'assistant', projectId: 'one' },
+    workbench: { readOnly: true },
+    pet: false,
+  });
 
   // The member callbacks are already installed, but the frame is still a visitor.
   visitor.element.setOptions({
@@ -84,7 +94,7 @@ it('blocks the previous frame from calling the new resolver before acknowledgeme
   const getClientSecret = vi.fn(async () => 'visitor');
   element.setOptions({
     api: { ...api, getClientSecret },
-    workbench: { publicProjectId: 'one' },
+    workbench: { readOnly: true },
   });
   request('onGetClientSecret', 'member-secret');
   expect(getClientSecret).not.toHaveBeenCalled();

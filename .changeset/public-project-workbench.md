@@ -6,7 +6,7 @@
 '@xpert-ai/chatkit-react': patch
 ---
 
-Add `workbench.publicProjectId` for hosts that provide a project-scoped display
-session. Show the original read-only views and approved PDF previews alongside a
-disabled chat composer. Show project conversations only when explicitly shared.
-Discard stale events when the project or session changes.
+Set `workbench.readOnly` to `true` with `api.projectId` and a scoped visitor
+credential to show authorized views, PDF previews and explicitly shared history.
+The same project stays interactive when the option is omitted. Changing the
+project or access mode discards stale events and credentials.

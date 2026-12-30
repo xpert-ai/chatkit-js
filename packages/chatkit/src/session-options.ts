@@ -3,7 +3,7 @@ import type { ChatKitOptions } from './options.js';
 /** Keep a host's mutable options and credential callback bound to the same session. */
 export function snapshotChatKitOptions<T extends ChatKitOptions>(input: T) {
   const { api, workbench, sessionKey } = input;
-  const project = workbench?.publicProjectId;
+  const projectId = 'projectId' in api ? api.projectId : undefined;
   const options = {
     ...input,
     api:
@@ -12,25 +12,26 @@ export function snapshotChatKitOptions<T extends ChatKitOptions>(input: T) {
             ...api,
             apiUrl: api.apiUrl,
             xpertId: api.xpertId,
+            projectId,
             getClientSecret: api.getClientSecret.bind(api),
           }
         : api,
     workbench: workbench && {
       ...workbench,
       enabled: workbench.enabled,
-      publicProjectId: project,
+      readOnly: workbench.readOnly,
       onClientCommand: workbench.onClientCommand?.bind(workbench),
       onNavigationChange: workbench.onNavigationChange?.bind(workbench),
     },
   };
   const readOnlyKey =
-    project === undefined
-      ? null
-      : JSON.stringify([
+    options.workbench?.readOnly === true
+      ? JSON.stringify([
           options.api.apiUrl,
           options.api.xpertId,
           sessionKey,
-          project,
-        ]);
+          projectId,
+        ])
+      : null;
   return { options, readOnlyKey };
 }

@@ -46,8 +46,14 @@ it('never carries a private credential or draft into a public link, even under t
   const view = (id?: string) => (
     <HostedApp
       options={{
-        api: { apiUrl: '/api', xpertId: 'assistant', getClientSecret: vi.fn() },
-        workbench: { enabled: true, publicProjectId: id },
+        api: {
+          apiUrl: '/api',
+          xpertId: 'assistant',
+          projectId: id ?? 'one',
+          getClientSecret: vi.fn(),
+        },
+        composer: { projects: { enabled: true } },
+        workbench: { enabled: true, readOnly: id !== undefined },
       }}
       parent={parent}
       initialClientSecret="private-initial"

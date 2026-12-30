@@ -42,7 +42,7 @@ vi.mock('./ChatFrameMessenger', () => ({
 }));
 registerChatKitElement();
 
-const defaults: ChatKitOptions = {
+const defaults = {
   displayMode: 'pet',
   api: {
     apiUrl: '/api/ai',
@@ -50,8 +50,15 @@ const defaults: ChatKitOptions = {
     getClientSecret: async () => 'fixture',
   },
   sessionKey: 'hosted-session-1',
-};
-function mount(options = defaults, id = '') {
+} satisfies ChatKitOptions;
+function readOnlyProject(projectId: string) {
+  return {
+    ...defaults,
+    api: { ...defaults.api, projectId },
+    workbench: { enabled: true, readOnly: true },
+  };
+}
+function mount(options: ChatKitOptions = defaults, id = '') {
   const element = document.createElement('xpertai-chatkit') as ChatKitElement;
   element.id = id;
   element.setOptions({ frameUrl: '/chatkit/', ...options });
@@ -126,12 +133,12 @@ describe('pet launcher dismissal', () => {
     input.dispatchEvent(new Event('input'));
     const log = vi.fn();
     element.addEventListener('chatkit.log', log);
-    const workbench = { enabled: true, publicProjectId: 'project' };
-    element.setOptions({ ...chat, workbench });
+    const project = readOnlyProject('project');
+    element.setOptions({ ...project, displayMode: 'chat' });
     expect(pet(element)).toBeNull();
     expect(root.querySelector('input')).toBeNull();
     expect(root.textContent).not.toContain('Private text');
-    element.setOptions({ ...defaults, workbench });
+    element.setOptions(project);
     expect(element.dataset.displayMode).toBe('chat');
     frame.sendPetOptions({ pet: true });
     emit();
@@ -156,8 +163,8 @@ describe('pet launcher dismissal', () => {
     frame.update.mockRejectedValueOnce(new Error('Unsaved changes'));
     element.setOptions({
       ...defaults,
-      api: { ...defaults.api, getClientSecret: resolver },
-      workbench: { publicProjectId: 'project' },
+      api: { ...defaults.api, projectId: 'project', getClientSecret: resolver },
+      workbench: { readOnly: true },
     });
     expect(iframe.style.visibility).toBe('hidden');
     await vi.waitFor(() => expect(error).toHaveBeenCalledOnce());
@@ -181,21 +188,26 @@ describe('pet launcher dismissal', () => {
     });
     const element = mount({
       ...defaults,
-      api: { ...defaults.api, getClientSecret: () => response },
-      workbench: { publicProjectId: 'one' },
+      api: {
+        ...defaults.api,
+        projectId: 'one',
+        getClientSecret: () => response,
+      },
+      workbench: { readOnly: true },
       initialThread: 'member-thread',
     });
     const iframe = element.shadowRoot!.querySelector('iframe')!;
     iframe.dispatchEvent(new Event('load'));
     const pending = frame.getSecret(null);
-    element.setOptions({ ...defaults, workbench: { publicProjectId: 'two' } });
+    element.setOptions(readOnlyProject('two'));
     finish('previous');
     await expect(pending).rejects.toThrow('superseded');
     await vi.waitFor(() => expect(frame.update).toHaveBeenCalledOnce());
     const options = frame.update.mock.calls[0][0];
     expect(options).not.toHaveProperty('initialThread');
     expect(options.api).not.toHaveProperty('getClientSecret');
-    expect(options.workbench.publicProjectId).toBe('two');
+    expect(options.api.projectId).toBe('two');
+    expect(options.workbench.readOnly).toBe(true);
   });
 
   it('rejects a late credential even after switching back to the same project', async () => {
@@ -203,20 +215,20 @@ describe('pet launcher dismissal', () => {
     const pending = new Promise<string>((resolve) => {
       finish = resolve;
     });
-    const first = { ...defaults, workbench: { publicProjectId: 'one' } };
+    const first = readOnlyProject('one');
     const element = mount({
       ...first,
-      api: { ...defaults.api, getClientSecret: () => pending },
+      api: { ...first.api, getClientSecret: () => pending },
     });
     const original = frame.getSecret(null);
-    element.setOptions({ ...defaults, workbench: { publicProjectId: 'two' } });
+    element.setOptions(readOnlyProject('two'));
     element.setOptions(first);
     finish('old');
     await expect(original).rejects.toThrow('superseded');
   });
 
   it('keeps a credential refresh valid when only presentation changes', async () => {
-    const options = { ...defaults, workbench: { publicProjectId: 'one' } };
+    const options = readOnlyProject('one');
     const element = mount(options);
     const pending = frame.getSecret(null);
     element.setOptions({ ...options, locale: 'en' });
@@ -232,8 +244,8 @@ describe('pet launcher dismissal', () => {
         return this.#identity;
       }
     }
-    class Display {
-      get publicProjectId() {
+    class Display extends Api {
+      get projectId() {
         return 'display';
       }
     }
@@ -241,12 +253,17 @@ describe('pet launcher dismissal', () => {
     const iframe = element.shadowRoot!.querySelector('iframe')!;
     iframe.dispatchEvent(new Event('load'));
     await expect(frame.getSecret(null)).resolves.toBe('member');
-    element.setOptions({ ...defaults, workbench: new Display() });
+    element.setOptions({
+      ...defaults,
+      api: new Display(),
+      workbench: { readOnly: true },
+    });
     expect(iframe.style.visibility).toBe('hidden');
     await vi.waitFor(() =>
       expect(frame.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          workbench: expect.objectContaining({ publicProjectId: 'display' }),
+          api: expect.objectContaining({ projectId: 'display' }),
+          workbench: expect.objectContaining({ readOnly: true }),
         }),
       ),
     );
@@ -267,15 +284,21 @@ describe('pet launcher dismissal', () => {
     const error = vi.fn();
     element.addEventListener('chatkit.error', error);
     frame.update.mockRejectedValueOnce(new Error('Unsaved changes'));
-    workbench.publicProjectId = 'public';
-    options.api = { ...defaults.api, getClientSecret: async () => 'visitor' };
+    workbench.readOnly = true;
+    options.api = {
+      ...defaults.api,
+      projectId: 'public',
+      getClientSecret: async () => 'visitor',
+    };
     element.setOptions(options);
     expect(iframe.style.visibility).toBe('hidden');
-    delete workbench.publicProjectId;
+    delete workbench.readOnly;
+    options.api.projectId = 'changed';
     await vi.waitFor(() => expect(error).toHaveBeenCalledOnce());
     expect(frame.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        workbench: expect.objectContaining({ publicProjectId: 'public' }),
+        api: expect.objectContaining({ projectId: 'public' }),
+        workbench: expect.objectContaining({ readOnly: true }),
       }),
     );
     expect(iframe.style.visibility).toBe('hidden');
@@ -289,10 +312,7 @@ describe('pet launcher dismissal', () => {
     const element = mount();
     const iframe = element.shadowRoot!.querySelector('iframe')!;
     iframe.dispatchEvent(new Event('load'));
-    element.setOptions({
-      ...defaults,
-      workbench: { publicProjectId: 'project' },
-    });
+    element.setOptions(readOnlyProject('project'));
     const pending = element.sendUserMessage({ text: 'do not replay' });
     element.setOptions(defaults);
     await expect(pending).rejects.toThrow();

@@ -462,7 +462,10 @@ describe('ParentMessengerProvider', () => {
     const api = { apiUrl: '/api', xpertId: 'agent', getClientSecret: vi.fn() };
     render(
       <ParentMessengerProvider
-        initialOptions={{ api, workbench: { publicProjectId: 'project' } }}
+        initialOptions={{
+          api: { ...api, projectId: 'project' },
+          workbench: { readOnly: true },
+        }}
       >
         <Probe />
       </ParentMessengerProvider>,
@@ -498,8 +501,13 @@ describe('ParentMessengerProvider', () => {
       return null;
     }
     const options: ChatKitOptions = {
-      api: { apiUrl: '/api', xpertId: 'agent', getClientSecret: vi.fn() },
-      workbench: { enabled: true, publicProjectId: 'project' },
+      api: {
+        apiUrl: '/api',
+        xpertId: 'agent',
+        projectId: 'project',
+        getClientSecret: vi.fn(),
+      },
+      workbench: { enabled: true, readOnly: true },
     };
     const tree = (ready: boolean) => (
       <ParentMessengerProvider initialOptions={options}>

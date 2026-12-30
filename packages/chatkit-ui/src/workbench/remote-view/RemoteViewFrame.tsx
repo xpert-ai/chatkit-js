@@ -56,7 +56,7 @@ export type RemoteViewHostsClient = Pick<
 >;
 
 type RemoteViewFrameProps = {
-  publicReadOnly?: boolean;
+  readOnly?: boolean;
   onRetry?: () => void;
   renderProjectRecovery?: (denied: boolean) => React.ReactNode;
   instanceKey?: string;
@@ -87,12 +87,12 @@ const REMOTE_DOWNLOAD_TIMEOUT_MS = 300_000;
 
 // A sandbox change requires a new document and a fresh message bridge.
 export function RemoteViewFrame(props: RemoteViewFrameProps) {
-  const mode = props.publicReadOnly ? 'display' : 'interactive';
+  const mode = props.readOnly ? 'display' : 'interactive';
   return <Frame key={mode} {...props} />;
 }
 
 function Frame({
-  publicReadOnly = false,
+  readOnly = false,
   renderProjectRecovery,
   onRetry,
   instanceKey,
@@ -210,7 +210,7 @@ function Frame({
   const publishSelection = useFrameSelection(
     instanceId,
     revision,
-    !publicReadOnly && visible && !blocked && !error,
+    !readOnly && visible && !blocked && !error,
   );
   const initializedRef = React.useRef<{
     instanceId: string;
@@ -333,7 +333,7 @@ function Frame({
     void exactManifest
       .then(async (current) => {
         if (controller.signal.aborted) return null;
-        if (!acceptsFrameManifest(current, listedManifest, publicReadOnly))
+        if (!acceptsFrameManifest(current, listedManifest, readOnly))
           throw new Error(t('workbench.entryUnavailable'));
         const entry = await viewHosts.getRemoteComponentEntry(
           'agent',
@@ -379,7 +379,7 @@ function Frame({
   }, [
     hostId,
     listedManifest,
-    publicReadOnly,
+    readOnly,
     takeInitialManifest,
     revokeSession,
     runtimeScope,
@@ -598,12 +598,14 @@ function Frame({
       }
 
       if (
-        publicReadOnly &&
-        !(message.type === 'requestFileAccess' &&
+        readOnly &&
+        !(
+          message.type === 'requestFileAccess' &&
           message.purpose === 'preview' &&
           runtimeScope?.projectId &&
           readRequiredString(message.targetId) &&
-          manifest.fileAccess?.purposes.includes('preview')) &&
+          manifest.fileAccess?.purposes.includes('preview')
+        ) &&
         message.type !== 'requestData' &&
         message.type !== 'resize' &&
         message.type !== 'notify'
@@ -829,7 +831,7 @@ function Frame({
     return () => window.removeEventListener('message', handleMessage);
   }, [
     stateIdentity,
-    publicReadOnly,
+    readOnly,
     sendToFrame,
     t,
     ensureFileAccessSession,
@@ -906,7 +908,7 @@ function Frame({
   ]);
 
   React.useEffect(() => {
-    if (publicReadOnly || !hostEvent || !html || blocked) return;
+    if (readOnly || !hostEvent || !html || blocked) return;
     for (const subscription of manifest.hostEvents?.subscriptions ?? []) {
       if (!matchesHostEventSubscription(hostEvent, subscription)) continue;
       const actionType = subscription.action?.type ?? 'refresh';
@@ -937,7 +939,7 @@ function Frame({
       });
     }
   }, [
-    publicReadOnly,
+    readOnly,
     hostEvent,
     html,
     blocked,
@@ -990,7 +992,7 @@ function Frame({
         html={html}
         theme={remoteTheme}
         referrerPolicy="no-referrer"
-        publicReadOnly={publicReadOnly}
+        readOnly={readOnly}
         onLoad={sendInit}
       />
       {blocked && <div className="absolute inset-0" />}

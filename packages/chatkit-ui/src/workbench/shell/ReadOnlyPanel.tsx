@@ -104,7 +104,7 @@ export function ReadOnlyPanel({
         ) : active ? (
           <RemoteViewFrame
             key={active.key}
-            publicReadOnly
+            readOnly
             visible={visible && !chat}
             manifest={active}
             hostId={hostId}

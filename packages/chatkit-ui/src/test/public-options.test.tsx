@@ -8,19 +8,24 @@ import {
 it('isolates credential callbacks when a React host mutates and resubmits the same options', async () => {
   const member = vi.fn(async () => 'member');
   const visitor = vi.fn(async () => 'visitor');
-  const api = { apiUrl: '/api', xpertId: 'assistant', getClientSecret: member };
+  const api = {
+    apiUrl: '/api',
+    xpertId: 'assistant',
+    projectId: 'one',
+    getClientSecret: member,
+  };
   const workbench: NonNullable<UseChatKitOptions['workbench']> = {
     enabled: true,
   };
   const options = { api, workbench };
   const { result, rerender } = renderHook(() => useChatKit(options));
   const before = result.current.control.options;
-  workbench.publicProjectId = 'one';
+  workbench.readOnly = true;
   api.getClientSecret = visitor;
   rerender();
   const shown = result.current.control.options;
-  expect(shown.workbench?.publicProjectId).toBe('one');
-  expect(before.workbench?.publicProjectId).toBeUndefined();
+  expect(shown.workbench?.readOnly).toBe(true);
+  expect(before.workbench?.readOnly).toBeUndefined();
   if (!('getClientSecret' in before.api) || !('getClientSecret' in shown.api))
     throw new Error('Hosted API expected');
   await before.api.getClientSecret('member');
@@ -32,16 +37,17 @@ it('isolates credential callbacks when a React host mutates and resubmits the sa
   expect(result.current.control.options).toBe(shown);
   await shown.api.getClientSecret(null);
   expect(next).toHaveBeenCalledOnce();
-  workbench.publicProjectId = 'two';
+  api.projectId = 'two';
   api.getClientSecret = visitor;
   rerender();
-  expect(result.current.control.options.workbench?.publicProjectId).toBe('two');
+  expect(result.current.control.options.api).toMatchObject({
+    projectId: 'two',
+  });
+  expect(shown.api.projectId).toBe('one');
   await shown.api.getClientSecret('one');
   expect(visitor).not.toHaveBeenCalled();
-  delete workbench.publicProjectId;
+  delete workbench.readOnly;
   api.getClientSecret = member;
   rerender();
-  expect(
-    result.current.control.options.workbench?.publicProjectId,
-  ).toBeUndefined();
+  expect(result.current.control.options.workbench?.readOnly).toBeUndefined();
 });

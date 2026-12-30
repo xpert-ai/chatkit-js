@@ -218,12 +218,13 @@ test('keeps only the selected display project across iframe reloads', async ({
         api: {
           apiUrl: location.origin + '/api/ai',
           xpertId: 'assistant',
+          projectId: id,
           getClientSecret: async () => ({
             secret: 'display',
             organizationId: 'org',
           }),
         },
-        workbench: { publicProjectId: id },
+        workbench: { readOnly: true },
       });
     }, project);
     expect((await opened).headers()['x-xpert-view-project-id']).toBe(project);
@@ -237,7 +238,8 @@ test('keeps only the selected display project across iframe reloads', async ({
     const decoded = JSON.parse(
       Buffer.from(encoded, 'base64url').toString('utf8'),
     );
-    expect(decoded.options.workbench.publicProjectId).toBe(project);
+    expect(decoded.options.api.projectId).toBe(project);
+    expect(decoded.options.workbench).toEqual({ readOnly: true });
     expect(decoded.options.initialThread).toBeUndefined();
     expect(JSON.stringify(decoded)).not.toContain('fixture-secret');
     const watch = (request: import('@playwright/test').Request) => {

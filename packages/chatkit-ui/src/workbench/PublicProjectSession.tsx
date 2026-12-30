@@ -12,17 +12,14 @@ import { useChatkitTranslation } from '../i18n/useChatkitTranslation';
 import { useStreamCredentials } from '../providers/stream/auth/useStreamCredentials';
 import { ViewRecoveryNotice } from './remote-view/ProjectViewRecovery';
 
-type Props = AppProps & { projectId: string };
-
 // Validate the visitor binding before mounting either shared surface.
-export default function PublicProjectSession(props: Props) {
+export default function PublicProjectSession(props: AppProps) {
   const {
     options,
     clientSecret,
     isClientSecretInitializing,
     organizationId,
     resolvedXpertId,
-    projectId,
   } = props;
   const { t } = useChatkitTranslation();
   const locale = options?.locale ?? getLanguage();
@@ -30,8 +27,10 @@ export default function PublicProjectSession(props: Props) {
     if (options?.locale) setLanguage(options.locale);
   }, [options?.locale]);
 
-  const apiUrl = options?.api.apiUrl?.trim();
-  const hostId = options?.api.xpertId?.trim() || resolvedXpertId;
+  const api = options?.api;
+  const projectId = api && 'projectId' in api ? api.projectId : undefined;
+  const apiUrl = api?.apiUrl?.trim();
+  const hostId = api?.xpertId?.trim() || resolvedXpertId;
   if (isClientSecretInitializing)
     return <p role="status">{t('workbench.loadingView')}</p>;
   if (
@@ -76,7 +75,7 @@ function ProjectRuntime({
   locale,
   clientSecret,
   getClientSecret,
-}: Pick<Props, 'clientSecret' | 'getClientSecret'> & {
+}: Pick<AppProps, 'clientSecret' | 'getClientSecret'> & {
   scope: Pick<
     ReadOnlyWorkbenchRuntime,
     'apiUrl' | 'organizationId' | 'assistantId' | 'projectId'

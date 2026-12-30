@@ -430,7 +430,7 @@ type HostedApiConfig = {
 
   xpertId?: string;
 
-  /** Platform Chat Project used for conversations and workspace files. */
+  /** Project scope for conversations, workspace files and workbench views. */
   projectId?: string;
 };
 
@@ -577,10 +577,10 @@ export type ChatKitWorkbenchNavigation = {
 
 export type ChatKitWorkbenchOptions = {
   /**
-   * Show authorized views, previews and shared history without starting a live chat.
-   * getClientSecret must return a project-scoped visitor credential with organizationId.
+   * Show authorized views and shared history for api.projectId without starting chat.
+   * Requires a scoped visitor credential with organizationId. Defaults to false.
    */
-  publicProjectId?: string;
+  readOnly?: boolean;
   /** Public entry URL for resource links. May contain {projectId}; never include secrets or a private thread. */
   linkBaseUrl?: string;
   /**

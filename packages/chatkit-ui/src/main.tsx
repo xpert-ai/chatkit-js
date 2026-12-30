@@ -71,18 +71,20 @@ const AppContainer = () => {
   const [options, setOptions] = React.useState<ChatKitOptions | null>(
     initialOptions,
   );
-  const binding = React.useRef(initialOptions?.workbench?.publicProjectId);
+  const wasReadOnly = React.useRef(
+    initialOptions?.workbench?.readOnly === true,
+  );
   const parent = useParentMessenger({
     onSetOptions(next) {
-      const project = next?.workbench?.publicProjectId;
-      if (project !== undefined || binding.current !== undefined) {
+      const readOnly = next?.workbench?.readOnly === true;
+      if (readOnly || wasReadOnly.current) {
         // A lazy-import retry reloads just this document. Never boot the previous chat or Project.
         const url = new URL(window.location.href);
         url.searchParams.delete('clientSecret');
         url.hash = encodeBase64({ ...initialFrameParams, options: next });
         window.history.replaceState(window.history.state, '', url);
       }
-      binding.current = project;
+      wasReadOnly.current = readOnly;
       setOptions(next);
     },
   });

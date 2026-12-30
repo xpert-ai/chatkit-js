@@ -3,12 +3,12 @@ import { type createRemoteTheme, withInitialRemoteTheme } from './remote-theme';
 
 export function RemoteViewDocument({
   html,
-  publicReadOnly,
+  readOnly,
   theme,
   ...props
 }: React.ComponentPropsWithRef<'iframe'> & {
   html: string;
-  publicReadOnly: boolean;
+  readOnly: boolean;
   theme: ReturnType<typeof createRemoteTheme>;
 }) {
   // Keyed by instanceId. Rewriting srcDoc on a live theme change would
@@ -20,7 +20,7 @@ export function RemoteViewDocument({
       {...props}
       srcDoc={srcDoc}
       sandbox={
-        publicReadOnly
+        readOnly
           ? 'allow-scripts'
           : 'allow-downloads allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-scripts'
       }

@@ -31,12 +31,11 @@ const PublicProjectSession = React.lazy(() =>
 );
 
 export function App(props: AppProps) {
-  const projectId = props.options?.workbench?.publicProjectId;
-  if (projectId !== undefined) {
+  if (props.options?.workbench?.readOnly === true) {
     return (
       <ThemeProvider theme={props.options?.theme}>
         <React.Suspense fallback={null}>
-          <PublicProjectSession {...props} projectId={projectId} />
+          <PublicProjectSession {...props} />
         </React.Suspense>
       </ThemeProvider>
     );

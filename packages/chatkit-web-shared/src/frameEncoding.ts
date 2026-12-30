@@ -30,11 +30,12 @@ export function readOnlyFrameOptions({
   api, workbench, locale, theme, sessionKey,
 }: ChatKitOptions) {
   return {
-    api: { apiUrl: api.apiUrl, xpertId: api.xpertId },
-    workbench: {
-      enabled: workbench?.enabled,
-      publicProjectId: workbench?.publicProjectId,
+    api: {
+      apiUrl: api.apiUrl,
+      xpertId: api.xpertId,
+      projectId: 'projectId' in api ? api.projectId : undefined,
     },
+    workbench: { enabled: workbench?.enabled, readOnly: true },
     locale,
     theme,
     sessionKey,
