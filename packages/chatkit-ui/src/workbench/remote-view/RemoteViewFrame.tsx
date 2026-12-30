@@ -333,7 +333,7 @@ function Frame({
     void exactManifest
       .then(async (current) => {
         if (controller.signal.aborted) return null;
-        if (!acceptsFrameManifest(current, listedManifest.key, publicReadOnly))
+        if (!acceptsFrameManifest(current, listedManifest, publicReadOnly))
           throw new Error(t('workbench.entryUnavailable'));
         const entry = await viewHosts.getRemoteComponentEntry(
           'agent',
@@ -599,6 +599,11 @@ function Frame({
 
       if (
         publicReadOnly &&
+        !(message.type === 'requestFileAccess' &&
+          message.purpose === 'preview' &&
+          runtimeScope?.projectId &&
+          readRequiredString(message.targetId) &&
+          manifest.fileAccess?.purposes.includes('preview')) &&
         message.type !== 'requestData' &&
         message.type !== 'resize' &&
         message.type !== 'notify'

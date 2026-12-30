@@ -17,6 +17,29 @@ import {
   getContentWindow,
 } from './remote-view/RemoteViewFrame.test-fixture';
 
+const projects = {
+  listPublicConversations: vi.fn(),
+  getPublicConversation: vi.fn(),
+};
+const directory = {
+  assistantName: 'Procurement',
+  projectName: 'Sample project',
+  historyAvailable: true,
+  items: [
+    {
+      id: 'first',
+      title: 'Order review',
+      kind: 'conversation',
+      updatedAt: '2026-12-29T08:00:00Z',
+    },
+    {
+      id: 'second',
+      title: 'Read contract',
+      kind: 'task',
+      updatedAt: '2026-12-28T08:00:00Z',
+    },
+  ],
+};
 const chat = vi.hoisted(() => ({
   mount: vi.fn(() => null),
   sendCommand: vi.fn(),
@@ -30,13 +53,15 @@ vi.mock('./useWorkbenchNavigation', () => ({
   useWorkbenchNavigation: chat.navigate,
 }));
 vi.mock('../providers/stream/auth/useStreamCredentials', () => ({
-  useStreamCredentials: () => ({ client: mocks.client }),
+  useStreamCredentials: () => ({ client: { ...mocks.client, projects } }),
 }));
 vi.mock('../AppSurface', () => ({ default: () => null }));
 const apiUrl = 'https://example.test/api/ai';
 const key = workbenchLayoutKey(apiUrl, 'org', 'assistant');
 if (!key) throw new Error('Missing member layout key');
 const hosts = mocks.client.viewHosts;
+const frameTitle = (name: string) => (title: string, element: Element | null) =>
+  title === name && element instanceof HTMLIFrameElement;
 const view = (
   projectId: string,
   thread = 'private',
@@ -56,9 +81,21 @@ const view = (
 describe('Read-only public project entry', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    projects.listPublicConversations.mockResolvedValue(directory);
+    projects.getPublicConversation.mockResolvedValue({
+      messages: [
+        { role: 'human', text: 'Check this order' },
+        { role: 'ai', text: '**Checked**' },
+      ],
+    });
     localStorage.setItem(key, '{"open":false}');
     hosts.listSlotViews.mockResolvedValue([
-      { ...manifest, key: 'files', workbench: { openMode: 'on-demand' } },
+      {
+        ...manifest,
+        key: 'on-demand',
+        title: { en_US: 'Details' },
+        workbench: { openMode: 'on-demand' },
+      },
       manifest,
     ]);
     hosts.getManifest.mockResolvedValue(manifest);
@@ -69,13 +106,26 @@ describe('Read-only public project entry', () => {
   it('opens an authorized view independently of private history and leaves chat layout, files and events untouched', async () => {
     const { rerender } = render(view('one'));
     expect(chat.mount).not.toHaveBeenCalled();
-    const frame = await screen.findByTitle('Documents');
+    const frame = await screen.findByTitle(
+      frameTitle('Documents'),
+      {},
+      { timeout: 5000 },
+    );
     expect(frame).toHaveAttribute('sandbox', 'allow-scripts');
-    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getByRole('textbox')).toBeDisabled();
+    expect(await screen.findByText('Check this order')).toBeVisible();
+    expect(screen.getByText('Checked').tagName).toBe('STRONG');
+    expect(projects.getPublicConversation).toHaveBeenCalledWith(
+      'one',
+      'first',
+      {
+        signal: expect.any(AbortSignal),
+      },
+    );
     expect(screen.queryByText('Files')).toBeNull();
     expect(chat.navigate).not.toHaveBeenCalled();
     rerender(view('one', 'another-private-thread'));
-    expect(screen.getByTitle('Documents')).toBe(frame);
+    expect(screen.getByTitle(frameTitle('Documents'))).toBe(frame);
     expect(hosts.listSlotViews).toHaveBeenCalledTimes(1);
     for (const method of [
       hosts.listSlotViews,
@@ -92,14 +142,169 @@ describe('Read-only public project entry', () => {
     expect(hosts.createFileAccessSession).not.toHaveBeenCalled();
   });
 
+  it('changes conversations using the original history dialog, without a live thread or editing actions', async () => {
+    render(view('one'));
+    await screen.findByText('Checked');
+    expect(screen.getByRole('button', { name: 'Send message' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Message history' }));
+    expect(
+      screen.queryByRole('button', { name: /New chat|Delete|Rename|Share/ }),
+    ).toBeNull();
+    projects.getPublicConversation.mockResolvedValueOnce({
+      messages: [{ role: 'ai', text: 'Product details saved' }],
+      execution: {
+        startedAt: '2026-12-28T07:58:00Z',
+        completedAt: '2026-12-28T08:00:00Z',
+      },
+    });
+    fireEvent.click(await screen.findByText('Read contract'));
+    expect(await screen.findByText('Product details saved')).toBeVisible();
+    expect(screen.getByText('Execution summary')).toBeVisible();
+    expect(screen.queryByText('Checked')).toBeNull();
+    expect(projects.getPublicConversation).toHaveBeenLastCalledWith(
+      'one',
+      'second',
+      {
+        signal: expect.any(AbortSignal),
+      },
+    );
+    expect(chat.mount).not.toHaveBeenCalled();
+    expect(chat.sendCommand).not.toHaveBeenCalled();
+  });
+
+  it('distinguishes repeated task titles by local update time without using internal IDs', async () => {
+    projects.listPublicConversations.mockResolvedValue({
+      ...directory,
+      items: [
+        directory.items[1],
+        {
+          ...directory.items[1],
+          id: 'third',
+          updatedAt: '2026-12-28T08:01:00Z',
+        },
+      ],
+    });
+    render(view('one'));
+    fireEvent.click(
+      await screen.findByRole(
+        'button',
+        { name: 'Message history' },
+        { timeout: 5000 },
+      ),
+    );
+    const rows = await screen.findAllByRole('button', {
+      name: /^Read contract/,
+    });
+    const titles = rows.map((row) => row.getAttribute('aria-label'));
+    expect(titles).toHaveLength(2);
+    expect(new Set(titles).size).toBe(2);
+    expect(titles.join(' ')).not.toMatch(/second|third/);
+    fireEvent.click(rows[1]);
+    await waitFor(() =>
+      expect(projects.getPublicConversation).toHaveBeenLastCalledWith(
+        'one',
+        'third',
+        { signal: expect.any(AbortSignal) },
+      ),
+    );
+  });
+
+  it('keeps unshared history closed and ignores any entries returned without consent', async () => {
+    projects.listPublicConversations.mockResolvedValueOnce({
+      ...directory,
+      historyAvailable: false,
+    });
+    render(view('one'));
+    expect(
+      await screen.findByText('Conversation history is private.'),
+    ).toBeVisible();
+    expect(screen.queryByText('Order review')).toBeNull();
+    expect(projects.getPublicConversation).not.toHaveBeenCalled();
+    expect(
+      await screen.findByTitle(frameTitle('Documents')),
+    ).toBeInTheDocument();
+  });
+
+  it('hides the old transcript while rechecking consent on return to the tab', async () => {
+    render(view('one'));
+    await screen.findByText('Checked');
+    const firstRead = projects.getPublicConversation.mock.calls[0][2].signal;
+    let finish!: (value: typeof directory) => void;
+    projects.listPublicConversations.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    fireEvent(document, new Event('visibilitychange'));
+    expect(screen.queryByText('Checked')).toBeNull();
+    expect(firstRead.aborted).toBe(true);
+    expect(projects.listPublicConversations).toHaveBeenCalledTimes(2);
+    await act(async () => finish({ ...directory, historyAvailable: false }));
+    expect(
+      await screen.findByText('Conversation history is private.'),
+    ).toBeVisible();
+    expect(screen.queryByText('Order review')).toBeNull();
+    expect(projects.getPublicConversation).toHaveBeenCalledOnce();
+    expect(chat.mount).not.toHaveBeenCalled();
+  });
+
+  it('discards an old project response and handles an empty history separately from denial', async () => {
+    let finish!: (value: unknown) => void;
+    projects.getPublicConversation.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const { rerender } = render(view('one'));
+    await waitFor(() =>
+      expect(projects.getPublicConversation).toHaveBeenCalledOnce(),
+    );
+    const signal = projects.getPublicConversation.mock.calls[0][2].signal;
+    projects.listPublicConversations.mockResolvedValueOnce({
+      ...directory,
+      items: [],
+    });
+    rerender(view('two'));
+    expect(await screen.findByText('No conversations yet')).toBeVisible();
+    expect(signal.aborted).toBe(true);
+    await act(async () =>
+      finish({ messages: [{ role: 'ai', text: 'Stale' }] }),
+    );
+    expect(screen.queryByText('Stale')).toBeNull();
+    projects.listPublicConversations.mockRejectedValueOnce({ status: 403 });
+    rerender(view('three'));
+    expect(
+      await screen.findByText('You no longer have access to this history.'),
+    ).toBeVisible();
+    expect(chat.mount).not.toHaveBeenCalled();
+  });
+
+  it('requires an explicit click before opening an authorized on-demand tab', async () => {
+    render(view('one'));
+    const tab = await screen.findByRole('tab', { name: 'Details' });
+    await screen.findByTitle(frameTitle('Documents'));
+    expect(hosts.getManifest).toHaveBeenCalledTimes(1);
+    hosts.getManifest.mockResolvedValueOnce({
+      ...manifest,
+      key: 'on-demand',
+      title: { en_US: 'Details' },
+      workbench: { openMode: 'on-demand' },
+    });
+    fireEvent.click(tab);
+    await screen.findByTitle(frameTitle('Details'));
+    expect(hosts.getManifest).toHaveBeenCalledTimes(2);
+  });
+
   it('drops a previous project immediately and never falls back to chat while authorization fails', async () => {
     const { rerender } = render(view('one'));
-    const previous = await screen.findByTitle('Documents');
+    const previous = await screen.findByTitle(frameTitle('Documents'));
     hosts.listSlotViews.mockRejectedValueOnce(new Error('Denied'));
     rerender(view('two'));
     expect(previous).not.toBeInTheDocument();
     await screen.findByRole('alert');
-    expect(screen.queryByTitle('Documents')).toBeNull();
+    expect(screen.queryByTitle(frameTitle('Documents'))).toBeNull();
     expect(chat.mount).not.toHaveBeenCalled();
     expect(hosts.listSlotViews.mock.calls.at(-1)?.at(-1).runtimeScope).toEqual({
       projectId: 'two',
@@ -154,9 +359,10 @@ describe('Read-only public project entry', () => {
     },
   );
 
-  it('permits scoped data queries and rejects action, file and host commands even if a manifest advertises them', async () => {
+  it('permits scoped data and previews and rejects writes, downloads and host commands even if a manifest advertises them', async () => {
     const upload = {
       ...manifest,
+      fileAccess: { purposes: ['preview' as const, 'download' as const] },
       actions: [
         ...(manifest.actions ?? []),
         {
@@ -170,7 +376,7 @@ describe('Read-only public project entry', () => {
     hosts.listSlotViews.mockResolvedValue([upload]);
     hosts.getManifest.mockResolvedValue(upload);
     render(view('one'));
-    const iframe = await screen.findByTitle('Documents');
+    const iframe = await screen.findByTitle(frameTitle('Documents'));
     if (!(iframe instanceof HTMLIFrameElement))
       throw new Error('Missing document');
     const post = vi.spyOn(getContentWindow(iframe), 'postMessage');
@@ -179,7 +385,7 @@ describe('Read-only public project entry', () => {
       ([message]) => message.type === 'init',
     )?.[0];
     if (!init) throw new Error('Missing frame initialization message');
-    const send = (type: string) =>
+    const send = (type: string, purpose = 'download') =>
       dispatchFrameMessage(iframe, {
         channel: REMOTE_COMPONENT_CHANNEL,
         protocolVersion: 1,
@@ -196,7 +402,8 @@ describe('Read-only public project entry', () => {
         },
         query: { page: 2, selectionId: 'product-2', projectId: 'other' },
         fileKey: 'doc',
-        purpose: 'download',
+        purpose,
+        targetId: 'case-1',
         commandKey: 'assistant.context.set',
       });
     const blocked = [
@@ -206,7 +413,7 @@ describe('Read-only public project entry', () => {
       'invokeClientCommand',
     ];
     await act(async () => {
-      blocked.forEach(send);
+      blocked.forEach((type) => send(type));
       send('requestData');
     });
     await waitFor(() => expect(hosts.getData).toHaveBeenCalledTimes(1));
@@ -237,5 +444,29 @@ describe('Read-only public project entry', () => {
     ]) {
       expect(method).not.toHaveBeenCalled();
     }
+    const expiresAt = '2099-01-01T00:00:00Z';
+    hosts.revokeFileAccessSession.mockResolvedValue(undefined);
+    hosts.createFileAccessSession.mockResolvedValue({
+      sessionId: 's',
+      expiresAt,
+    });
+    hosts.createFileAccessGrant.mockResolvedValue({
+      url: '/preview',
+      expiresAt,
+      mimeType: 'application/pdf',
+      fileName: 'Manual.pdf',
+    });
+    hosts.readFileAccess.mockResolvedValue(
+      await new Response('%PDF-1.7', {
+        headers: { 'Content-Type': 'application/pdf' },
+      }).blob(),
+    );
+    await act(async () => send('requestFileAccess', 'preview'));
+    await waitFor(() => expect(hosts.readFileAccess).toHaveBeenCalledOnce());
+    expect(hosts.createFileAccessGrant.mock.calls[0][1]).toMatchObject({
+      fileKey: 'doc',
+      purpose: 'preview',
+      targetId: 'case-1',
+    });
   });
 });

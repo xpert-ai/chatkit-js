@@ -110,6 +110,18 @@
     "forbidden": "你沒有存取此資源的權限。"
   },
   "workbench": {
+    "publicHistory": {
+      "locked": "唯讀模式，無法傳送訊息",
+      "private": "此專案未公開對話紀錄。",
+      "denied": "你已無權查看這些紀錄。",
+      "task": "執行紀錄 {{number}}",
+      "summary": "執行摘要",
+      "start": "開始時間",
+      "end": "結束時間",
+      "browse": "瀏覽此專案的歷史對話和執行摘要。",
+      "open": "開啟工作台",
+      "noMessages": "這次執行沒有可公開的回覆。"
+    },
     "office": {
       "previous": "上一頁",
       "next": "下一頁",

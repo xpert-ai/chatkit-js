@@ -41,6 +41,30 @@ const test = base.extend({
             json: { message: 'Rejected for fixture' },
           });
         }
+        if (url.pathname.endsWith('/public-conversations')) {
+          const project = url.pathname.split('/').at(-2);
+          return route.fulfill({
+            json: {
+              projectName: project,
+              assistantName: 'Public assistant',
+              historyAvailable: true,
+              items: [
+                {
+                  id: project,
+                  title: 'Project ' + project,
+                  kind: 'conversation',
+                  updatedAt: '2026-12-29T08:00:00Z',
+                },
+              ],
+            },
+          });
+        }
+        if (url.pathname.includes('/public-conversations/')) {
+          const project = url.pathname.split('/').at(-2);
+          return route.fulfill({
+            json: { messages: [{ role: 'ai', text: 'Read only ' + project }] },
+          });
+        }
         const controlBranch = url.pathname.match(
           /\/threads\/(branch-[ab])\/control-view$/,
         )?.[1];
@@ -203,7 +227,8 @@ test('keeps only the selected display project across iframe reloads', async ({
       });
     }, project);
     expect((await opened).headers()['x-xpert-view-project-id']).toBe(project);
-    await expect(editor).toHaveCount(0);
+    await expect(editor).toBeDisabled();
+    await expect(shell.getByText('Read only ' + project)).toBeVisible();
     const frame = page
       .frames()
       .find((item) => item.parentFrame() === page.mainFrame());
@@ -228,7 +253,8 @@ test('keeps only the selected display project across iframe reloads', async ({
     await frame.evaluate(() => window.location.reload());
     expect((await reloaded).headers()['x-xpert-view-project-id']).toBe(project);
     await expect(shell.getByRole('alert')).toBeVisible();
-    await expect(editor).toHaveCount(0);
+    await expect(editor).toBeDisabled();
+    await expect(shell.getByText('Read only ' + project)).toBeVisible();
     page.off('request', watch);
     expect(chatRequests).toEqual([]);
   }

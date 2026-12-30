@@ -79,6 +79,18 @@
         "Continue": "Continue"
     },
     "workbench": {
+        "publicHistory": {
+            "locked": "Read only. You can't send messages.",
+            "private": "Conversation history is private.",
+            "denied": "You no longer have access to this history.",
+            "task": "Task {{number}}",
+            "summary": "Execution summary",
+            "start": "Started",
+            "end": "Ended",
+            "browse": "Browse conversations and task summaries for this project.",
+            "open": "Show workbench",
+            "noMessages": "This task has no public response."
+        },
         "composer": {
             "shortcuts": "Shortcuts",
             "search": "Search commands or examples",
