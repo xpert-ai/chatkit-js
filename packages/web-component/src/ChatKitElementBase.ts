@@ -4,6 +4,7 @@ import type { ChatKitMessageFocusRequest } from '@xpert-ai/chatkit-types';
 import {
   createSecureChannelId,
   encodeBase64,
+  FrameSession,
 } from '@xpert-ai/chatkit-web-shared';
 
 import { WindowDragOverlay } from './WindowDragOverlay';
@@ -35,8 +36,7 @@ import type {
   ChatKitReq,
   UserMessageContent,
 } from '@xpert-ai/chatkit-web-shared';
-import { getCapabilities } from '@xpert-ai/chatkit-web-shared';
-import type { Capabilities, Capability } from '@xpert-ai/chatkit-web-shared';
+import type { Capability } from '@xpert-ai/chatkit-web-shared';
 import {
   IntegrationError,
   fromPossibleFrameSafeError,
@@ -64,6 +64,10 @@ export function requireCommandCapability<
   const command = String(context.name);
   return function (this: This, ...args: Args) {
     if (!this.capabilities.commands.has(command as Capability.Command)) {
+      if (this.capabilities.commandDenial)
+        return Promise.reject(
+          new IntegrationError(this.capabilities.commandDenial),
+        );
       throw new IntegrationError(
         `ChatKit command "${String(command)}" is not available for the "${this.profile}" profile.`,
       );
@@ -94,10 +98,11 @@ interface ChatKitBaseElementEventMap {
 
 export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
   protected profile: ChatKitProfile;
-  protected capabilities: Capabilities;
+  protected capabilities: ReturnType<FrameSession['capabilities']>;
   protected abstract sanitizeOptions(options: TRawOptions): ChatKitOptions;
 
   #opts?: ChatKitOptions;
+  #session = new FrameSession();
   #frameUrl?: string;
   #frame?: HTMLIFrameElement;
   #wrapper?: HTMLDivElement;
@@ -127,6 +132,7 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
   #channelId = createSecureChannelId();
 
   #messenger = new ChatFrameMessenger({
+    canReceiveCommand: this.#session.canReceiveCommand,
     channelId: this.#channelId ?? undefined,
     fetch: ((...args) => {
       const customFetch =
@@ -307,7 +313,10 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
           );
         }
 
-        return this.#opts.api.getClientSecret(currentClientSecret ?? null);
+        return this.#session.resolveCredential(
+          this.#opts.api.getClientSecret,
+          currentClientSecret ?? null,
+        );
       },
       onAddMetadataToRequest: ({
         op,
@@ -342,12 +351,12 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
   constructor({ profile }: { profile: ChatKitProfile }) {
     super();
     this.profile = profile;
-    this.capabilities = getCapabilities(profile);
+    this.capabilities = this.#session.capabilities(profile);
   }
 
   protected setProfile(profile: ChatKitProfile) {
     this.profile = profile;
-    this.capabilities = getCapabilities(profile);
+    this.capabilities = this.#session.capabilities(profile);
   }
 
   #emitAndThrow(error: Error): never {
@@ -426,16 +435,29 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
   }
 
   #innerOptions(options: ChatKitOptions): ChatKitInnerOptions {
-    return removeMethods({
-      ...options,
-      pet: this.#effectivePet(options),
-    }) as ChatKitInnerOptions;
+    return removeMethods(
+      this.#session.frameOptions(options, this.#effectivePet(options)),
+    ) as ChatKitInnerOptions;
   }
 
   #updateFrameOptions() {
-    this.#loaded.then(() => {
-      if (this.#opts)
-        this.#messenger.commands.setOptions(this.#innerOptions(this.#opts));
+    const options = this.#opts;
+    this.#loaded.then(async () => {
+      if (!options || options !== this.#opts) return;
+      try {
+        await this.#messenger.commands.setOptions(this.#innerOptions(options));
+        if (this.#opts === options) {
+          this.#session.acknowledge();
+          this.#frame?.style.removeProperty('visibility');
+        }
+      } catch (error) {
+        // A refused transition must not reveal the previous document.
+        if (this.#opts === options) {
+          this.dispatchEvent(
+            new CustomEvent('chatkit.error', { detail: { error } }),
+          );
+        }
+      }
     });
   }
 
@@ -836,6 +858,7 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
       this.#opts?.header?.rightAction?.onClick();
     });
     this.#messenger.on('public_event', ([event, data]) => {
+      if (!this.capabilities.events.has(event)) return;
       if (event === 'log') {
         const payload = parseThreadSummaryLogPayload(data);
         if (payload) {
@@ -849,7 +872,6 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
         this.#petOverlay.setThreadSummaryStatus('completed');
       }
 
-      if (!this.capabilities.events.has(event)) return;
       if (event === 'error' && 'error' in data) {
         // Custom error handling to convert frame-safe errors back into real Errors
         const error = fromPossibleFrameSafeError(data.error);
@@ -866,12 +888,14 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
       this.dispatchEvent(new CustomEvent(`chatkit.${event}`, { detail: data }));
     });
     this.#messenger.on('pet_state_change', (data) => {
+      if (!this.capabilities.allowPet) return;
       const payload = parsePetStateChangePayload(data);
       if (payload) {
         this.#petOverlay.setState(payload.state);
       }
     });
     this.#messenger.on('pet_options_change', (data) => {
+      if (!this.capabilities.allowPet) return;
       const payload = parsePetOptionsChangePayload(data);
       if (payload) {
         if (!this.#petClosedByContextMenu || payload.pet === null) {
@@ -933,6 +957,7 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
       return;
     }
     this.#initialized = true;
+    this.#session.acknowledge();
     this.#setOptionsDataAttributes(this.#opts);
     const frameURL = new URL(this.#getFrameUrl(), window.location.origin);
     this.#messenger.setTargetOrigin(frameURL.origin);
@@ -961,8 +986,18 @@ export abstract class ChatKitElementBase<TRawOptions> extends HTMLElement {
     this.#petOverlay.destroy();
   }
 
-  protected applySanitizedOptions(newOptions: ChatKitOptions) {
+  protected applySanitizedOptions(input: ChatKitOptions) {
+    const {
+      options: newOptions,
+      changed,
+      conceal,
+    } = this.#session.configure(input);
+    if (changed) this.setProfile(this.profile);
+    if (!this.capabilities.allowPet) this.#petOverlay.setThreadSummary(null);
+    if (conceal && this.#initialized && this.#frame)
+      this.#frame.style.visibility = 'hidden';
     const sessionChanged =
+      changed ||
       this.#opts?.sessionKey !== newOptions.sessionKey ||
       this.#opts?.api.xpertId !== newOptions.api.xpertId ||
       this.#getDisplayMode() !== this.#getDisplayMode(newOptions);

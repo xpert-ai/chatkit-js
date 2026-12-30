@@ -11,6 +11,7 @@ export * from './activity-presentation.js';
 export * from './widget-action.js';
 export * from './thread-reference.js';
 export * from './options.js';
+export * from './session-options.js';
 export * from './assistant-appearance.js';
 export * from './assistant-model-error.js';
 export * from './group-project-error.js';

@@ -3,7 +3,7 @@ import { failStartupImport, StartupBoundary } from './StartupBoundary';
 import ReactDOM from 'react-dom/client';
 import { NuqsAdapter } from 'nuqs/adapters/react';
 import type { ChatKitOptions } from '@xpert-ai/chatkit-types';
-import { decodeBase64 } from '@xpert-ai/chatkit-web-shared';
+import { decodeBase64, encodeBase64 } from '@xpert-ai/chatkit-web-shared';
 
 import { HostedApp } from './HostedApp';
 import './index.css';
@@ -22,6 +22,8 @@ const SharedConversationFrame = React.lazy(async () => ({
  * Decode base64 options from URL hash
  */
 type ChatKitFrameUrlParams = {
+  referrer?: string;
+  profile?: string;
   channelId?: string;
   options?: ChatKitOptions;
 };
@@ -42,6 +44,8 @@ function decodeFrameParamsFromUrl(): ChatKitFrameUrlParams {
           ? params.channelId
           : undefined,
       options: params?.options,
+      referrer: params?.referrer,
+      profile: params?.profile,
     };
   } catch (error) {
     console.warn('[chatkit-ui] Failed to decode options from URL hash:', error);
@@ -67,7 +71,23 @@ const AppContainer = () => {
   const [options, setOptions] = React.useState<ChatKitOptions | null>(
     initialOptions,
   );
-  const parent = useParentMessenger({ onSetOptions: setOptions });
+  const wasReadOnly = React.useRef(
+    initialOptions?.workbench?.readOnly === true,
+  );
+  const parent = useParentMessenger({
+    onSetOptions(next) {
+      const readOnly = next?.workbench?.readOnly === true;
+      if (readOnly || wasReadOnly.current) {
+        // A lazy-import retry reloads just this document. Never boot the previous chat or Project.
+        const url = new URL(window.location.href);
+        url.searchParams.delete('clientSecret');
+        url.hash = encodeBase64({ ...initialFrameParams, options: next });
+        window.history.replaceState(window.history.state, '', url);
+      }
+      wasReadOnly.current = readOnly;
+      setOptions(next);
+    },
+  });
   return (
     <HostedApp
       options={options}

@@ -6,14 +6,22 @@ import type {
   OuterEvents,
 } from "@xpert-ai/chatkit-web-shared"
 
-export class ChatFrameMessenger extends BaseMessenger<
+const HostMessenger = BaseMessenger<
   OuterCommands,
   InnerCommands,
   OuterEvents,
   InnerEvents
-> {
-  // Messenger running in outer can always handle commands coming from inner
-  canReceiveCommand(_: string) {
-    return true
+>
+
+export class ChatFrameMessenger extends HostMessenger {
+  readonly canReceiveCommand: (command: string) => boolean
+
+  constructor(
+    options: ConstructorParameters<typeof HostMessenger>[0] & {
+      canReceiveCommand: (command: string) => boolean
+    },
+  ) {
+    super(options)
+    this.canReceiveCommand = options.canReceiveCommand
   }
 }

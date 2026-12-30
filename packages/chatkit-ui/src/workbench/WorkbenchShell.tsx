@@ -1,5 +1,6 @@
 import { projectNavigation } from './shell/commands/project-navigation';
-import { useWorkbenchWidth } from './shell/useWorkbenchWidth';
+import { useWorkbenchSurface } from './shell/layout/useWorkbenchSurface';
+import { ReadOnlyPanel } from './shell/ReadOnlyPanel';
 import { useBackgroundTasks } from './agent-runs/useBackgroundTasks';
 import { BACKGROUND_TASKS_VIEW_KEY } from './agent-runs/background-task';
 import { openNativeTool } from './shell/open-native-tool';
@@ -14,7 +15,11 @@ import {
 import { EditorLifecycleContext, useEditorLifecycle } from './editors/context';
 import { useEditorTabClose } from './editors/useEditorTabClose';
 import { useWorkbenchFeedback } from './shell/useWorkbenchFeedback';
-import { useWorkbenchRuntime, type WorkbenchRuntime } from './WorkbenchRuntime';
+import {
+  useWorkbenchRuntime,
+  type WorkbenchRuntime,
+  type ReadOnlyWorkbenchRuntime,
+} from './WorkbenchRuntime';
 import { useGroupExecutionRecord } from './group/useGroupExecutionRecord';
 import { useWorkbenchEntryNavigation } from './shell/useWorkbenchEntryNavigation';
 import { useWorkbenchScopeReset } from './shell/useWorkbenchScopeReset';
@@ -25,22 +30,21 @@ import {
 } from './resource-cards/useResourceCardActions';
 import { useMessageFocus } from './useMessageFocus';
 import { workbenchPreviewActions } from './shell/preview-actions';
-import type {
-  XpertViewQuery,
-  XpertViewRuntimeScopeInput,
-} from '@xpert-ai/xpert-sdk';
+import type { XpertViewQuery } from '@xpert-ai/xpert-sdk';
 import * as React from 'react';
 import { useParentMessenger } from '../hooks/useParentMessenger';
 import { useChatkitTranslation } from '../i18n/useChatkitTranslation';
 import { useStreamContext } from '../providers/Stream';
-import type { WorkbenchContextValue } from './context';
+import {
+  disabledWorkbenchContext,
+  type WorkbenchContextValue,
+} from './context';
 import { useOutputResourceActions } from './artifact-preview/useOutputResourceActions';
 import {
   agentRunScope,
   EXTERNAL_ASSISTANTS_VIEW_KEY,
 } from './external-assistant/external-assistant-runs';
 import { useWorkbenchHostEvent } from './shell/useWorkbenchHostEvent';
-import { workbenchLayoutKey } from './layout-storage';
 import { useNativeWorkbench } from './native/useNativeWorkbench';
 import { getErrorMessage } from './shell/commands/request-context';
 import type {
@@ -51,10 +55,7 @@ import { useExecutionFocus } from './useExecutionFocus';
 import { useInitialLoading } from './useInitialLoading';
 import { useLocalExecutionNavigation } from './useLocalExecutionNavigation';
 import { useWorkbenchViewNavigation } from './useHostedWorkbenchNavigation';
-import { useWorkbenchLayout } from './useWorkbenchLayout';
 import { isWorkbenchNewTab, useWorkbenchPages } from './useWorkbenchPages';
-import { useWorkbenchPanelHost } from './useWorkbenchPanelHost';
-import { useWorkbenchResize } from './useWorkbenchResize';
 import { useWorkbenchViews } from './useWorkbenchViews';
 import { useWorkbenchViewTabs } from './useWorkbenchViewTabs';
 import { MAIN_CHAT_VIEW_KEY, WorkbenchPanel } from './WorkbenchPanel';
@@ -80,6 +81,56 @@ function PrivateWorkbenchShell(props: WorkbenchShellProps) {
   return <WorkbenchContent {...props} stream={useStreamContext()} />;
 }
 function WorkbenchContent({
+  stream,
+  ...props
+}: WorkbenchShellProps & {
+  stream: WorkbenchRuntime | ReadOnlyWorkbenchRuntime;
+}) {
+  const surface = useWorkbenchSurface(stream);
+  const [visible, setVisible] = React.useState<boolean>();
+  if (!stream.readOnly)
+    return (
+      <InteractiveWorkbench {...props} stream={stream} surface={surface} />
+    );
+
+  // Use the same shell without mounting editor, command or member preference hooks.
+  const open = visible ?? !surface.isNarrow;
+  const close = () => {
+    setVisible(false);
+    surface.layout.setExpanded(false);
+  };
+  const inPanel = open && surface.layout.expanded && !surface.isNarrow;
+  return (
+    <WorkbenchShellLayout
+      surface={surface}
+      contextValue={{
+        ...disabledWorkbenchContext,
+        enabled: true,
+        available: true,
+        open,
+        toggle: () => (open ? close() : setVisible(true)),
+      }}
+      open={open}
+      closeWorkbench={close}
+      mainChatInWorkbench={inPanel}
+      keepPanelMounted
+      chat={props.children}
+      panel={
+        <ReadOnlyPanel
+          runtime={stream}
+          surface={surface}
+          locale={props.locale}
+          visible={open}
+          onClose={close}
+          mainChatHost={inPanel ? surface.chatHost.attach : undefined}
+        />
+      }
+    />
+  );
+}
+
+function InteractiveWorkbench({
+  surface,
   options,
   locale,
   children,
@@ -89,7 +140,19 @@ function WorkbenchContent({
   projectCreation,
   initializing = false,
   stream,
-}: WorkbenchShellProps & { stream: WorkbenchRuntime }) {
+}: WorkbenchShellProps & {
+  stream: WorkbenchRuntime;
+  surface: ReturnType<typeof useWorkbenchSurface>;
+}) {
+  const {
+    runtimeScope,
+    rootRef,
+    containerWidth,
+    isNarrow,
+    layoutKey,
+    viewScopeKey,
+    chatHost,
+  } = surface;
   const { t } = useChatkitTranslation();
   const editors = useEditorLifecycle();
   useParentMessenger({ onPrepareLeave: () => editors.prepare() });
@@ -127,16 +190,6 @@ function WorkbenchContent({
 
   const authenticated = stream.authenticated ?? Boolean(stream.apiKey?.trim());
   const viewHosts = stream.client.viewHosts;
-  const runtimeScope = React.useMemo<XpertViewRuntimeScopeInput>(
-    () => ({
-      projectId: stream.projectId ?? null,
-      conversationId: stream.conversationId ?? null,
-    }),
-    [stream.projectId, stream.conversationId],
-  );
-
-  const rootRef = React.useRef<HTMLDivElement>(null);
-  const containerWidth = useWorkbenchWidth(rootRef);
   const [activeViewKey, setActiveViewKey] = React.useState<string | null>(null);
   const [viewQueries, setViewQueries] = React.useState<
     Record<string, XpertViewQuery>
@@ -156,20 +209,6 @@ function WorkbenchContent({
   const contextsRef = React.useRef(
     new Map<string, WorkbenchAssistantContext>(),
   );
-
-  const isNarrow = containerWidth > 0 && containerWidth < NARROW_BREAKPOINT;
-  const layoutKey = workbenchLayoutKey(
-    stream.apiUrl,
-    stream.organizationId,
-    stream.assistantId,
-  );
-
-  const viewScopeKey = JSON.stringify([
-    layoutKey,
-    runtimeScope.projectId,
-    runtimeScope.conversationId,
-    stream.group?.id,
-  ]);
 
   const startPageScope = JSON.stringify([
     layoutKey,
@@ -239,14 +278,10 @@ function WorkbenchContent({
     expanded,
     restoring,
     completeRestoration,
-    resolvedPanelWidth,
-    workbenchSide,
-    swapSides,
     setOpen,
     setExpanded,
-    setPanelWidth,
     dismiss,
-  } = useWorkbenchLayout(layoutKey, containerWidth, isNarrow);
+  } = surface.layout;
 
   const background = useBackgroundTasks(
     stream,
@@ -785,18 +820,6 @@ function WorkbenchContent({
     ],
   );
 
-  const { resizing, startResize } = useWorkbenchResize({
-    rootRef,
-    isNarrow,
-    resolvedPanelWidth,
-    open,
-    expanded,
-    workbenchSide,
-    setPanelWidth,
-    setExpanded,
-  });
-
-  const chatHost = useWorkbenchPanelHost();
   const chat = (
     <div
       data-chatkit-chat-panel=""
@@ -808,6 +831,12 @@ function WorkbenchContent({
     </div>
   );
 
+  const afterTabClose = (key: string) => {
+    if (activeViewKey !== key) return;
+    const next = adjacentTab(key);
+    setActiveViewKey(next);
+    if (!next) closeWorkbench();
+  };
   const panel = (
     <WorkbenchPanel
       onOpenProject={contextValue.openProject}
@@ -832,11 +861,7 @@ function WorkbenchContent({
       onOpenNativeFile={openWorkspaceFile}
       onCloseNative={(key) => {
         const closed = native.requestClose(key);
-        if (closed && activeViewKey === key) {
-          const next = adjacentTab(key);
-          setActiveViewKey(next);
-          if (!next) closeWorkbench();
-        }
+        if (closed) afterTabClose(key);
         return closed;
       }}
       visible={open}
@@ -851,11 +876,7 @@ function WorkbenchContent({
       onNewTab={createNewTab}
       onCloseNewTab={(key) => {
         closeNewTab(key);
-        if (activeViewKey === key) {
-          const next = adjacentTab(key);
-          setActiveViewKey(next);
-          if (!next) closeWorkbench();
-        }
+        afterTabClose(key);
       }}
       onNavigateNewTab={(tabKey, viewKey) => {
         if (!menuViews.some((view) => view.key === viewKey)) return;
@@ -874,11 +895,7 @@ function WorkbenchContent({
       }}
       onClosePreview={(key) => {
         removePreview(key);
-        if (activeViewKey === key) {
-          const next = adjacentTab(key);
-          setActiveViewKey(next);
-          if (!next) closeWorkbench();
-        }
+        afterTabClose(key);
       }}
       views={scopedViews}
       availableViews={menuViews}
@@ -890,11 +907,7 @@ function WorkbenchContent({
       background={background}
       onCloseBackground={() => {
         background.close();
-        if (activeViewKey === BACKGROUND_TASKS_VIEW_KEY) {
-          const next = adjacentTab(BACKGROUND_TASKS_VIEW_KEY);
-          setActiveViewKey(next);
-          if (!next) closeWorkbench();
-        }
+        afterTabClose(BACKGROUND_TASKS_VIEW_KEY);
       }}
       externalViewOpen={externalViewOpen}
       externalRuns={externalRuns}
@@ -910,11 +923,7 @@ function WorkbenchContent({
       onCloseExternal={() => {
         groupRecord.select(null);
         setExternalSession(null);
-        if (activeViewKey === EXTERNAL_ASSISTANTS_VIEW_KEY) {
-          const next = adjacentTab(EXTERNAL_ASSISTANTS_VIEW_KEY);
-          setActiveViewKey(next);
-          if (!next) closeWorkbench();
-        }
+        afterTabClose(EXTERNAL_ASSISTANTS_VIEW_KEY);
       }}
       options={options}
       stream={stream}
@@ -954,35 +963,20 @@ function WorkbenchContent({
         >
           <WorkbenchShellLayout
             contextValue={contextValue}
-            rootRef={rootRef}
-            isNarrow={isNarrow}
-            workbenchSide={workbenchSide}
+            surface={surface}
             initialLoading={initialLoading}
-            t={t}
             notification={notification}
             open={open}
             setNotification={setNotification}
-            resizing={resizing}
             mainChatInWorkbench={mainChatInWorkbench}
-            chatHost={chatHost}
             chat={chat}
-            keepSideChatsMounted={sideChats.sessions.some(
-              (session) => session.visited,
-            )}
-            externalViewOpen={externalViewOpen}
-            expanded={expanded}
-            containerWidth={containerWidth}
-            resolvedPanelWidth={resolvedPanelWidth}
-            startResize={startResize}
-            setPanelWidth={setPanelWidth}
-            setExpanded={setExpanded}
-            swapSides={swapSides}
+            keepPanelMounted={
+              externalViewOpen ||
+              sideChats.sessions.some((session) => session.visited)
+            }
             closeWorkbench={closeWorkbench}
             panel={panel}
-            native={native}
-            activeViewKey={activeViewKey}
-            adjacentTab={adjacentTab}
-            setActiveViewKey={setActiveViewKey}
+            editor={{ native, afterTabClose }}
           />
         </WorkbenchChatProvider>
       </ResourceCardContext.Provider>

@@ -1,3 +1,5 @@
+import type { ChatKitOptions } from "@xpert-ai/chatkit-types"
+
 const toUrlBase64 = (bin: string) =>
   btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
 
@@ -21,4 +23,22 @@ export const decodeBase64 = <T = unknown>(b64: string): T => {
   const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0))
   const json = new TextDecoder().decode(bytes)
   return JSON.parse(json) as T
+}
+
+/** Only presentation and session coordinates may cross into a read-only frame. */
+export function readOnlyFrameOptions({
+  api, workbench, locale, theme, sessionKey,
+}: ChatKitOptions) {
+  return {
+    api: {
+      apiUrl: api.apiUrl,
+      xpertId: api.xpertId,
+      projectId: 'projectId' in api ? api.projectId : undefined,
+    },
+    workbench: { enabled: workbench?.enabled, readOnly: true },
+    locale,
+    theme,
+    sessionKey,
+    pet: false,
+  }
 }

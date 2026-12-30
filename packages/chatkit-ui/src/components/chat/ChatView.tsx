@@ -2,7 +2,11 @@ import { ChatLayout, ChatComposerDock } from './ChatLayout';
 import { ChatHeader } from './header/ChatHeader';
 import { ChatTranscript } from './messages/ChatTranscript';
 import { ChatComposerForm } from './composer/ChatComposerForm';
-import type { ChatViewModel } from './ChatViewModel';
+import { ArrowUp } from '@xpert-ai/chatkit-primitives/components/ui/icons';
+import { ComposerSurface } from './composer/ComposerSurface';
+import { ToolbarButton } from '../ui/toolbar-button';
+import { useChatkitTranslation } from '../../i18n/useChatkitTranslation';
+import type { ChatViewModel, ReadonlyChatViewModel } from './ChatViewModel';
 import {
   usePublishWorkbenchChat,
   useWorkbenchChat,
@@ -12,21 +16,31 @@ export function ChatView({
   view,
   surface,
 }: {
-  view: ChatViewModel;
+  view: ChatViewModel | ReadonlyChatViewModel;
   surface?: 'main' | 'side';
 }) {
+  const live = view.readOnly ? undefined : view;
   const workbench = useWorkbenchChat();
   usePublishWorkbenchChat(
-    surface !== 'side' && view.workbench
-      ? { ...view.workbench, conversationMenu: view.header.conversationMenu }
+    surface !== 'side' && live?.workbench
+      ? { ...live.workbench, conversationMenu: view.header.conversationMenu }
       : undefined,
   );
   const presentation =
-    surface !== 'side' && workbench?.floating ? workbench.mode : undefined;
+    live && surface !== 'side' && workbench?.floating
+      ? workbench.mode
+      : undefined;
   const compact = presentation === 'compact' || presentation === 'minimized';
-  const centeredStart = view.transcript.isInitialComposer && !compact;
-  const transcript = <ChatTranscript {...view.transcript} hidden={compact} />;
-  const composerDock = (
+  const centeredStart =
+    !view.readOnly && view.transcript.isInitialComposer && !compact;
+  const transcript = view.readOnly ? (
+    view.transcript
+  ) : (
+    <ChatTranscript {...view.transcript} hidden={compact} />
+  );
+  const composerDock = view.readOnly ? (
+    <ReadonlyComposer />
+  ) : (
     <ChatComposerDock
       initial={view.transcript.isInitialComposer}
       style={view.transcript.chatColumnStyle}
@@ -45,9 +59,11 @@ export function ChatView({
   );
   return (
     <ChatLayout
-      {...view.layout}
+      {...(view.readOnly
+        ? { enabled: false, dropHint: '', dropTitle: '', onFiles: () => false }
+        : view.layout)}
       presentation={presentation}
-      scrollable={!centeredStart}
+      scrollable={!view.readOnly && !centeredStart}
     >
       <div
         data-window-drag-scope=""
@@ -59,9 +75,9 @@ export function ChatView({
         }
       >
         <ChatHeader {...view.header} />
-        {view.headerPresence}
+        {live?.headerPresence}
       </div>
-      {!compact && view.navigation}
+      {!compact && live?.navigation}
       <div
         data-slot="chatkit-empty-layout"
         className={
@@ -72,10 +88,44 @@ export function ChatView({
         style={centeredStart ? { marginTop: '-10rem' } : undefined}
       >
         {transcript}
-        {!compact && view.afterTranscript}
+        {!compact && live?.afterTranscript}
         {composerDock}
       </div>
-      {view.footer}
+      {live?.footer}
     </ChatLayout>
+  );
+}
+
+// An inactive surface has no form, editor, file input or submit handler.
+function ReadonlyComposer() {
+  const { t } = useChatkitTranslation();
+  const locked = t('workbench.publicHistory.locked');
+  return (
+    <ChatComposerDock>
+      <ComposerSurface
+        paddedBottom={false}
+        actions={
+          <div className="flex justify-end px-[var(--density-padding)] pb-[var(--density-gap)]">
+            <ToolbarButton
+              type="button"
+              disabled
+              aria-label={t('chat.send')}
+              className="bg-primary text-primary-foreground"
+            >
+              <ArrowUp />
+            </ToolbarButton>
+          </div>
+        }
+      >
+        <textarea
+          aria-label={locked}
+          placeholder={locked}
+          readOnly
+          disabled
+          rows={1}
+          className="block w-full resize-none bg-transparent px-[var(--density-padding)] py-[var(--density-gap)] text-sm placeholder:text-muted-foreground disabled:cursor-not-allowed"
+        />
+      </ComposerSurface>
+    </ChatComposerDock>
   );
 }

@@ -22,6 +22,7 @@ export function useHostCredentials({
   apiUrl,
   assistantId,
   projectId,
+  readOnly = false,
   groupId,
   sessionKey,
   isParentAvailable,
@@ -31,6 +32,7 @@ export function useHostCredentials({
   apiUrl?: string;
   assistantId?: string;
   projectId?: string;
+  readOnly?: boolean;
   groupId?: string;
   sessionKey?: string;
 }) {
@@ -40,6 +42,7 @@ export function useHostCredentials({
     groupId,
     sessionKey,
     projectId,
+    readOnly,
   ]);
   const initialBinding = useRef(binding);
   const [, render] = useReducer((revision: number) => revision + 1, 0);

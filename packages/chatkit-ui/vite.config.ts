@@ -6,6 +6,8 @@ import react from '@vitejs/plugin-react';
 import tsconfigPaths from 'vite-tsconfig-paths';
 
 export default defineConfig({
+  // The frame is served at both / and /chatkit/. Preload chunks and fonts beside the entry.
+  base: './',
   resolve: {
     alias: [
       // Pierre imports the full Shiki catalog from the root entry.

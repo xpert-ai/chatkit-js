@@ -26,7 +26,24 @@ export type AppProps = {
   getClientSecret?: () => Promise<ResolvedClientSecret>;
 };
 
-export function App({
+const PublicProjectSession = React.lazy(() =>
+  import('./workbench/PublicProjectSession').catch(failStartupImport),
+);
+
+export function App(props: AppProps) {
+  if (props.options?.workbench?.readOnly === true) {
+    return (
+      <ThemeProvider theme={props.options?.theme}>
+        <React.Suspense fallback={null}>
+          <PublicProjectSession {...props} />
+        </React.Suspense>
+      </ThemeProvider>
+    );
+  }
+  return <ConversationApp {...props} />;
+}
+
+function ConversationApp({
   clientSecret,
   organizationId,
   resolvedXpertId,

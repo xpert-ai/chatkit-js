@@ -2,7 +2,7 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { createServer, type ViteDevServer } from 'vite';
 
 let server: ViteDevServer;
@@ -249,10 +249,25 @@ test('shows a dismissible completion above the composer without moving it, and n
   });
 });
 
-async function freezeMotion(
-  locator: import('@playwright/test').Locator,
-  time: number,
-) {
+// Catch short transitions in the page before a Playwright round trip can miss
+// them. A reversal must capture the new animation, not the paused original.
+async function pauseNextMotion(locator: Locator) {
+  await locator.evaluate((node) => {
+    const existing = new Set(node.getAnimations());
+    const capture = () => {
+      if (!node.isConnected) return;
+      const next = node.getAnimations().filter((item) => !existing.has(item));
+      if (next.length) {
+        next.forEach((animation) => animation.pause());
+      } else {
+        requestAnimationFrame(capture);
+      }
+    };
+    requestAnimationFrame(capture);
+  });
+}
+
+async function freezeMotion(locator: Locator, time: number) {
   return locator.evaluate(async (node, time) => {
     await new Promise(requestAnimationFrame);
     const animations = node.getAnimations();
@@ -269,7 +284,7 @@ async function freezeMotion(
   }, time);
 }
 
-async function finishMotion(locator: import('@playwright/test').Locator) {
+async function finishMotion(locator: Locator) {
   await locator.evaluate((node) => {
     node.getAnimations().forEach((animation) => animation.finish());
   });
@@ -284,6 +299,7 @@ test('animates hover and both panel directions while keeping the editor at the b
   const messages = page.getByTestId('floating-preview-messages');
   const compact = (await surface.boundingBox())!;
   const inputY = (await input.boundingBox())!.y;
+  await pauseNextMotion(header);
   await input.hover();
   const opening = await freezeMotion(header, 80);
   expect(opening.count).toBeGreaterThan(0);
@@ -292,6 +308,7 @@ test('animates hover and both panel directions while keeping the editor at the b
   expect(opening.opacity).toBeLessThan(1);
   expect((await input.boundingBox())!.y).toBeCloseTo(inputY, 0);
   await finishMotion(header);
+  await pauseNextMotion(header);
   await page.mouse.move(0, 0);
   const closing = await freezeMotion(header, 80);
   expect(closing.count).toBeGreaterThan(0);
@@ -300,6 +317,7 @@ test('animates hover and both panel directions while keeping the editor at the b
   await finishMotion(header);
   await expect(header).toBeHidden();
 
+  await pauseNextMotion(surface);
   await input.focus();
   const expansion = await freezeMotion(surface, 90);
   expect(expansion.count).toBe(1);
@@ -313,12 +331,14 @@ test('animates hover and both panel directions while keeping the editor at the b
   expect(expanded.height).toBeGreaterThan(expansion.height);
   await input.fill('草稿在动画中保留');
   const editor = await input.elementHandle();
+  await Promise.all([pauseNextMotion(surface), pauseNextMotion(messages)]);
   await page.getByText('示例 Conversation', { exact: true }).click();
   const collapse = await freezeMotion(surface, 90);
   const textExit = await freezeMotion(messages, 80);
   expect(collapse.count).toBe(1);
   expect(collapse.height).toBeGreaterThan(compact.height);
   expect(collapse.height).toBeLessThan(expanded.height);
+  expect(textExit.count).toBeGreaterThan(0);
   expect(textExit.opacity).toBeLessThan(1);
   await expect(messages).toHaveAttribute('inert');
   expect((await input.boundingBox())!.y).toBeCloseTo(inputY, 0);
@@ -335,8 +355,11 @@ test('reverses an unfinished morph from its current geometry and honors reduced 
 }) => {
   const surface = page.locator('.chatkit-floating-chat-surface');
   const input = page.getByRole('textbox', { name: '消息' });
+  await pauseNextMotion(surface);
   await input.focus();
   const middle = await freezeMotion(surface, 70);
+  expect(middle.count).toBe(1);
+  await pauseNextMotion(surface);
   await page.getByText('示例 Conversation', { exact: true }).click();
   const reverse = await freezeMotion(surface, 0);
   expect(reverse.count).toBe(1);
@@ -474,6 +497,7 @@ test('morphs between the panel and the moved launcher, restoring directly to exp
   await input.hover();
   await finishMotion(page.locator('.chatkit-floating-chat-header-reveal'));
   const start = (await surface.boundingBox())!;
+  await pauseNextMotion(surface);
   await page.getByRole('button', { name: '最小化对话' }).click();
   const minimizing = await freezeMotion(surface, 70);
   expect(minimizing.count).toBe(1);
@@ -494,6 +518,7 @@ test('morphs between the panel and the moved launcher, restoring directly to exp
   await launcher.press('ArrowLeft');
   await launcher.press('ArrowUp');
   const origin = (await launcher.boundingBox())!;
+  await pauseNextMotion(surface);
   await launcher.click();
   const first = await freezeMotion(surface, 0);
   expect(first.count).toBe(1);
@@ -513,10 +538,14 @@ test('morphs between the panel and the moved launcher, restoring directly to exp
   expect(await editor!.evaluate((node) => node.isConnected)).toBe(true);
 
   // Reverse midway through minimizing an expanded panel, without a jump.
+  await pauseNextMotion(surface);
   await page.getByRole('button', { name: '最小化对话' }).click();
   const middle = await freezeMotion(surface, 70);
+  expect(middle.count).toBe(1);
+  await pauseNextMotion(surface);
   await launcher.click();
   const reversed = await freezeMotion(surface, 0);
+  expect(reversed.count).toBe(1);
   expect(reversed.width).toBeCloseTo(middle.width, 0);
   expect(reversed.height).toBeCloseTo(middle.height, 0);
   await finishMotion(surface);
@@ -533,8 +562,9 @@ test('scales the launcher icon with density and immediately settles minimize/res
   const launcher = page.locator('.chatkit-floating-chat-launcher');
   const input = page.getByRole('textbox', { name: '消息' });
   await input.hover();
+  await pauseNextMotion(surface);
   await page.getByRole('button', { name: '最小化对话' }).click();
-  await freezeMotion(surface, 60);
+  expect((await freezeMotion(surface, 60)).count).toBe(1);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(surface).toBeHidden();
   await expect(launcher).toHaveCSS('opacity', '1');

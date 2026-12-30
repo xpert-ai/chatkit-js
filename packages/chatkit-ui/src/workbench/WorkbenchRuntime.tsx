@@ -23,6 +23,7 @@ export type WorkbenchRuntime = Pick<
   | 'reconcileAgentRun'
   | 'isLoading'
 > & {
+  readOnly?: false;
   apiKey?: string;
   authenticated?: boolean;
   submit?: StreamContextType['submit'];
@@ -36,7 +37,17 @@ export type WorkbenchRuntime = Pick<
   };
 };
 
-export const WorkbenchRuntimeContext = createContext<WorkbenchRuntime | null>(
-  null,
-);
+// Public sessions have no live conversation, submission or private history transport.
+export type ReadOnlyWorkbenchRuntime = {
+  readOnly: true;
+  apiUrl: string;
+  assistantId: string;
+  organizationId: string;
+  projectId: string;
+  runtimeScopeReady: true;
+  client: Pick<WorkbenchRuntime['client'], 'viewHosts' | 'projects'>;
+};
+export const WorkbenchRuntimeContext = createContext<
+  WorkbenchRuntime | ReadOnlyWorkbenchRuntime | null
+>(null);
 export const useWorkbenchRuntime = () => useContext(WorkbenchRuntimeContext);

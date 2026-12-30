@@ -36,6 +36,53 @@ vi.mock('./App', () => ({
 
 afterEach(cleanup);
 
+it('never carries a private credential or draft into a public link, even under the same assistant', async () => {
+  const sendCommand = vi
+    .fn()
+    .mockResolvedValueOnce('private-secret')
+    .mockResolvedValueOnce('visitor-one')
+    .mockResolvedValueOnce('visitor-two');
+  const parent = { isParentAvailable: true, sendCommand };
+  const view = (id?: string) => (
+    <HostedApp
+      options={{
+        api: {
+          apiUrl: '/api',
+          xpertId: 'assistant',
+          projectId: id ?? 'one',
+          getClientSecret: vi.fn(),
+        },
+        composer: { projects: { enabled: true } },
+        workbench: { enabled: true, readOnly: id !== undefined },
+      }}
+      parent={parent}
+      initialClientSecret="private-initial"
+    />
+  );
+  const { rerender } = render(view());
+  await waitFor(() =>
+    expect(screen.getByRole('status')).toHaveTextContent('private-secret'),
+  );
+  fireEvent.change(screen.getByLabelText('Draft'), {
+    target: { value: 'private' },
+  });
+  rerender(view('one'));
+  expect(screen.getByLabelText('Draft')).toHaveValue('');
+  expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  await waitFor(() =>
+    expect(screen.getByRole('status')).toHaveTextContent('visitor-one'),
+  );
+  rerender(view('two'));
+  expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  await waitFor(() =>
+    expect(screen.getByRole('status')).toHaveTextContent('visitor-two'),
+  );
+  expect(sendCommand.mock.calls.slice(1)).toEqual([
+    ['onGetClientSecret', null],
+    ['onGetClientSecret', null],
+  ]);
+});
+
 it('isolates drafts and credentials across Assistant/group navigation without remounting for presentation updates', async () => {
   const sendCommand = vi.fn().mockResolvedValue('cs-first');
   const parent = { isParentAvailable: true, sendCommand };

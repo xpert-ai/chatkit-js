@@ -49,6 +49,7 @@ export type HistorySidebarProps = {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   showTrigger?: boolean;
+  description?: string;
   onCloseAutoFocus?: React.ComponentProps<
     typeof DialogContent
   >['onCloseAutoFocus'];
@@ -83,6 +84,7 @@ export function HistorySidebar({
   open: controlledOpen,
   onOpenChange,
   showTrigger = true,
+  description,
   onCloseAutoFocus,
   threads = [],
   total = threads.length,
@@ -221,7 +223,7 @@ export function HistorySidebar({
               {t('history.title')}
             </DialogTitle>
             <DialogDescription className="mt-1">
-              {t('history.description')}
+              {description ?? t('history.description')}
             </DialogDescription>
           </div>
           <div className="absolute right-10 top-2">

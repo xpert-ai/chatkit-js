@@ -79,6 +79,17 @@
         "Continue": "继续"
     },
     "workbench": {
+        "publicHistory": {
+            "locked": "只读模式，无法发送消息",
+            "private": "此项目未公开对话记录。",
+            "denied": "你已无权查看这些记录。",
+            "task": "执行记录 {{number}}",
+            "summary": "执行摘要",
+            "start": "开始时间",
+            "end": "结束时间",
+            "browse": "浏览此项目的历史对话和执行摘要。",
+            "noMessages": "这次执行没有可公开的回复。"
+        },
         "composer": {
             "shortcuts": "快捷指令",
             "search": "搜索指令或示例",

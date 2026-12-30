@@ -59,7 +59,6 @@ import {
 import {
   Loader2,
   MessagesSquare,
-  MessageSquare,
   Bot,
   Globe,
 } from '@xpert-ai/chatkit-primitives/components/ui/icons';
@@ -70,7 +69,6 @@ import {
 import { WorkbenchTabs } from './WorkbenchTabs';
 import { WorkbenchPanelHeader } from './WorkbenchPanelHeader';
 import { WorkbenchTab } from './WorkbenchTab';
-import { RemoteViewTab } from './remote-view/RemoteViewTab';
 import { resolveManifestText } from './manifest-text';
 import { WorkbenchBrowserPreview } from './browser-preview/WorkbenchBrowserPreview';
 import { SideChatView } from './side-chat/SideChatView';
@@ -80,9 +78,12 @@ import type { ViewToolAccess } from './client-commands';
 import type { TerminalRestriction } from './native/terminal/terminal-restriction';
 
 export { SIDE_CHAT_VIEW_KEY, type SideChatSession } from './side-chat/types';
-export const MAIN_CHAT_VIEW_KEY = 'chatkit.native.main-chat';
+export { MAIN_CHAT_VIEW_KEY } from './shell/useWorkbenchPanelTabs';
 import { FloatingChat } from './floating-chat/FloatingChat';
-import { useWorkbenchChat } from './floating-chat/context';
+import {
+  MAIN_CHAT_VIEW_KEY,
+  useWorkbenchPanelTabs,
+} from './shell/useWorkbenchPanelTabs';
 
 type WorkbenchViewHostsClient = Pick<Client['viewHosts'], 'listSlotViews'> &
   RemoteViewHostsClient;
@@ -234,7 +235,7 @@ export function WorkbenchPanel({
       ? externalRuns.find((run) => run.id === selectedExternalId)?.info
           .invocationKind === 'sub_agent'
       : externalRuns.some((run) => run.info.invocationKind === 'sub_agent'));
-  const mainChat = useWorkbenchChat();
+
   const terminalScope = JSON.stringify([
     stream.apiUrl,
     stream.organizationId,
@@ -295,7 +296,16 @@ export function WorkbenchPanel({
   const { theme } = useTheme();
   const backgroundId = React.useId();
   const externalTabId = React.useId();
-  const mainChatTabId = React.useId();
+  const { chatTab, viewTabs, chatPanel } = useWorkbenchPanelTabs({
+    mainChatHost,
+    activeViewKey,
+    views,
+    locale,
+    onSelect,
+    viewQueries,
+    onCloseView,
+    onCloseActive: onClose,
+  });
   const frameScope = JSON.stringify([
     stream.apiUrl,
     stream.organizationId,
@@ -419,19 +429,7 @@ export function WorkbenchPanel({
         background?.opened ||
         externalViewOpen ? (
           <WorkbenchTabs activeKey={activeViewKey} order={tabOrder}>
-            {mainChatHost && (
-              <WorkbenchTab
-                key={MAIN_CHAT_VIEW_KEY}
-                label={
-                  mainChat?.metadata?.title?.trim() || t('workbench.mainChat')
-                }
-                icon={<MessageSquare size={16} />}
-                selected={activeViewKey === MAIN_CHAT_VIEW_KEY}
-                id={mainChatTabId}
-                panelId={`${mainChatTabId}-panel`}
-                onSelect={() => onSelect(MAIN_CHAT_VIEW_KEY)}
-              />
-            )}
+            {chatTab}
             {native &&
               onCloseNative &&
               native.tabs.map((tab) => (
@@ -514,34 +512,7 @@ export function WorkbenchPanel({
                 onClose={onClosePreview}
               />
             ))}
-            {views.map((view) => {
-              const selected = view.key === activeViewKey;
-              return (
-                <RemoteViewTab
-                  key={view.key}
-                  view={view}
-                  resourceId={viewQueries[view.key]?.selectionId}
-                  resourceTitle={
-                    typeof viewQueries[view.key]?.parameters?.contentTitle ===
-                    'string'
-                      ? String(viewQueries[view.key]?.parameters?.contentTitle)
-                      : undefined
-                  }
-                  locale={locale}
-                  selected={selected}
-                  onSelect={() => onSelect(view.key)}
-                  onClose={
-                    onCloseView
-                      ? () => {
-                          void onCloseView(view.key);
-                        }
-                      : selected
-                        ? onClose
-                        : undefined
-                  }
-                />
-              );
-            })}
+            {viewTabs}
             {newTabs.map((key) => (
               <WorkbenchTab
                 key={key}
@@ -583,22 +554,7 @@ export function WorkbenchPanel({
         )}
 
       <div className="relative min-h-0 flex-1">
-        {mainChatHost && (
-          <div
-            id={`${mainChatTabId}-panel`}
-            role="tabpanel"
-            aria-labelledby={mainChatTabId}
-            hidden={activeViewKey !== MAIN_CHAT_VIEW_KEY}
-            className="h-full min-h-0"
-          >
-            <div
-              ref={
-                activeViewKey === MAIN_CHAT_VIEW_KEY ? mainChatHost : undefined
-              }
-              className="contents"
-            />
-          </div>
-        )}
+        {chatPanel}
         {mainChatHost && (
           <FloatingChat
             host={mainChatHost}

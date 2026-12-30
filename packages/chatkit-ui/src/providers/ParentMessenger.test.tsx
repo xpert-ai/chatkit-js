@@ -453,6 +453,99 @@ describe('ParentMessengerProvider', () => {
     ).toBe(false);
   });
 
+  it('waits for the new chat to mount before accepting commands after a display-only view', async () => {
+    let ready: (() => void) | undefined;
+    function Probe() {
+      ready = useParentMessenger().markSurfaceReady;
+      return null;
+    }
+    const api = { apiUrl: '/api', xpertId: 'agent', getClientSecret: vi.fn() };
+    render(
+      <ParentMessengerProvider
+        initialOptions={{
+          api: { ...api, projectId: 'project' },
+          workbench: { readOnly: true },
+        }}
+      >
+        <Probe />
+      </ParentMessengerProvider>,
+    );
+    ready?.();
+    function send(command: string, nonce: string, data: object) {
+      const event = new MessageEvent('message', {
+        origin: 'https://example.com',
+        data: { __xpaiChatKit: true, type: 'command', command, nonce, data },
+      });
+      Object.defineProperty(event, 'source', { value: parentWindow });
+      window.dispatchEvent(event);
+    }
+    send('onSetOptions', 'leave-display', { api });
+    send('onSendUserMessage', 'early-send', { text: 'After display' });
+    expect(mocks.stream.submit).not.toHaveBeenCalled();
+    expect(parentWindow.postMessage).not.toHaveBeenCalledWith(
+      expect.objectContaining({ nonce: 'early-send' }),
+      expect.any(String),
+    );
+    act(() => ready?.());
+    await waitFor(() => expect(mocks.stream.submit).toHaveBeenCalledOnce());
+    expect(parentWindow.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ nonce: 'early-send', response: { ok: true } }),
+      expect.any(String),
+    );
+  });
+
+  it('rejects parent send and thread commands before and after a read-only project mounts', async () => {
+    function Ready() {
+      const { markSurfaceReady } = useParentMessenger();
+      React.useEffect(() => markSurfaceReady?.(), [markSurfaceReady]);
+      return null;
+    }
+    const options: ChatKitOptions = {
+      api: {
+        apiUrl: '/api',
+        xpertId: 'agent',
+        projectId: 'project',
+        getClientSecret: vi.fn(),
+      },
+      workbench: { enabled: true, readOnly: true },
+    };
+    const tree = (ready: boolean) => (
+      <ParentMessengerProvider initialOptions={options}>
+        {ready && <Ready />}
+      </ParentMessengerProvider>
+    );
+    const { rerender } = render(tree(false));
+    selectThread('early-thread', 'private');
+    rerender(tree(true));
+    const event = new MessageEvent('message', {
+      data: {
+        __xpaiChatKit: true,
+        type: 'command',
+        command: 'onSendUserMessage',
+        nonce: 'no-message',
+        data: { text: 'message' },
+      },
+      origin: 'https://example.com',
+    });
+    Object.defineProperty(event, 'source', { value: parentWindow });
+    window.dispatchEvent(event);
+    for (const nonce of ['early-thread', 'no-message']) {
+      await waitFor(() =>
+        expect(parentWindow.postMessage).toHaveBeenCalledWith(
+          expect.objectContaining({
+            nonce,
+            type: 'response',
+            error: expect.any(Error),
+          }),
+          expect.any(String),
+        ),
+      );
+    }
+    expect(mocks.stream.submit).not.toHaveBeenCalled();
+    expect(mocks.stream.loadThread).not.toHaveBeenCalled();
+    expect(mocks.stream.reset).not.toHaveBeenCalled();
+  });
+
   it('passes planMode through sendUserMessage input and state', async () => {
     render(
       <ParentMessengerProvider>

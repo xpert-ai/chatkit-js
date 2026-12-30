@@ -1,5 +1,6 @@
 import * as React from 'react';
-import {
+import { snapshotChatKitOptions } from '@xpert-ai/chatkit-types';
+import type {
   ChatKitEvents,
   ChatKitOptions,
   XpertAIChatKit,
@@ -57,7 +58,8 @@ export type UseChatKitReturn = ChatKitMethods & {
 
 export function useChatKit(options: UseChatKitOptions): UseChatKitReturn {
   const ref = React.useRef<XpertAIChatKit | null>(null);
-  const stableOptions = useStableOptions(options);
+  const session = snapshotChatKitOptions(options);
+  const stableOptions = useStableOptions(session.options, session.readOnlyKey);
 
   const methods: ChatKitMethods = React.useMemo(() => {
     return CHATKIT_METHOD_NAMES.reduce((acc, key) => {
