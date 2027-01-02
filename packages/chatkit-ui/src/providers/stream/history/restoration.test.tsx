@@ -446,9 +446,9 @@ describe('thread history restoration', () => {
         expect.objectContaining({
           input: expect.objectContaining({
             projectId,
-            projectSelection: projectId
-              ? { mode: 'existing', projectId }
-              : { mode: 'none' },
+            ...(projectId
+              ? { projectSelection: { mode: 'existing', projectId } }
+              : {}),
           }),
         }),
       );

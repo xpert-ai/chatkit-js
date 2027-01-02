@@ -292,6 +292,11 @@ export const StreamSession = ({
     additionalContext,
   });
 
+  const effectiveProjectSelection =
+    projectSelection?.mode === 'auto-new' && !can('project.create')
+      ? ({ mode: 'none' } as const)
+      : projectSelection;
+
   const transport = useStreamTransport({
     ...connection,
     ...runState,
@@ -305,10 +310,7 @@ export const StreamSession = ({
     ...history,
     additionalContext,
     conversationProject,
-    projectSelection:
-      projectSelection?.mode === 'auto-new' && !can('project.create')
-        ? { mode: 'none' }
-        : projectSelection,
+    projectSelection: effectiveProjectSelection,
     assistantId,
     refreshConversationProject,
     projectId,
@@ -377,6 +379,7 @@ export const StreamSession = ({
     ...transport,
     assistantId,
     projectId,
+    projectSelection: effectiveProjectSelection,
   });
 
   const resume = useStreamResume({

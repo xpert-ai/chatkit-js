@@ -194,7 +194,7 @@ export function useStreamTransport({
             : conversationProject.awaitingConfirmation
               ? { mode: 'auto-new' }
               : conversationProject.fromHistory
-                ? { mode: 'none' }
+                ? conversationProject.projectSelection
                 : projectSelection,
         );
         const stream =
@@ -510,6 +510,7 @@ export function useStreamTransport({
       conversationProject.projectId,
       conversationProject.awaitingConfirmation,
       conversationProject.fromHistory,
+      conversationProject.projectSelection,
       handleInterrupt,
       projectSelection,
       flushSteerFollowUps,

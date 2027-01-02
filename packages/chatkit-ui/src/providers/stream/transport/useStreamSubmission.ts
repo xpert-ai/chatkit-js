@@ -30,6 +30,7 @@ import {
 import type { useStreamScope } from '../scope/useStreamScope';
 import type {
   ChatKitAIMessage,
+  ProjectSelection,
   StateType,
   StreamRunInput,
   StreamSubmitOptions,
@@ -93,6 +94,7 @@ type StreamSubmissionOptions = Pick<
     recovery: ReadRecovery;
     assistantId: string;
     projectId: string | undefined;
+    projectSelection: ProjectSelection | undefined;
   };
 
 export function useStreamSubmission({
@@ -128,6 +130,7 @@ export function useStreamSubmission({
   setThreadId,
   assistantId,
   projectId,
+  projectSelection,
   markHistoryLoaded,
   runStream,
   submitRef,
@@ -324,6 +327,7 @@ export function useStreamSubmission({
             assistantId,
             threadId: desiredThreadId,
             projectId,
+            projectSelection,
             runtimeResources:
               input && !isResumeRunInput(input)
                 ? input.input.runtimeResources
@@ -348,6 +352,7 @@ export function useStreamSubmission({
           const created = await createXpertThreadConversation(client, {
             assistantId,
             projectId,
+            projectSelection,
             runtimeResources:
               input && !isResumeRunInput(input)
                 ? input.input.runtimeResources
@@ -442,6 +447,7 @@ export function useStreamSubmission({
       setThreadId,
       threadId,
       projectId,
+      projectSelection,
       updateConversationId,
       updateConnectorBindingIdsState,
       updateHistoryMessagePagination,

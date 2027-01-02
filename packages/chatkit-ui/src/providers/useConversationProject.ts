@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ChatConversation, Client } from '@xpert-ai/xpert-sdk';
+import type {
+  ChatConversation,
+  Client,
+  ProjectSelection,
+} from '@xpert-ai/xpert-sdk';
 
 // The API persists this discriminator before the App can confirm its first Project.
 function awaitsProjectConfirmation(
@@ -43,6 +47,7 @@ export function useConversationProject({
     scope: string;
     client: Pick<Client, 'conversations'>;
     projectId?: string;
+    projectSelection?: ProjectSelection;
     awaitingConfirmation: boolean;
     fromHistory?: boolean;
   } | null>(null);
@@ -69,6 +74,7 @@ export function useConversationProject({
         scope: JSON.stringify([conversation.id, loadedThreadId]),
         client,
         projectId: conversation.projectId,
+        projectSelection: conversation.options?.projectSelection,
         awaitingConfirmation: awaitsProjectConfirmation(conversation),
         fromHistory: true,
       });
@@ -98,6 +104,7 @@ export function useConversationProject({
             scope,
             client,
             projectId: conversation.projectId,
+            projectSelection: conversation.options?.projectSelection,
             awaitingConfirmation: awaitsProjectConfirmation(conversation),
             fromHistory:
               previous?.scope === scope &&
@@ -135,6 +142,7 @@ export function useConversationProject({
       : loadingHistory
         ? undefined
         : projectId,
+    projectSelection: hasResolvedScope ? resolved.projectSelection : undefined,
     resolved: loadingHistory || hasResolvedScope,
     fromHistory: hasResolvedScope && resolved.fromHistory === true,
     awaitingConfirmation: hasResolvedScope && resolved.awaitingConfirmation,

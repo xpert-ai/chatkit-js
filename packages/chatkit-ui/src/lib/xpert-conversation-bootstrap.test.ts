@@ -82,6 +82,19 @@ describe('first-message resource persistence', () => {
     expect(update).not.toHaveBeenCalled();
   });
 
+  it('persists the first-send Project intent with the empty conversation', async () => {
+    const { client } = setup();
+    await createXpertThreadConversation(client, {
+      assistantId: 'assistant',
+      projectSelection: { mode: 'auto-new' },
+    });
+    expect(vi.mocked(client.conversations.create)).toHaveBeenCalledWith({
+      threadId: 'thread',
+      xpertId: 'assistant',
+      options: { projectSelection: { mode: 'auto-new' } },
+    });
+  });
+
   it('uses the committed revision in both input and injected human state without changing other fields', () => {
     const input = {
       id: 'message',

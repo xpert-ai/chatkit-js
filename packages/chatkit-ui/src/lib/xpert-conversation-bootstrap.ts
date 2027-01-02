@@ -1,6 +1,7 @@
 import type {
   ChatConversation,
   Client,
+  ProjectSelection,
   RuntimeCapabilitiesSelection,
   RuntimeResourcesSelection,
   Thread,
@@ -23,6 +24,7 @@ export type XpertConversationBootstrapParams = {
   connectorBindingIds?: readonly string[];
   runtimeCapabilities?: RuntimeCapabilitiesSelection | null;
   runtimeResources?: RuntimeResourcesSelection;
+  projectSelection?: ProjectSelection;
   onThreadCreated?: (threadId: string) => void;
 };
 
@@ -43,8 +45,15 @@ export function createConversationPayload(
   connectorBindingIds: readonly string[] = [],
   conversationId?: string,
   runtimeCapabilities?: RuntimeCapabilitiesSelection | null,
+  projectSelection?: ProjectSelection,
 ): Partial<ChatConversation> {
-  const baseOptions = runtimeCapabilities ? { runtimeCapabilities } : undefined;
+  const baseOptions =
+    runtimeCapabilities || projectSelection
+      ? {
+          ...(runtimeCapabilities ? { runtimeCapabilities } : {}),
+          ...(projectSelection ? { projectSelection } : {}),
+        }
+      : undefined;
   const options = connectorBindingIds.length
     ? withConnectorBindingIds(baseOptions, connectorBindingIds)
     : baseOptions;
@@ -88,6 +97,7 @@ export async function createXpertThreadConversation(
       params.connectorBindingIds,
       getThreadConversationId(thread),
       params.runtimeCapabilities,
+      params.projectSelection,
     ),
   );
   // Publish the new conversation only after its first selection is committed.
