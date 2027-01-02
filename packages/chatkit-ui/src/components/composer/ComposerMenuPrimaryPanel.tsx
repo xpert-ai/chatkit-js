@@ -20,7 +20,7 @@ type PrimaryPanelProps = {
   canPreview: boolean;
   onOpenPanel: (panel: ComposerPanel, activation: PanelActivation) => void;
   attachmentsEnabled: boolean;
-  onAttachmentClick?: () => void;
+  onAttachmentSelect?: (event: Event) => void;
   skillCount: number;
   expertCount: number;
   connectorCount: number;
@@ -33,7 +33,7 @@ export function ComposerMenuPrimaryPanel({
   canPreview,
   onOpenPanel,
   attachmentsEnabled,
-  onAttachmentClick,
+  onAttachmentSelect,
   skillCount,
   expertCount,
   connectorCount,
@@ -90,7 +90,7 @@ export function ComposerMenuPrimaryPanel({
     >
       <DropdownMenuItem
         disabled={!attachmentsEnabled}
-        onSelect={onAttachmentClick}
+        onSelect={onAttachmentSelect}
         className="font-normal"
       >
         <Paperclip className="size-4 text-muted-foreground" />

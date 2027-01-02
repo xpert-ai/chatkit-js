@@ -193,6 +193,16 @@ export function ComposerMenu({
     setOpen(nextOpen);
   };
 
+  // Radix closes a menu item immediately after `onSelect`. Keep the browser
+  // file-picker gesture in the same user task, and close the menu through our
+  // state after the attachment callback has run. This avoids Chrome dropping
+  // a hidden input.click() when the menu portal is being torn down.
+  const handleAttachmentSelect = (event: Event) => {
+    event.preventDefault();
+    onAttachmentClick?.();
+    handleOpenChange(false);
+  };
+
   const choosePanel = (panel: ComposerPanel, activation: PanelActivation) => {
     if (panel === activePanel) {
       if (activation === 'select') searchInputRef.current?.focus();
@@ -655,7 +665,7 @@ export function ComposerMenu({
               canPreview={canExpandSecondaryPanel}
               onOpenPanel={choosePanel}
               attachmentsEnabled={attachmentsEnabled}
-              onAttachmentClick={onAttachmentClick}
+              onAttachmentSelect={handleAttachmentSelect}
               expertCount={selectedSubAgentCount}
               skillCount={selectedSkillCount}
               connectorCount={selectedConnectorBindingIds?.length ?? 0}

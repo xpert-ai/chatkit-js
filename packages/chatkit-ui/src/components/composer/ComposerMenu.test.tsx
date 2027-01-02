@@ -184,6 +184,24 @@ describe('ComposerMenu', () => {
     }
   });
 
+  it('opens the attachment callback before closing the menu', () => {
+    const onAttachmentClick = vi.fn();
+    render(
+      <ComposerMenu
+        composer={{ attachments: { enabled: true } }}
+        onAttachmentClick={onAttachmentClick}
+      />,
+    );
+    openMenu();
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Add attachment' }));
+
+    expect(onAttachmentClick).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByRole('button', { name: 'Open menu' }),
+    ).toBeInTheDocument();
+  });
+
   it('keeps theme radius on the panel and expanded close button', () => {
     themeMock.radius = 'pill';
     render(
