@@ -542,6 +542,10 @@ describe('Chat slash commands and shortcuts', () => {
           screen.getByTestId('runtime-capabilities-ready'),
         ).toHaveTextContent('ready'),
       );
+      // The runtime-capability loader marks itself ready before its follow-up
+      // effect applies the initial session selection. Flush that effect before
+      // exercising the menu branch so the click cannot be overwritten.
+      await act(async () => {});
       if (source === 'prompt') {
         fireEvent.click(screen.getByRole('button', { name: 'Create slides' }));
         fireEvent.click(screen.getByRole('button', { name: 'Annual PPT' }));

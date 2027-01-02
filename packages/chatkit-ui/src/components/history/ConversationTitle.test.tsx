@@ -68,7 +68,7 @@ describe('ConversationTitle', () => {
     await waitFor(() =>
       expect(onSave).toHaveBeenCalledExactlyOnceWith('Changed'),
     );
-    expect(rename()).not.toHaveFocus();
+    await waitFor(() => expect(rename()).not.toHaveFocus());
   });
 
   it('rejects blank titles and skips unchanged titles', () => {

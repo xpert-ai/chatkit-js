@@ -6,7 +6,7 @@ import type { TodoListSnapshot } from '../../../lib/todos';
 
 import React from 'react';
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 import { afterEach, beforeEach, expect, vi } from 'vitest';
 
@@ -688,6 +688,7 @@ export function setupChatTest() {
   });
 
   afterEach(() => {
+    cleanup();
     globalThis.fetch = originalFetch;
   });
 }
